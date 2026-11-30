@@ -76,6 +76,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 @keyframes glow{50%{transform:scale(1.035);box-shadow:0 0 0 4px rgba(244,187,66,.35)}}
 .rank{align-self:center;font-family:var(--display);font-weight:700;font-size:18px;background:var(--gold);border:2px solid var(--ink);border-radius:999px;padding:0 14px}
 .fact{font-size:13px;text-align:left;background:#fff;border:1px dashed var(--muted);border-radius:10px;padding:6px 9px;color:var(--ink)}
+.kface{width:56px;height:56px;object-fit:contain;margin:-8px -2px -8px -6px;animation:kfPop .5s cubic-bezier(.3,1.7,.5,1) both}.kface[hidden]{display:none}@keyframes kfPop{from{transform:scale(.2) rotate(-12deg);opacity:0}to{transform:none;opacity:1}}@media (prefers-reduced-motion:reduce){.kface{animation:none}}
 .headline{display:flex;align-items:center;justify-content:center;gap:10px}
 .seal{align-self:center;font-size:12px;font-weight:700;color:var(--coral);border:2px solid var(--coral);border-radius:8px;padding:0 8px;transform:rotate(-3deg)}
 .dex{display:flex;flex-wrap:wrap;gap:4px;justify-content:center}
@@ -284,7 +285,7 @@ body:not(.qa) #ask, body:not(.qa) #copyBtn{display:none!important}
 
   <div class="panel" id="resultPanel" hidden>
     <div class="card result">
-      <div class="headline"><h2 id="resTitle">過關</h2><div class="rank" id="rank"></div></div>
+      <div class="headline"><img class="kface" id="kface" alt="" hidden><h2 id="resTitle">過關</h2><div class="rank" id="rank"></div></div>
       <div class="bigstars" id="bigStars"></div>
       <div class="total"><span id="cleanPct">0</span> <small>分</small></div>
       <button type="button" class="cheer" id="cheerBtn" hidden><span class="kf" aria-hidden="true"></span><span>點我，飛高高！</span></button>      <!-- D197：過關小慶祝 -->
@@ -4210,7 +4211,7 @@ function dailyFinish() {
   mode = 'result'; $('hud').hidden = true; $('banner').hidden = true; $('hint').hidden = true; $('ultBtn').hidden = true;
   const sc = scoreFinal(), day = daily.route.date, old = dailyBestGet(day), best = old === undefined ? sc : Math.max(old, sc); if (old === undefined || sc > old) dailyBestSet(day, sc);
   jingle([523, 659, 784], 120);
-  $('resTitle').textContent = '這一趟飛到這裡！'; $('rank').textContent = ''; $('rank').hidden = true; $('bigStars').textContent = ''; $('cleanPct').textContent = sc;
+  kfaceSet(null); $('resTitle').textContent = '這一趟飛到這裡！'; $('rank').textContent = ''; $('rank').hidden = true; $('bigStars').textContent = ''; $('cleanPct').textContent = sc;
   const rows = $('rows'); rows.textContent = ''; rows.classList.add('open');
   const add = (a, b, wide) => { const l = document.createElement('span'); l.textContent = a; const v = document.createElement('span'); v.textContent = b; if (wide) { v.style.gridColumn = '1 / -1'; v.style.textAlign = 'left'; v.style.fontWeight = '600'; } rows.append(l, v); };
   add('今日航線 ' + dailyMD(day), '', true); dailyNamesFill(rows.lastChild, daily.route); if (daily.done) { const dn = document.createElement('span'); dn.className = 'ddone'; dn.textContent = '三段都飛完 ✓'; dn.style.gridColumn = '1 / -1'; dn.style.textAlign = 'left'; dn.style.fontWeight = '700'; dn.style.color = '#2E8B57'; rows.append(dn); } /* D225（GPT 1755 A）：只在正常飛完三段時出現，敗局／中途結束不顯示 */ else { const tot = DAILY.len * daily.route.segs.length, nw = (x) => { const e = document.createElement('span'); e.style.whiteSpace = 'nowrap'; e.textContent = x; return e; }, ds = document.createElement('span'); ds.className = 'dstop'; ds.style.gridColumn = '1 / -1'; ds.style.textAlign = 'left'; ds.style.color = '#8A7356'; ds.style.fontWeight = '600'; ds.append(nw('停在第 ' + (daily.k + 1) + ' 段・' + ST().name), nw('（飛了 ' + Math.min(tot, Math.floor(daily.rt)) + '／' + tot + ' 秒）')); rows.append(ds); } /* D272：GPT 1330 A② 每日沒飛完時，用結束當刻的航段／地名／每日有效秒數（暫停不累加），整組換行不拆字 */ add('今日最佳', best + ' 分' + (old !== undefined && sc > old ? '　🎉' : ''));
@@ -4328,7 +4329,7 @@ function forkFinish() {
   mode = 'result'; $('hud').hidden = true; $('banner').hidden = true; $('hint').hidden = true; $('ultBtn').hidden = true;
   const sc = scoreFinal(), old = forkBestGet(); if (old === undefined || sc > old) { try { localStorage.setItem(FORK.key, String(sc)); } catch (e) {} }
   jingle([523, 659, 784], 120);
-  $('resTitle').textContent = daily.done ? '風道飛完了！' : '這一趟飛到這裡！'; $('rank').textContent = ''; $('rank').hidden = true; $('bigStars').textContent = ''; $('cleanPct').textContent = sc;
+  kfaceSet(null); $('resTitle').textContent = daily.done ? '風道飛完了！' : '這一趟飛到這裡！'; $('rank').textContent = ''; $('rank').hidden = true; $('bigStars').textContent = ''; $('cleanPct').textContent = sc;
   const rows = $('rows'); rows.textContent = ''; rows.classList.add('open');
   const add = (a, b, wide) => { const l = document.createElement('span'); l.textContent = a; const v = document.createElement('span'); v.textContent = b; if (wide) { v.style.gridColumn = '1 / -1'; v.style.textAlign = 'left'; v.style.fontWeight = '600'; } rows.append(l, v); };
   const nm = { safe: '🍃閃避', clear: '🪶清障' }, ch = [0, 1, 2].map((k) => (daily.picks[k] ? nm[daily.picks[k]] : '—'));
@@ -4452,7 +4453,7 @@ function salvFinish() {
   const rec = salvRecGet(), old = rec.best || 0; let saved = true;
   if (d.met) { rec.best = Math.max(old, deliv); rec.clear = (rec.clear || 0) + 1; if (d.docked) rec.dock = (rec.dock || 0) + 1; try { localStorage.setItem(SALV.key, JSON.stringify(rec)); } catch (e) { saved = false; } }
   jingle(d.met ? [523, 659, 784] : [392, 330, 262], 120);
-  $('resTitle').textContent = d.docked ? '⚓ 回港了！' : d.met && alive ? '三段飛完，滿載回港！' : d.met ? '基本完成・續段中止' : '這趟還差 ' + (SALV.goal - d.got) + ' 件';
+  kfaceSet(null); $('resTitle').textContent = d.docked ? '⚓ 回港了！' : d.met && alive ? '三段飛完，滿載回港！' : d.met ? '基本完成・續段中止' : '這趟還差 ' + (SALV.goal - d.got) + ' 件';
   $('rank').textContent = ''; $('rank').hidden = true; $('bigStars').textContent = ''; $('cleanPct').textContent = deliv; { const u = $('cleanPct').nextElementSibling; if (u) u.textContent = '件送回'; }
   const rows = $('rows'); rows.textContent = ''; rows.classList.add('open');
   const add = (a, b) => { const l = document.createElement('span'); l.textContent = a; const v = document.createElement('span'); v.textContent = b; rows.append(l, v); };
@@ -4485,6 +4486,7 @@ const SCORE = { cleared: 10, rescued: 50, boss: 300, heart: 50 };
 function scoreNow() { return stats.cleared * SCORE.cleared + (stats.rescued || 0) * SCORE.rescued + (stats.bossCleared ? SCORE.boss : 0); }
 function scoreFinal() { return scoreNow() + Math.max(0, kite.hearts) * SCORE.heart + (daily && daily.fork ? daily.niceBonus || 0 : 0); }
 function cleanPct() { return stats.spawned ? Math.round(stats.cleared / stats.spawned * 100) : 0; }
+function kfaceSet(f) { const im = $('kface'); if (!im) return; if (!f) { im.hidden = true; return; } im.hidden = false; im.src = 'assets/kite_face_' + f + '.webp'; im.style.animation = 'none'; void im.offsetWidth; im.style.animation = ''; }
 function rankOf(v) { let name = CONFIG.ranks[0][1]; for (const r of CONFIG.ranks) if (v >= r[0]) name = r[1]; return name; }
 function record() {
   return { game: '小鳶飛行冒險原型', version: CONFIG.version, stage: ST().name, stageId: stageNo, control, level, time: new Date().toISOString(), seconds: +t.toFixed(1), passed: won, survived: kite.hearts > 0, outcome: kite.hearts <= 0 ? 'out_of_hearts' : stats.bossCleared ? 'cleared' : 'timeout', bossCleared: stats.bossCleared, cleanPct: cleanPct(), rank: rankOf(cleanPct()),
@@ -4630,7 +4632,8 @@ function finish() { if (daily) return dailyFinish(); BGM.stop(); { $('ask').hidd
   const add = (a, b) => { const l = document.createElement('span'); l.textContent = a; const r = document.createElement('span'); r.textContent = b; if (XR.test(a)) { l.className = r.className = 'xr'; } if (String(b).length > 16) { r.style.gridColumn = '1 / -1'; r.style.textAlign = 'left'; r.style.fontWeight = '600'; } rows.append(l, r); };
   const nm = NM(); add('乾淨程度', pct + '%'); add(nm ? '淨化的妖怪' : '清掉的垃圾與污染', stats.cleared + ' / ' + stats.spawned); add('最多連清', stats.bestCombo + (nm ? ' 隻' : ' 件')); if (stats.perfect) add('整隊清光', stats.perfect + ' 次'); /* D383：GPT 1449 B／A 只讀本局 stats.perfect，0 次不顯示，分數評星不變 */ if (stats.bestBlast || stats.chain) add(nm ? '爆米香一次最多炸掉' : '油桶一次最多炸掉', stats.bestBlast + (nm ? ' 隻' : ' 件') + (stats.chain ? '　★' + CONFIG.chain.title : '')); if (stats.trapped) add('救出朋友', stats.rescued + ' / ' + stats.trapped);
   { const fo = nm || PM() || RM() || NEWT(); add(T.boss.name.split('・').pop(), stats.bossCleared ? (fo ? '打倒了' : '清掉了') : (fo ? '沒打倒' : '沒清完')); } add('剩下體力', Math.max(0, kite.hearts) + ' / ' + LV().hearts + '（被打到 ' + stats.hits + ' 次）'); add(nm ? '擲筊祈福' : '呼叫' + ULTN(), stats.ultUsed + ' 次，' + (nm ? '淨化 ' + stats.ultCleared + ' 隻' : '清掉 ' + stats.ultCleared + ' 件'));      // 結算：怪物魔王寫打倒、只留短名不折行；油桶 0 件不顯示
-  const sv = starsOf(), id = stageNo, old = progress.stars[id] || [false, false, false]; progress.stars[id] = old.map((v, k) => v || sv[k]);
+  const sv = starsOf(), id = stageNo, old = progress.stars[id] || [false, false, false];
+  { const n = sv.filter(Boolean).length; kfaceSet(!won ? 'cheer' : ['happy', 'happy', 'laugh', 'ok'][n]); }      /* D557：結算小鳶依星數換表情（定稿表情包，和捕魚、撲擊一致）；沒過關是加油 */ progress.stars[id] = old.map((v, k) => v || sv[k]);
   const best = progress.best[id]; const sc = scoreFinal(); if (!best || sc > (best.score || 0)) progress.best[id] = { pct, combo: stats.bestCombo, score: sc };
   /* v0.37（C-161）：結算多一行「這關最高分」——破紀錄時寫「新紀錄！」並附上次最高；第一次玩這關不顯示（文字是建議） */
   if (best && best.score) add('這關最高分', sc > best.score ? '🎉 ' + sc + ' 新紀錄！（上次最高 ' + best.score + '）' : best.score + (sc === best.score ? '（追平了！）' : '（還差 ' + (best.score - sc) + ' 分）'));
