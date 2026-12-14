@@ -771,7 +771,7 @@ class SurfFeedback {
         this.popup({ ...e, x, y }, '完美貼浪', '#fff4a6');
         break;
       case 'fever':
-        this.popup({ ...e, x, y }, '追風！', '#ffda71');
+        // The HUD shows the six-second tailwind while the waterline shows earned points.
         break;
       case 'crash':
       case 'end':
@@ -1078,7 +1078,7 @@ function events(){
     feedback.event(e,run);
     if(e.type==='release'&&run.time<20){note=e.label;noteUntil=renderClock+.55}
     if(e.type==='crash'){note=e.label+'　失速 35%';noteUntil=renderClock+1.05}
-    if(e.type==='fever')announce('順風！　追著金色浪線飛',1.35);
+    if(e.type==='fever')announce('順風！　6 秒',1.35);
     if(e.type==='landmark')announce(e.label+'　雨距 +4 秒',1.7);
     if(e.type==='perfect'&&[5,10,20].includes(run.combo))announce('連續 '+run.combo+' 次完美',1.0);
     if(e.type==='end')finish();
