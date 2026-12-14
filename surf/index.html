@@ -51,8 +51,16 @@ h2{font-family:Georgia,"PMingLiU",serif;font-size:clamp(28px,8vw,40px);line-heig
 #landmark.tailwind{background:#ffe4a0;border:1px solid #fff1c5;font:800 22px Georgia,"PMingLiU",serif;letter-spacing:.09em}
 #game.fever #sea{outline:2px solid #ffe392;outline-offset:-2px}
 #weatherNote{font-size:12px;font-weight:bold;margin:6px 0 0;color:#ffdf9a}
+#hint{white-space:pre-line;text-align:center;line-height:1.35;width:max-content;max-width:94%}
+#bestbox.none small{display:none}
+#hint.teach{font-size:16px;padding:9px 16px;border:2px solid #ffd57a;background:#123f4df5;color:#fff6dc;box-shadow:0 4px 16px #0a2a3366}
+#ring.broke{background:conic-gradient(#ff8a6a calc(var(--p)*1turn),#b4513f 0);animation:ringbreak .42s ease-out}
+@keyframes ringbreak{0%,100%{transform:none}20%{transform:translateX(-4px)}45%{transform:translateX(4px)}70%{transform:translateX(-2px)}}
 #route{font-size:12px;margin-top:8px}#route summary{cursor:pointer;font-size:14px;font-weight:bold}
 #route span{display:inline-block;margin:4px 3px 0 0;padding:2px 5px;background:#d9e4cb;border:1px solid #9aac9c;border-radius:4px}
+#route span.missing{background:transparent;border-style:dashed;color:#80918f}
+#route span.new{background:#ffd57a;border-color:#c99a3a;font-weight:bold}
+#landmark{white-space:pre-line;text-align:center;line-height:1.3}
 #result .resultcard{pointer-events:auto;max-height:61%;overflow:auto}
 #result #record.fresh{color:#82510b;background:#ffdb85;font-weight:780;padding:5px 8px;border-radius:3px}
 .pauseinner .options{display:flex;gap:8px;justify-content:center}
@@ -96,7 +104,7 @@ class SurfRun {
     this.targetValley=0;this.targetWave=-1;this.protectedWave=-1;
     this.flightFromPerfect=false;this.lastPerfectWave=-1;
     this.rainGap=9;this.checkpoint=0;this.events=[];this.fish=[];this.gulls=[];this.waves=[];
-    this.pushWave=-1;this.heldImpacts=0;
+    this.pushWave=-1;this.heldImpacts=0;this.rodeDown=-1;this.rideWave=-1;this.rideTime=0;this.dives=0;this.milestone=false;
     this.acc=0;this.holdAge=0;this.lastWet=0;this.armed=-1;this.spent=-1;this.powered=-1;
     this.skimClock=0;this.skimCooldown=0;this.freeze=0;this.slow=0;this.lastSlow=-20;this.stops=[];
     this.scoreFloat=0;this.lastMiss='';this.maxCombo=0;this.lastImpact=-5;
@@ -110,7 +118,8 @@ class SurfRun {
   }
   grow(){
     const i=this.waves.length,start=i?this.waves[i-1].end:0,t=this.terrainTime;
-    const band=t<10?[520,600,40,60]:t<30?[420,560,60,90]:t<60?[340,520,70,120]:t<120?[300,500,80,150]:[260,480,90,170];
+    // The opening swell is long and low: about 2.6 s per wave gives a first-time pilot time to read it.
+    const band=t<12?[600,700,34,50]:t<30?[480,600,50,80]:t<60?[340,520,70,120]:t<120?[300,500,80,150]:[260,480,90,170];
     const len=band[0]+(band[1]-band[0])*this.hash(i,1);
     const height=band[2]+(band[3]-band[2])*this.hash(i,2);
     const asym=.46+.10*this.hash(i,3)+(t>=60&&i%7===3?.11:0);
@@ -143,10 +152,10 @@ class SurfRun {
     return {w,h,width:w,height:h,ax,base:h*(.64-.14*surfClamp(altitude/200,0,1)),sx,sy,tilt:.25};
   }
   contactShape(kind,view=this.viewGeometry()){
-    // In the 390px composition: kite 38×20, fish 26×18, gull 30×16.
+    // In the 390px composition: kite 55×29 (R3 drew the bird 1.45× larger), fish 26×18, gull 30×16.
     // Add the silhouettes' half-extents before applying the 125% / 75% factors.
     const fish=kind==='fish';
-    return {rx:fish?40:25.5,ry:fish?23.75:13.5,sx:view.sx,sy:view.sy,
+    return {rx:fish?50.6:31.9,ry:fish?29.4:16.9,sx:view.sx,sy:view.sy,
       tilt:view.tilt,magnetWorld:fish&&this.fever>0?90:0};
   }
   touches(shape,x,y){
@@ -165,10 +174,14 @@ class SurfRun {
     const names=['八斗子','潮境','望海巷','和平島','基隆嶼','正濱漁港','仙洞','外木山','大武崙','湖海灣'];
     return {name:names[(index-1)%names.length],lap:1+Math.floor((index-1)/names.length)};
   }
+  // 0 during the first 30 s (learning swell), 1 from 45 s on.
+  learned(){return surfClamp((this.time-30)/15,0,1)}
+  earlyWindow(){return .16-.06*this.learned()}
+  lateWindow(){return .13-.05*this.learned()}
   aimAfter(x){
     this.targetValley=this.nextValley(x);
     this.targetWave=this.wave(this.targetValley).index;
-    this.comboDeadline=this.targetValley+this.vx*SURF.late;
+    this.comboDeadline=this.targetValley+this.vx*this.lateWindow();
   }
   hitStop(seconds){
     this.stops=this.stops.filter(h=>this.realTime-h.t<1);
@@ -187,7 +200,7 @@ class SurfRun {
     const w=this.wave(this.x),delta=(this.x-w.valleyX)/this.vx;
     const charged=this.holdAge>=.09 && this.powered===w.index;
     if(charged && this.spent!==w.index && (this.onWater||this.time-this.lastWet<=.08) &&
-       delta>=-SURF.early-1e-8 && delta<=SURF.late+1e-8){
+       delta>=-this.earlyWindow()-1e-8 && delta<=this.lateWindow()+1e-8){
       this.armed=w.index;
     }else if(this.onWater&&this.holdAge>=.09 && this.spent!==w.index){
       this.lastMiss=delta<0?'放早了':'放晚了';
@@ -223,9 +236,14 @@ class SurfRun {
   }
   crash(w,text){
     if(this.spent===w.index||this.time-this.lastImpact<.35)return;
-    if(w.index===this.protectedWave && (text==='壓過浪谷'||text==='下坡沒蓄力'))return;
+    if(w.index===this.protectedWave && (text==='壓過浪谷'||text==='下坡沒按住'))return;
     this.spent=w.index;this.armed=-1;this.lastImpact=this.time;
-    this.vx=Math.max(SURF.minV,this.vx*.65);this.rainGap-=.4;
+    // Learning swell: a hit costs half for the first 30 s and reaches full price at 45 s.
+    // An unpowered downhill is a drag, never a hit: it slows the bird without shake or a crash sound,
+    // so the frequent beat of the run stays the perfect release rather than a punishment.
+    const k=this.learned(),drag=text==='下坡沒按住';
+    this.vx=Math.max(SURF.minV,this.vx*(1-(drag?.10:.175)-(drag?.18:.175)*k));
+    this.rainGap-=(drag?.15:.2)+(drag?.25:.2)*k;
     if(this.held && text==='壓過浪谷'){
       this.heldImpacts++;
       // Repeatedly driving into crests during one uninterrupted dive lets rain catch up.
@@ -235,12 +253,20 @@ class SurfRun {
       }
     }
     this.breakCombo(text);this.emit('crash',0,text);
+    const e=this.events[this.events.length-1];e.soft=drag;e.learn=k;
+  }
+  ride(after,dt){
+    // Remember which downhill the bird actually touched, and for how long.
+    if(this.x>=after.valleyX)return;
+    this.rodeDown=after.index;
+    if(this.rideWave!==after.index){this.rideWave=after.index;this.rideTime=0}
+    this.rideTime+=dt;
   }
   spawnThrough(x){
     const end=this.wave(x).index;
     for(let i=this.seenSpawn+1;i<=end;i++){
       const w=this.waves[i],xx=w.start+(w.end-w.start)*(.80+.15*this.hash(i,5));
-      if(i>=4 && this.hash(i,6)<.8){
+      if(i>=2 && this.hash(i,6)<.8){
         const y=this.wave(xx).y-36-this.hash(i,10)*20;
         this.fish.push({id:i,x:xx,y,baseY:y,active:true,phase:this.hash(i,7)*6.28});
       }
@@ -256,7 +282,7 @@ class SurfRun {
     const view=this.viewGeometry(),fishZone=this.contactShape('fish',view),gullZone=this.contactShape('gull',view);
     for(const f of this.fish){
       f.y=f.baseY+9*Math.sin(this.time*3.6+f.phase);
-      if(!f.active||this.time<10)continue;
+      if(!f.active||this.time<3)continue;
       if(!this.touches(fishZone,f.x,f.y))continue;
       f.active=false;this.fishCount++;
       const points=this.fever>0?50:25;this.addScore(points);this.emit('fish',points,'飛魚',f.x,f.y);
@@ -276,7 +302,9 @@ class SurfRun {
     // Strong pilots can bank distance. A distant front gradually picks up wind.
     const chase=1+.15*surfClamp((this.rainGap-8)/6,0,1);
     const coastalWind=1+.065*Math.sin(this.distance/155+this.hash(0,21)*Math.PI*2);
-    return Math.min(SURF.maxV*1.02,base*chase*coastalWind+Math.max(0,this.rainGap-14)*8);
+    // Past 7 minutes the front keeps strengthening, so even a perfect air-diving run ends near 10 minutes.
+    const late=Math.max(0,t-420)/30,surge=Math.pow(1.02,late);
+    return Math.min(SURF.maxV*1.02*(1+.025*late),base*surge*chase*coastalWind+Math.max(0,this.rainGap-14)*8);
   }
   physics(dt){
     this.time+=dt;
@@ -300,17 +328,19 @@ class SurfRun {
     if(this.skimming){
       // An open wing in ground effect follows the swell just above the surface.
       // Diving breaks the cushion, and losing speed settles the bird onto the wave.
-      this.y=floor-7;this.vy=this.vx*after.slope;
+      this.y=floor-7;this.vy=this.vx*after.slope;this.ride(after,dt);
       if(this.vx<600){this.skimming=false;this.onWater=true;this.y=floor}
     }else if(this.onWater){
-      this.lastWet=this.time;this.y=floor;this.vy=this.vx*after.slope;
+      this.lastWet=this.time;this.y=floor;this.vy=this.vx*after.slope;this.ride(after,dt);
       if(this.armed===after.index && this.x>=after.valleyX+.36*(after.end-after.valleyX)){
         this.launch(after);
       }else if(this.held && this.x>after.valleyX+.49*(after.end-after.valleyX)){
         this.crash(after,'壓過浪谷');
       }else if(!this.held && this.powered!==after.index && this.x>after.valleyX+.68*(after.end-after.valleyX)
-               && after.index>this.lastPerfectWave+1){
-        this.crash(after,'下坡沒蓄力');
+               && after.index>this.lastPerfectWave+1 && after.index>=2
+               // The first two swells only teach. Only a downhill the bird really rode for 0.3 s counts; a long jump over it is never a miss.
+               && this.rodeDown===after.index && this.rideWave===after.index && this.rideTime>=.3){
+        this.crash(after,'下坡沒按住');
       }
     }else{
       this.vy+=gravity*dt;this.y+=this.vy*dt;
@@ -333,7 +363,13 @@ class SurfRun {
         this.flightFromPerfect=false;
         if(this.held && (angle>50*Math.PI/180 || (this.time>=30&&after.foam&&Math.abs(after.slope)<.32))){
           this.crash(after,after.foam?'撞上碎浪':'撞浪');
-        }else if(angle<25*Math.PI/180)this.vx=Math.min(this.fever?SURF.feverV:SURF.maxV,this.vx*1.018);
+        }else if(angle<25*Math.PI/180){
+          this.vx=Math.min(this.fever?SURF.feverV:SURF.maxV,this.vx*1.018);
+          if(this.held && this.x<after.valleyX && after.slope>.12 && this.spent!==after.index){
+            // An air dive that lands flush on a downhill is the advanced technique: make it visible.
+            this.dives++;const points=Math.round(15*this.factor());this.addScore(points);this.emit('dive',points,'俯衝落浪');
+          }
+        }
         this.vy=this.vx*after.slope;
       }
     }
@@ -354,6 +390,10 @@ class SurfRun {
       this.skimClock=0;this.skimCooldown=.5;const points=Math.round(15*this.factor());this.addScore(points);this.emit('skim',points,'擦浪');
     }
     this.distance=this.x/SURF.pxPerM;this.addScore(dx/SURF.pxPerM*this.factor());
+    if(!this.milestone&&this.distance>=120){
+      // A first harbor-mouth milestone gives every new pilot an early, earned "arrival" beat.
+      this.milestone=true;this.rainGap+=1;this.emit('milestone',1,'出港');
+    }
     this.collect(dt);
     this.rainGap=Math.max(0,this.rainGap+(this.vx-this.stormSpeed())*dt/SURF.stormScale);
     const check=Math.floor(this.distance/SURF.checkM);
@@ -403,25 +443,56 @@ const paintScene = (() => {
     ctx.beginPath(); ctx.arc(x, y, radius, 0, tau); ctx.fillStyle = color; ctx.fill();
   }
 
-  // Feather the far hills into the waterfront once; scroll each painted band independently.
-  let cachedHarbor=null;
-  function waterfront(bg){
-    if(cachedHarbor)return cachedHarbor;
-    const layer=document.createElement('canvas');layer.width=bg.naturalWidth;layer.height=bg.naturalHeight;
-    const ink=layer.getContext('2d');ink.drawImage(bg,0,0);ink.globalCompositeOperation='destination-in';
-    const mask=ink.createLinearGradient(0,0,0,layer.height);
-    mask.addColorStop(0,'transparent');mask.addColorStop(.438,'transparent');mask.addColorStop(.491,'#fff');mask.addColorStop(1,'#fff');
-    ink.fillStyle=mask;ink.fillRect(0,0,layer.width,layer.height);cachedHarbor=layer;return layer;
-  }
-  function scrollPaint(ctx,art,w,x,top,dw,dh){
-    const start=Math.floor(-x/dw);
-    for(let tile=start;tile*dw+x<w+12;tile++){
-      const left=tile*dw+x;ctx.save();
-      if(tile%2!==0){ctx.translate(left+dw,0);ctx.scale(-1,1);ctx.drawImage(art,0,top,dw+.5,dh)}
-      else ctx.drawImage(art,left,top,dw+.5,dh);
-      ctx.restore();
+  // ---- Painted harbor backdrop -------------------------------------------------------------
+  // R2 flipped every other tile (twin towers, a 1 px seam) and rescaled two full-screen images each
+  // frame. R3 bakes every band once per screen size into a seamless, non-mirrored loop at device
+  // resolution: the painting's right end cross-fades into its own left start (18% of its width).
+  // A frame then only copies whole pixels, cropped to what the swell leaves visible.
+  // Bands without transparency are baked into opaque canvases so the blit can skip blending.
+  const LOOP_OVERLAP=.18,FAR_ROWS=[0,.5],EDGE_ROWS=[.438,.492],FRONT_ROWS=[.492,1],FRONT_FEATHER=[.438,.491];
+  let backdrop=null;
+  function bakeLoop(img,W,H,rows,feather){
+    const ov=Math.round(W*LOOP_OVERLAP),P=W-ov,y0=Math.floor(rows[0]*H),bh=Math.ceil(rows[1]*H)-y0;
+    const out=document.createElement('canvas');out.width=P;out.height=bh;
+    const g=out.getContext('2d',{alpha:!!feather});g.imageSmoothingQuality='high';g.drawImage(img,0,-y0,W,H);
+    const seam=document.createElement('canvas');seam.width=ov;seam.height=bh;
+    const s=seam.getContext('2d');s.imageSmoothingQuality='high';s.drawImage(img,-P,-y0,W,H);
+    s.globalCompositeOperation='destination-in';
+    const fade=s.createLinearGradient(0,0,ov,0);fade.addColorStop(0,'#000');fade.addColorStop(1,'rgba(0,0,0,0)');
+    s.fillStyle=fade;s.fillRect(0,0,ov,bh);g.drawImage(seam,0,0);
+    if(feather){
+      g.globalCompositeOperation='destination-in';
+      const v=g.createLinearGradient(0,0,0,bh),a=clamp((feather[0]*H-y0)/bh,0,1),b=clamp((feather[1]*H-y0)/bh,a,1);
+      v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(a,'rgba(0,0,0,0)');v.addColorStop(b,'#000');v.addColorStop(1,'#000');
+      g.fillStyle=v;g.fillRect(0,0,P,bh);
     }
+    return {canvas:out,period:P,top:y0,height:bh};
   }
+  function backdropFor(art,dw,dh,dpr){
+    const W=Math.round(dw*dpr),H=Math.round(dh*dpr),key=W+'x'+H;
+    if(!backdrop||backdrop.key!==key)backdrop={key,sets:[]};
+    // Morning and sunset share one composition; the hue changes, the brightness barely does (rain owns "dark").
+    ['harbor','sunset'].forEach((name,i)=>{
+      if(!backdrop.sets[i]&&loaded(art[name]))backdrop.sets[i]={far:bakeLoop(art[name],W,H,FAR_ROWS),
+        edge:bakeLoop(art[name],W,H,EDGE_ROWS,FRONT_FEATHER),front:bakeLoop(art[name],W,H,FRONT_ROWS)};
+    });
+    return backdrop.sets;
+  }
+  function blitLoop(ctx,loop,leftDev,topDev,bottomDev,alpha){
+    const P=loop.period,c=loop.canvas,Wc=ctx.canvas.width;
+    const y=Math.round(topDev),sy=Math.max(0,-y),dy=Math.max(0,y);
+    const rows=Math.min(loop.height-sy,Math.round(bottomDev)-dy);
+    if(rows<=0||alpha<=0)return;
+    let x=Math.round(leftDev)%P;if(x>0)x-=P;
+    ctx.globalAlpha=alpha;
+    for(;x<Wc;x+=P){
+      const sx=Math.max(0,-x),dx=Math.max(0,x),cols=Math.min(P-sx,Wc-dx);
+      if(cols>0)ctx.drawImage(c,sx,sy,cols,rows,dx,dy,cols,rows);
+    }
+    ctx.globalAlpha=1;
+  }
+
+  // ---- Landmark silhouettes: painted once into small layers, never filled flat ---------------
   const routes=[
     [[-55,0],[-48,-8],[-29,-10],[-23,-21],[-4,-19],[3,-10],[18,-14],[33,-4],[52,0]],
     [[-53,0],[-41,-7],[-39,-16],[-22,-18],[-20,-13],[-8,-16],[5,-19],[21,-13],[48,0]],
@@ -434,53 +505,134 @@ const paintScene = (() => {
     [[-58,0],[-42,-12],[-22,-23],[-3,-25],[11,-22],[29,-11],[55,0]],
     [[-53,0],[-36,-13],[-20,-12],[-2,-4],[17,-8],[31,-20],[44,-13],[58,0]]
   ];
-  function headland(ctx,run,w,h,horizon){
+  const headlands=new Map();
+  function seeded(n){return ()=>{n=n+0x6D2B79F5|0;let t=Math.imul(n^n>>>15,1|n);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+  function ridge(g,pts,sx,sy,dx,open=false){
+    // Rounded through the midpoints, so a cape reads as a hill rather than a polygon.
+    const q=pts.map(([x,y])=>[x*sx+dx,y*sy]);g.beginPath();g.moveTo(q[0][0],q[0][1]);
+    for(let i=1;i<q.length-1;i++)g.quadraticCurveTo(q[i][0],q[i][1],(q[i][0]+q[i+1][0])/2,(q[i][1]+q[i+1][1])/2);
+    g.lineTo(q[q.length-1][0],q[q.length-1][1]);if(!open)g.closePath();
+  }
+  function paintRidge(g,pts,rand,{sx=1,sy=1.35,dx=0,tex=null}={}){
+    const peak=Math.min(...pts.map(q=>q[1]))*sy;
+    ridge(g,pts,sx,sy,dx);
+    let gr=g.createLinearGradient(0,peak,0,0);gr.addColorStop(0,'#8db36a');gr.addColorStop(.55,'#4f7f55');gr.addColorStop(1,'#5d6a60');
+    g.fillStyle=gr;g.fill();
+    g.save();g.clip();
+    if(tex&&loaded(tex)){
+      // Borrow brushwork from the painted Keelung Islet: its opaque lower slopes (green over gray cliffs).
+      const ox=150+Math.floor(rand()*40);
+      g.globalAlpha=.9;g.drawImage(tex,ox,128,230,76,-62*sx+dx,peak-2,124*sx,-peak+3);g.globalAlpha=1;
+    }
+    // Sun from the upper left, shade on the right flank, so the cape has a lit face and a dark face.
+    const side=g.createLinearGradient(-60*sx+dx,0,60*sx+dx,0);
+    side.addColorStop(0,'rgba(255,228,160,.28)');side.addColorStop(.5,'rgba(255,228,160,0)');side.addColorStop(1,'rgba(18,48,50,.34)');
+    g.fillStyle=side;g.fillRect(-80,-80,160,82);
+    g.restore();
+    ridge(g,pts,sx,sy,dx,true);g.strokeStyle='rgba(255,240,196,.42)';g.lineWidth=.8;g.stroke();
+  }
+  function headlandArt(index,art,dpr,scale){
+    const k=(index-1)%routes.length,sprite=k===4?art.islet:k===6?art.lighthouse:null;
+    const key=k+'|'+dpr+'|'+scale.toFixed(3)+'|'+(sprite&&loaded(sprite)?1:0)+(loaded(art.islet)?1:0);
+    if(headlands.has(key))return headlands.get(key);
+    const BW=160,BH=96,AX=80,AY=66,c=document.createElement('canvas');
+    c.width=Math.ceil(BW*scale*dpr);c.height=Math.ceil(BH*scale*dpr);
+    const g=c.getContext('2d'),rand=seeded(k*977+31),pts=routes[k];
+    g.scale(scale*dpr,scale*dpr);g.translate(AX,AY);g.lineCap=g.lineJoin='round';
+    // Low sea haze behind the cape lifts it off the painted town; a pale back range adds a second depth.
+    let gr;
+    g.save();g.scale(1,.3);gr=g.createRadialGradient(0,-20,4,0,-20,80);
+    gr.addColorStop(0,'rgba(236,242,234,.55)');gr.addColorStop(1,'rgba(236,242,234,0)');
+    g.fillStyle=gr;g.fillRect(-80,-120,160,130);g.restore();
+    ridge(g,pts,1.12,1.0,12);
+    g.save();g.clip();
+    if(loaded(art.islet))g.drawImage(art.islet,170+Math.floor(rand()*60),120,200,86,-60,-46,150,48);
+    gr=g.createLinearGradient(0,-44,0,0);gr.addColorStop(0,'rgba(178,204,198,.72)');gr.addColorStop(1,'rgba(214,228,218,.6)');
+    g.fillStyle=gr;g.fillRect(-80,-60,160,62);g.restore();
+    let reflect=null;
+    if(sprite&&loaded(sprite)&&k===4){
+      // Keelung Islet: the painted landmark sprite itself.
+      g.drawImage(sprite,63,69,415,137,-66,-44,132,44);reflect=()=>g.drawImage(sprite,63,69,415,137,-66,-44,132,44);
+    }else if(sprite&&loaded(sprite)&&k===6){
+      // Xiandong: a low cape with the Keelung lighthouse on its breakwater.
+      paintRidge(g,pts,rand,{sy:.8,dx:-14,tex:art.islet});
+      g.drawImage(sprite,85,23,371,230,0,-52,84,52);reflect=()=>ridge(g,pts,1,.8,-14);
+    }else if(k===5){
+      // Zhengbin harbor: the row of colorful houses on the quay.
+      paintRidge(g,pts,rand,{sy:.9,tex:art.islet});
+      const colors=['#e7a07b','#dca0a4','#e6c77c','#7fb0b6','#a5b393','#f2dcae','#c98f7a'];
+      for(let i=0;i<8;i++){
+        const x=-50+i*12.5,hh=12+((i*7)%5)*2.2,col=colors[i%colors.length];
+        g.fillStyle=col;g.fillRect(x,-hh,11.4,hh);
+        g.fillStyle='rgba(60,50,48,.55)';g.beginPath();g.moveTo(x-.6,-hh);g.lineTo(x+5.7,-hh-4.2);g.lineTo(x+12,-hh);g.fill();
+        g.fillStyle='rgba(255,250,225,.85)';
+        for(let r=0;r<2;r++)for(let q=0;q<2;q++)g.fillRect(x+2.2+q*4.6,-hh+3+r*4.6,2.2,2.4);
+      }
+      reflect=()=>{g.fillRect(-51,-18,101,18)};
+    }else{
+      paintRidge(g,pts,rand,{tex:art.islet});reflect=()=>ridge(g,pts,1,1.35,0);
+    }
+    // Soft reflection, a broken surf line and a band of sea mist seat the cape on the water.
+    g.save();g.scale(1,-.3);g.globalAlpha=.22;g.fillStyle='#2f6863';reflect();
+    if(k!==4&&k!==5)g.fill();g.restore();
+    g.beginPath();for(let x=-56;x<54;x+=5+rand()*4){g.moveTo(x,.6);g.quadraticCurveTo(x+2,-.9,x+4.2,.6)}
+    g.strokeStyle='rgba(248,255,240,.85)';g.lineWidth=1;g.stroke();
+    g.save();g.scale(1,.16);gr=g.createRadialGradient(0,-10,4,0,-10,78);
+    gr.addColorStop(0,'rgba(240,246,236,.6)');gr.addColorStop(1,'rgba(240,246,236,0)');
+    g.fillStyle=gr;g.fillRect(-80,-100,160,130);g.restore();
+    const item={canvas:c,ax:AX*scale,ay:AY*scale,w:BW*scale,h:BH*scale};
+    headlands.set(key,item);return item;
+  }
+  function headland(ctx,run,art,w,h,horizon){
     const next=run.checkpoint+1,rem=next*600-run.distance;
     const index=rem<=200?next:(run.checkpoint&&rem>500?run.checkpoint:0);
     if(!index)return;
-    const delta=index*600-run.distance,x=w*.31+delta*w*.0038;
-    const profile=routes[(index-1)%routes.length],y=horizon-h*.012;
-    ctx.save();ctx.translate(x,y);ctx.scale(Math.min(1.6,w/300),Math.min(1.6,w/300));
-    ctx.beginPath();profile.forEach(([xx,yy],i)=>i?ctx.lineTo(xx,yy):ctx.moveTo(xx,yy));
-    ctx.closePath();ctx.fillStyle='#356d70';ctx.fill();ctx.strokeStyle='#d3d9bc';ctx.lineWidth=.8;ctx.stroke();
-    if((index-1)%10===5){
-      ['#e39b76','#d8999b','#dfc175','#79aab0','#9eac8e'].forEach((co,i)=>{ctx.fillStyle=co;ctx.fillRect(-34+14*i,-10-(i%2)*4,12,9+(i%2)*4)});
-    }
-    line(ctx,[-40,2,10,2.5,35,1.5],'#d5e4c7',1.25);
-    ctx.restore();
+    const delta=index*600-run.distance,x=w*.31+delta*w*.0038,y=horizon+h*.006;
+    const item=headlandArt(index,art,ctx.getTransform().a||1,Math.min(1.9,w/250));
+    ctx.drawImage(item.canvas,x-item.ax,y-item.ay,item.w,item.h);
   }
 
-  function morning(ctx, art, w, h, run, clock) {
+  function morning(ctx, art, w, h, run, clock, camera) {
     const bg = art.harbor;
     let horizon = h * .485;
     if (loaded(bg)) {
       const scale = Math.max((w + 24) / bg.naturalWidth, (h + 12) / bg.naturalHeight);
       const dw = bg.naturalWidth * scale, dh = bg.naturalHeight * scale;
       const top = clamp(horizon - dh*.545, h-dh, 0);
-      scrollPaint(ctx,bg,w,(w-dw)/2-run.x*.02,top,dw,dh);
-      scrollPaint(ctx,waterfront(bg),w,(w-dw)/2-run.x*.06,top,dw,dh);
       horizon = top + dh*.545;
+      const m=ctx.getTransform(),dpr=m.a||1,sets=backdropFor(art,dw,dh,dpr);
+      // One 1,200 m stretch in morning light, the next at sunset, cross-fading over the last 120 m.
+      const u=run.distance/1200,i=Math.floor(u),f=clamp((u-i-.9)/.1,0,1),mix=f*f*(3-2*f);
+      const a=sets[i%2]||sets[0],b=sets[(i+1)%2]||sets[0];
+      const farX=m.e+((w-dw)/2-run.x*.02)*dpr,frontX=m.e+((w-dw)/2-run.x*.06)*dpr,topDev=m.f+top*dpr;
+      const under=m.f+Math.min(h,(camera.surfaceBottom??h)+4)*dpr;
+      ctx.save();ctx.setTransform(1,0,0,1,0,0);
+      blitLoop(ctx,a.far,farX,topDev+a.far.top,under,1);
+      if(mix>0&&b!==a)blitLoop(ctx,b.far,farX,topDev+b.far.top,under,mix);
+      blitLoop(ctx,a.edge,frontX,topDev+a.edge.top,under,1);
+      if(mix>0&&b!==a)blitLoop(ctx,b.edge,frontX,topDev+b.edge.top,under,mix);
+      blitLoop(ctx,a.front,frontX,topDev+a.front.top,under,1);
+      if(mix>0&&b!==a)blitLoop(ctx,b.front,frontX,topDev+b.front.top,under,mix);
+      ctx.restore();
     } else {
       const sky = ctx.createLinearGradient(0, 0, 0, h);
       sky.addColorStop(0, '#a6cdcf'); sky.addColorStop(.4, '#ffe4a2');
       sky.addColorStop(.52, '#85b6ac'); sky.addColorStop(1, '#1d736c');
       ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
     }
-    const light=['transparent','#72c2da27','#e5a78245','#344f837a'][run.checkpoint%4];
-    ctx.fillStyle=light;ctx.fillRect(0,0,w,h);
-    headland(ctx,run,w,h,horizon);
+    if (loaded(art.islet)) {
+      const iw = Math.min(127, w*.26), x = w - wrap(run.x*.017 + w*.08, w + iw);
+      ctx.save(); ctx.globalAlpha = .58;
+      ctx.drawImage(art.islet, 60, 35, 424, 204, x, horizon - iw*.34, iw, iw*.42);
+      ctx.restore();
+    }
+    headland(ctx,run,art,w,h,horizon);
     if(run.x>0){
       const bx=w-wrap(run.x*.25,w+150),by=horizon+10+Math.sin(clock*2)*1.4;
       ctx.save();ctx.translate(bx,by);
       ctx.fillStyle='#b95e41';ctx.beginPath();ctx.moveTo(-4,5);ctx.lineTo(-1,-3);ctx.lineTo(2,-3);ctx.lineTo(5,5);ctx.fill();
       line(ctx,[0,0,0,-11],'#305d62',1.5);dot(ctx,0,-12,2,'#f6d291');
       line(ctx,[-8,6,9,6],'#dbe6c6',1.3);ctx.restore();
-    }
-    if (loaded(art.islet)) {
-      const iw = Math.min(127, w*.26), x = w - wrap(run.x*.017 + w*.08, w + iw);
-      ctx.save(); ctx.globalAlpha = .58;
-      ctx.drawImage(art.islet, 60, 35, 424, 204, x, horizon - iw*.34, iw, iw*.42);
-      ctx.restore();
     }
     // Distant reflections stay low contrast so only the playable wave carries a white edge.
     for (let i = 0; i < 16; i++) {
@@ -491,7 +643,8 @@ const paintScene = (() => {
     }
   }
 
-  function ocean(ctx, run, clock, camera, project, reduced) {
+  // Sample the swell once per frame, before the backdrop, so the backdrop can stop where the sea starts.
+  function surface(run, camera, project) {
     const {w,h,ax,sx} = camera;
     const left = run.x - ax / sx, spacing = w > 800 ? 6 : 4;
     const edge = [];
@@ -501,7 +654,11 @@ const paintScene = (() => {
       const wave = run.wave(world), point = project(world,wave.y);
       edge.push({x:px,y:point.y, world, wave}); top=Math.min(top,point.y);bottom=Math.max(bottom,point.y);
     }
-    camera.surfaceTop=top;camera.surfaceBottom=bottom;
+    camera.surfaceTop=top;camera.surfaceBottom=bottom;camera.spacing=spacing;
+    return edge;
+  }
+  function ocean(ctx, run, clock, camera, project, reduced, edge, guide) {
+    const {w,h,sx,spacing} = camera,top=camera.surfaceTop;
     const face = ctx.createLinearGradient(0, Math.min(top,h-1), 0, h);
     face.addColorStop(0, '#43bbaf'); face.addColorStop(.20, '#279c9e');
     face.addColorStop(.57, '#166d79'); face.addColorStop(1, '#104451');
@@ -509,7 +666,8 @@ const paintScene = (() => {
     for (let i=1; i<edge.length; i++) ctx.lineTo(edge[i].x,edge[i].y);
     ctx.lineTo(w+10,h+10); ctx.lineTo(-10,h+10); ctx.closePath();
     ctx.fillStyle = face; ctx.fill();
-    ctx.save(); ctx.clip();
+    // No clip: every layer below is drawn under the surface line at its own x (a clip cost a full-screen mask).
+    ctx.save();
 
     // The near face gets a translucent band following the exact terrain silhouette.
     ctx.beginPath(); ctx.moveTo(edge[0].x,edge[0].y);
@@ -568,6 +726,25 @@ const paintScene = (() => {
     }
     ctx.strokeStyle='#d6f6d9';ctx.lineWidth=1.9;ctx.stroke();
 
+    if(guide){
+      // Learning swell: the downhill to hold glows, and the two rules sit right on the water.
+      const here=run.wave(run.x),target=run.x<here.valleyX&&run.spent!==here.index?here:run.wave(here.end+.001);
+      const pulse=reduced?.8:.62+.38*Math.sin(clock*5.5);
+      ctx.beginPath();let started=false,mid=null;
+      for(const p of edge){
+        if(p.world<target.start||p.world>target.valleyX)continue;
+        if(!started){ctx.moveTo(p.x,p.y);started=true}else ctx.lineTo(p.x,p.y);
+        if(!mid&&p.world>=target.start+(target.valleyX-target.start)*.38)mid=p;
+      }
+      if(started){
+        ctx.strokeStyle='rgba(255,214,110,'+(.55+.4*pulse)+')';ctx.lineWidth=7;ctx.stroke();
+        ctx.strokeStyle='#fff6cf';ctx.lineWidth=2.2;ctx.stroke();
+      }
+      ctx.font='800 15px system-ui, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=4;ctx.strokeStyle='#123f48';
+      if(mid){ctx.fillStyle='#ffe7a1';ctx.strokeText('按住 ↓',mid.x+6,mid.y+30);ctx.fillText('按住 ↓',mid.x+6,mid.y+30)}
+      const g=project(target.valleyX,target.height);
+      if(g.x>14&&g.x<w-14){ctx.fillStyle='#fff6cf';ctx.strokeText('放手 ↗',g.x+8,g.y+30);ctx.fillText('放手 ↗',g.x+8,g.y+30)}
+    }
     const vx=run.nextValley(run.x), v=project(vx,run.wave(vx).y);
     if(v.x > 8 && v.x < w-7){
       const pulse=reduced? .5 : .5+.5*Math.sin(clock*3);
@@ -581,7 +758,7 @@ const paintScene = (() => {
   }
 
   function creatures(ctx,run,art,project,w,h,clock) {
-    if(run.time>=10)for(const f of run.fish){
+    if(run.time>=3)for(const f of run.fish){
       if(!f.active)continue;
       const p=project(f.x,f.y);
       if(p.x < -22 || p.x > w+22 || p.y < -18 || p.y > h+18)continue;
@@ -608,14 +785,22 @@ const paintScene = (() => {
     }
   }
 
+  // The one-frame white flash uses a pre-whitened copy of the sheet; a canvas filter cost a full layer per frame.
+  const whites=new Map();
+  function whiteSheet(img){
+    if(whites.has(img))return whites.get(img);
+    const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;
+    const g=c.getContext('2d');g.drawImage(img,0,0);g.globalCompositeOperation='source-in';g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);
+    whites.set(img,c);return c;
+  }
   const glideBounds=[[51,46,150,128],[38,32,148,128],[31,45,181,128],[48,45,163,139]];
   const diveBounds=[[31,64,158,122],[49,43,170,128],[33,62,175,117],[38,12,155,136],[45,11,154,127],[27,44,169,125]];
   function kite(ctx,run,art,project,clock,held,reduced,mode,feedback) {
     const p=project(run.x,run.y), wave=run.wave(run.x), water=project(run.x,wave.y);
     if(run.ended&&loaded(art.face)){
       ctx.save();ctx.translate(p.x,p.y+1);ctx.rotate(.12);
-      ctx.drawImage(art.face,192,0,192,192,-35,-27,65,54);
-      for(let i=0;i<4;i++)line(ctx,[-13+i*7,-11+i%2*4,-15+i*7,-5+i%2*4],'#b8e5e8',1.4);
+      ctx.drawImage(art.face,192,0,192,192,-45,-36,85,70);
+      for(let i=0;i<4;i++)line(ctx,[-17+i*9,-15+i%2*5,-20+i*9,-7+i%2*5],'#b8e5e8',1.6);
       ctx.restore();return;
     }
     const down=held||run.held;
@@ -626,24 +811,24 @@ const paintScene = (() => {
     const pen=down?'#fff1b7':'#e0fff4';
     if(run.onWater) {
       ctx.save();ctx.translate(p.x,water.y);
-      const left=-12;
-      for(let i=0;i<(down?8:5);i++){
-        const u=wrap(t*(1.2+speed)+i*.177,1), x=left-u*(19+speed*18), y=-Math.sin(u*Math.PI)*(3+i%3*2.3);
-        dot(ctx,x,y,Math.max(.55,(1-u)*2.2),i%2?'#e9fff1b0':'#f5f1bcbb');
+      const left=-17;
+      for(let i=0;i<(down?9:6);i++){
+        const u=wrap(t*(1.2+speed)+i*.177,1), x=left-u*(25+speed*22), y=-Math.sin(u*Math.PI)*(4+i%3*3);
+        dot(ctx,x,y,Math.max(.7,(1-u)*2.8),i%2?'#e9fff1b0':'#f5f1bcbb');
       }
-      line(ctx,[-3,0,-14,1,-22,0],pen,1.5);ctx.restore();
+      line(ctx,[-4,0,-19,1.3,-30,0],pen,1.8);ctx.restore();
     }else{
       for(let i=0;i<3;i++){
-        const tail=12+i*5, y=p.y-1+i*3, dy=clamp(run.vy/140,-3,3);
-        line(ctx,[p.x-tail-9-speed*13,y-dy,p.x-tail,y], i===0?'#e8ffffa8':'#e8ffff62',1.2);
+        const tail=18+i*6, y=p.y-2+i*4, dy=clamp(run.vy/140,-3,3);
+        line(ctx,[p.x-tail-11-speed*16,y-dy,p.x-tail,y], i===0?'#e8ffffa8':'#e8ffff62',1.3);
       }
     }
     if(run.fever>0){
       ctx.save();ctx.translate(p.x,p.y);
-      const length=76+speed*58;
+      const length=86+speed*62;
       for(let i=0;i<4;i++){
-        const yy=3.6*i-5;
-        ctx.beginPath();ctx.moveTo(-6,yy);ctx.quadraticCurveTo(-length*.47,yy-7,-length-i*2,yy+Math.sin(t*4+i)*4);
+        const yy=4.8*i-7;
+        ctx.beginPath();ctx.moveTo(-10,yy);ctx.quadraticCurveTo(-length*.47,yy-7,-length-i*2,yy+Math.sin(t*4+i)*4);
         ctx.strokeStyle=['#fff5bce8','#ffcf6ec9','#ff9d65a3','#e6fff0b5'][i];ctx.lineWidth=2.2-i*.28;ctx.stroke();
       }
       ctx.restore();
@@ -653,27 +838,34 @@ const paintScene = (() => {
     const tilt=clamp(Math.atan2(ahead.y-p.y,ahead.x-p.x)*.58,-.6,.7);
     ctx.translate(p.x,p.y+(mode==='intro'&&!reduced?Math.sin(t*2.1)*1.1:0));ctx.rotate(tilt);
     const age=feedback.clock-feedback.springAt;
-    if(!reduced&&age>=0&&age<.10){
-      const f=1-age/.10,back=2.70158*f*f*f-1.70158*f*f;
+    if(!reduced&&age>=0&&age<.12){
+      const f=1-age/.12,back=2.70158*f*f*f-1.70158*f*f;
       const launching=feedback.springKind==='launch';ctx.scale(1+(launching?.20:-.20)*back,1+(launching?-.15:.20)*back);
     }
     if(loaded(sprite)){
-      const sh=src[3]-src[1],sw=src[2]-src[0],scale=.326;
+      // R3: 1.45× (about 46 px across, was 32) so squash, flash and the face read on a phone.
+      // The 5 px lift keeps the larger belly resting on the water instead of sinking into it.
+      const sh=src[3]-src[1],sw=src[2]-src[0],scale=.47;
       // Use the original 192 px cells. A small common anchor keeps the beak steady through the flap.
-      if(!reduced&&feedback.springKind==='launch'&&age<1/60)ctx.filter='brightness(0) invert(1)';
-      ctx.drawImage(sprite,frame*192+src[0],src[1],sw,sh,(src[0]-104)*scale,(src[1]-88)*scale,sw*scale,sh*scale);
+      const sheet=!reduced&&feedback.springKind==='launch'&&age<.034?whiteSheet(sprite):sprite;
+      ctx.drawImage(sheet,frame*192+src[0],src[1],sw,sh,(src[0]-104)*scale,(src[1]-88)*scale-5,sw*scale,sh*scale);
     }else{
       ctx.fillStyle='#784731';ctx.beginPath();ctx.ellipse(0,0,13,9,-.2,0,tau);ctx.fill();
       dot(ctx,8,-4,6,'#b57a4a');dot(ctx,10,-5.5,1.5,'#172a2a');
       line(ctx,[13,-4,17,-3,13,-1],'#ffc458',2);line(ctx,[-8,-1,-18,-13,-13,2],'#633a30',3);
     }
     ctx.restore();
+    if(!reduced&&feedback.springKind==='launch'&&age>=0&&age<.3){
+      // The perfect lands on the bird: a gold ring bursts out of it.
+      const u=age/.3,r=22+u*62;
+      ctx.beginPath();ctx.arc(p.x,p.y-4,r,0,tau);ctx.strokeStyle='rgba(255,214,102,'+(1-u)*.95+')';ctx.lineWidth=4*(1-u)+1;ctx.stroke();
+      ctx.beginPath();ctx.arc(p.x,p.y-4,r*.72,0,tau);ctx.strokeStyle='rgba(255,255,236,'+(1-u)*.7+')';ctx.lineWidth=2;ctx.stroke();
+    }
   }
   function storm(ctx,run,w,h,t,reduced,deathAge){
     const level=clamp((10-run.rainGap)/10,0,1);
     const swallow=run.ended?clamp(deathAge/.4,0,1):0;
     const reach=w*(.078+.392*level+.53*swallow);
-    ctx.fillStyle='rgba(46,62,80,'+(.55*level+.21*swallow)+')';ctx.fillRect(0,0,w,h);
     const front=ctx.createLinearGradient(0,0,Math.max(1,reach),0);
     front.addColorStop(0,'rgba(27,49,71,'+(.64+.25*level)+')');
     front.addColorStop(.62,'rgba(50,79,94,'+(.44+.27*level)+')');front.addColorStop(1,'rgba(66,96,101,0)');
@@ -688,19 +880,29 @@ const paintScene = (() => {
     ctx.strokeStyle='rgba(221,240,235,'+(.2+level*.25)+')';ctx.lineWidth=1.2;ctx.stroke();
   }
 
+  // One full-screen wash per frame: tailwind warmth and the rain's gray are merged into a single fill
+  // (R2 painted a day tint, a rain gray and a fever warmth as up to three separate full-screen layers).
+  function wash(ctx,run,w,h,deathAge){
+    const level=clamp((10-run.rainGap)/10,0,1),swallow=run.ended?clamp(deathAge/.4,0,1):0;
+    const ag=Math.min(.95,.55*level+.21*swallow),aw=run.fever>0?.12:0,A=1-(1-ag)*(1-aw);
+    if(A<.004)return;
+    const k=(1-ag)*aw,mixc=(g,wv)=>Math.round((ag*g+k*wv)/A);
+    ctx.fillStyle='rgba('+mixc(46,255)+','+mixc(62,191)+','+mixc(80,53)+','+A.toFixed(3)+')';ctx.fillRect(0,0,w,h);
+  }
   function wind(ctx,run,w,h,t,reduced){
     const gust=run.time>=60&&Math.sin(run.time*.34)>.84;
     const pace=clamp((run.vx-600)/480,0,1);
     if(!pace&&!run.fever&&!gust)return;
     const fever=run.fever>0;
     if(fever){
-      ctx.fillStyle='rgba(255,191,53,.12)';ctx.fillRect(0,0,w,h);
-      const alpha=.68+(reduced?0:.18*Math.sin(t*tau*.6));
-      const depth=10;
-      for(let i=0;i<depth;i++){
-        ctx.strokeStyle='rgba(255,219,105,'+((1-i/depth)**2*alpha)+')';
-        ctx.lineWidth=1.25;ctx.strokeRect(i+.5,i+.5,w-2*i-1,h-2*i-1);
-      }
+      // Breathing gold frame: four 10 px gradient strips instead of ten full-perimeter strokes.
+      const alpha=.68+(reduced?0:.18*Math.sin(t*tau*.6)),d=10;
+      const glow=(x0,y0,x1,y1)=>{const g=ctx.createLinearGradient(x0,y0,x1,y1);
+        g.addColorStop(0,'rgba(255,219,105,'+alpha+')');g.addColorStop(.42,'rgba(255,219,105,'+(alpha*.33)+')');g.addColorStop(1,'rgba(255,219,105,0)');return g};
+      ctx.fillStyle=glow(0,0,0,d);ctx.fillRect(0,0,w,d);
+      ctx.fillStyle=glow(0,h,0,h-d);ctx.fillRect(0,h-d,w,d);
+      ctx.fillStyle=glow(0,0,d,0);ctx.fillRect(0,d,d,h-2*d);
+      ctx.fillStyle=glow(w,0,w-d,0);ctx.fillRect(w-d,d,d,h-2*d);
     }
     if(reduced)return;
     for(let i=0;i<(fever?12:gust?8:6);i++){
@@ -710,15 +912,16 @@ const paintScene = (() => {
       line(ctx,[x,y,x+len,y-len*.075],fever?'rgba(255,239,173,.7)':'rgba(222,250,252,'+(.22+.22*pace)+')',i%3===0?2:1.25);
     }
   }
-  return function(ctx,run,renderClock,mode,camera,project,bitmaps,held,reduced,feedback,deathAge) {
+  return function(ctx,run,renderClock,mode,camera,project,bitmaps,held,reduced,feedback,deathAge,guide) {
     ctx.save();
     ctx.lineCap='round';ctx.lineJoin='round';
     const {w,h}=camera,clock=reduced?0:renderClock;
-    morning(ctx,bitmaps,w,h,run,clock);
-    ocean(ctx,run,clock,camera,project,reduced);
+    const edge=surface(run,camera,project);
+    morning(ctx,bitmaps,w,h,run,clock,camera);
+    ocean(ctx,run,clock,camera,project,reduced,edge,guide&&mode==='play');
     if(mode!=='intro')wind(ctx,run,w,h,clock,reduced);
     creatures(ctx,run,bitmaps,project,w,h,clock);
-    if(mode!=='intro')storm(ctx,run,w,h,clock,reduced,deathAge);
+    if(mode!=='intro'){wash(ctx,run,w,h,deathAge);storm(ctx,run,w,h,clock,reduced,deathAge)}
     kite(ctx,run,bitmaps,project,clock,held,reduced,mode,feedback);
     ctx.restore();
   };
@@ -738,6 +941,8 @@ class SurfFeedback {
     gull:       { air: 2500, body: [784, 1046], tail: [1175, 988], level: 0.21 },
     comboBreak: { air: 1150, body: [311, 247], tail: [247, 196], level: 0.19 },
     crash:      { air: 1900, body: [208, 85], tail: [135, 78], level: 0.54, priority: 3 },
+    drag:       { air: 900, body: [196, 132], tail: [140, 104], level: 0.24 },
+    dive:       { air: 5200, body: [392, 587], tail: [784, 880], level: 0.30, priority: 2 },
     end:        { air: 1160, body: [152, 53], tail: [99, 49], level: 0.60, priority: 3 }
   };
 
@@ -748,7 +953,7 @@ class SurfFeedback {
     this.voices = new Set();
     this.featherStamps = new Map();
     this.particles = Array.from({ length: 150 }, () => ({ life: 0 }));
-    this.popups = Array.from({ length: 5 }, () => ({ life: 0 }));
+    this.popups = Array.from({ length: 6 }, () => ({ life: 0 }));
     this.reset();
   }
 
@@ -761,7 +966,7 @@ class SurfFeedback {
     this.springKind = '';
     this.perfects = 0;
     this.particleCursor = 0;
-    this.popupCursor = 0;
+    this.divePops = 0;
     this.lastSound = { down: -1, skim: -1, launch: -1 };
     this.particles.forEach(p => { p.life = 0; });
     this.popups.forEach(p => { p.life = 0; });
@@ -920,22 +1125,57 @@ class SurfFeedback {
   }
 
   popup(e, headline, color) {
-    const p = this.popups[this.popupCursor];
-    this.popupCursor = (this.popupCursor + 1) % this.popups.length;
+    // Reuse a free slot, else the one closest to fading out.
+    // A new perfect replaces the previous one instead of stacking on the bird.
+    if (e.type === 'perfect') this.popups.forEach(q => { if (q.major) q.life = 0; });
+    const p = this.popups.find(q => q.life <= 0) || this.popups.reduce((a, b) => (a.life < b.life ? a : b));
     p.x = e.x;
     p.y = e.y;
-    p.sx = null;
-    p.sy = null;
+    p.ax = null;
+    p.ay = null;
+    p.slot = 0;
     p.text = String(e.label || headline).slice(0, 24);
     const gain = Math.round(Number(e.value));
-    const scoreEvent = e.type === 'perfect' || e.type === 'fish' || e.type === 'skim';
+    const scoreEvent = e.type === 'perfect' || e.type === 'fish' || e.type === 'skim' || e.type === 'dive';
     p.detail = scoreEvent && gain > 0 ? '+' + gain : '';
-    if (e.type === 'fever' && gain > 0) p.detail = gain + ' 秒';
     p.color = color;
     p.major = e.type === 'perfect';
-    p.size = p.major ? Math.min(2,1+Math.max(0,this.perfects-1)*.10) : 1;
-    p.duration = 0.60;
+    p.size = p.major ? Math.min(1.6, 1 + Math.max(0, this.perfects - 1) * .08) : 1;
+    p.duration = p.major ? 0.70 : 0.75;
     p.life = p.duration;
+    p.born = this.clock;
+    p.img = null;
+  }
+
+  bake(p, ctx) {
+    // Each pop is rasterized once at its largest scale; frames only scale and fade the bitmap
+    // (stroking 34 px text every frame was one of the costlier draws on slow phones).
+    const titleFont = p.major ? '900 34px system-ui, sans-serif' : '800 17px system-ui, sans-serif';
+    const detailFont = p.major ? '800 22px system-ui, sans-serif' : '750 15px system-ui, sans-serif';
+    ctx.save();
+    ctx.font = titleFont; p.tw = ctx.measureText(p.text).width; p.dw = 0;
+    if (p.detail) { ctx.font = detailFont; p.dw = ctx.measureText(p.detail).width + 6; }
+    ctx.restore();
+    p.gw = p.tw + p.dw; p.imgW = p.gw + 14; p.imgH = p.major ? 48 : 28;
+    const k = (ctx.getTransform().a || 1) * 1.4 * p.size;
+    const c = p.canvas || (p.canvas = (ctx.canvas.ownerDocument || document).createElement('canvas'));
+    c.width = Math.ceil(p.imgW * k); c.height = Math.ceil(p.imgH * k);
+    const g = c.getContext('2d');
+    g.setTransform(k, 0, 0, k, k * p.imgW / 2, k * p.imgH / 2);
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    g.lineWidth = p.major ? 5 : 3.5; g.strokeStyle = p.major ? '#56390e' : '#17383a';
+    g.font = titleFont; g.fillStyle = p.color;
+    g.strokeText(p.text, -p.dw / 2, 0); g.fillText(p.text, -p.dw / 2, 0);
+    if (p.detail) {
+      g.font = detailFont; g.fillStyle = '#ffffff';
+      const dx = (p.tw + 6) / 2, dy = p.major ? 2 : 1;
+      g.strokeText(p.detail, dx, dy); g.fillText(p.detail, dx, dy);
+    }
+    p.img = c;
+  }
+
+  clearPopups() {
+    this.popups.forEach(p => { p.life = 0; });
   }
 
   event(e, run) {
@@ -957,17 +1197,27 @@ class SurfFeedback {
       case 'crash':
       case 'end':
         this.perfects = 0;
-        if (!this.reduced) {
-          this.trauma = Math.max(this.trauma, e.type === 'end' ? 1 : Math.sqrt(5 / 9));
+        if (!this.reduced && e.soft) {
+          // An unpowered downhill is a drag: a soft spray and a dull "pff", no shake.
+          globalThis.navigator?.vibrate?.(8);
+        } else if (!this.reduced) {
+          // Hits in the learning swell shake less, matching their halved cost.
+          const learn = e.type === 'end' ? 1 : (e.learn ?? 1);
+          this.trauma = Math.max(this.trauma, e.type === 'end' ? 1 : Math.sqrt(5 / 9) * (.72 + .28 * learn));
           this.impactAt = this.clock;
           this.impactDirection = e.type === 'end' ? 0 : Math.PI + 0.26;
           globalThis.navigator?.vibrate?.(e.type === 'end' ? [45, 65, 95] : 24);
         }
-        this.burst(x, y, e.type === 'end' ? 15 : 10, 'water');
+        this.burst(x, y, e.type === 'end' ? 15 : e.soft ? 6 : 10, 'water');
+        if (e.soft) { this.play('drag'); return; }
         break;
       case 'comboBreak':
+        // The HUD ring flashes instead; a text pop here only collided with the next reward.
         this.perfects = 0;
-        if (e.label) this.popup({ ...e, x, y }, '', '#ffd4ba');
+        break;
+      case 'dive':
+        this.burst(x, y, 9, 'water');
+        if (this.divePops++ < 3) this.popup({ ...e, x, y }, '俯衝落浪', '#c9f3ff');
         break;
       case 'fish':
         this.burst(x, y, 4, 'water');
@@ -988,8 +1238,10 @@ class SurfFeedback {
         this.burst(x,y,18,'feather');this.play('milestone');break;
       case 'landmark':
       case 'milestone':
+        // The banner names the place; a second canvas label only overlapped the fish pops.
+        break;
       case 'gull':
-        this.popup({ ...e, x, y }, e.type === 'gull' ? '避開海鷗' : '續航', '#d9faff');
+        this.popup({ ...e, x, y }, '避開海鷗', '#d9faff');
         break;
     }
     this.play(e.type);
@@ -1082,67 +1334,51 @@ class SurfFeedback {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
-    const shown = this.popups.filter(p => p.life > 0).sort((a, b) => (b.duration - b.life) - (a.duration - a.life));
+    // R3 layout: the perfect rides with the bird (above it, drifting up-right), small pops start where
+    // they were earned, and every pop takes the first free 1-line slot so no two ever overlap.
+    const bird = camera.bird || { x: width * 0.28, y: height * 0.6 };
+    // Pops stay under the HUD, and under the place/tailwind banner while it is showing.
+    const minTop = Math.max(146, height * 0.17, camera.reserveTop || 0), maxBottom = height - 58;
+    const shown = this.popups.filter(p => p.life > 0).sort((a, b) => (b.major - a.major) || (a.born - b.born));
+    // The bird itself is the first obstacle: no word is ever drawn over it.
+    const placed = [{ x: bird.x, y: bird.y - 4, w: 58, h: 46, bird: true }];
     for (const p of shown) {
-      const age = p.duration - p.life;
-      ctx.font = p.major?'900 26px system-ui, sans-serif':'800 18px system-ui, sans-serif';
-      const titleWidth=ctx.measureText(p.text).width;
-      let detailWidth=0;
-      if(p.major&&p.detail){
-        ctx.font='800 18px system-ui, sans-serif';detailWidth=ctx.measureText(p.detail).width+5;
-        ctx.font='900 26px system-ui, sans-serif';
-      }
-      const groupWidth=titleWidth+detailWidth;
-      const halfWidth = Math.min(width * 0.47, (groupWidth / 2 + 4) * p.size * 1.4);
-      if (p.sx === null) {
-        const fallback = { x: width * 0.28, y: height * 0.54 };
-        const a = Number.isFinite(p.x) && Number.isFinite(p.y) ? project(p.x, p.y) : fallback;
-        const right = a.x < width / 2;
-        p.sx = Math.min(width - halfWidth - 10, Math.max(halfWidth + 10, a.x + (right ? 1 : -1) * (halfWidth + 32)));
-        p.sy = Math.max(102, Math.min(height - 84, a.y - 43));
-        for (const other of shown) {
-          if (other === p || other.sx === null) continue;
-          // Leave room for two lines of text at the largest combo pop scale.
-          if (Math.abs(p.sx - other.sx) < halfWidth + 44 && Math.abs(p.sy - other.sy) < 88) p.sy = other.sy - 88;
+      const age = p.duration - p.life, u = Math.min(1, age / p.duration), ease = 1 - (1 - u) * (1 - u);
+      if (!p.img) this.bake(p, ctx);
+      const groupWidth = p.gw;
+      const pop = this.reduced ? 1 : 1 + 0.4 * Math.max(0, 1 - age / 0.08);
+      const scale = Math.min((width - 24) / groupWidth, p.size * pop);
+      const boxW = groupWidth * scale + 10, boxH = (p.major ? 40 : 22) * scale + 4, step = (p.major ? 44 : 24) * p.size + 2;
+      let cx, cy;
+      if (p.major) {
+        const lift = this.reduced ? 0 : ease;
+        cx = bird.x - 18 + 40 * lift + boxW / 2;
+        cy = bird.y - 66 - 36 * lift;
+        // Flying high: no room above the bird, so the word drops just below it instead.
+        if (cy - boxH / 2 < minTop) cy = bird.y + 64 + 30 * lift;
+      } else {
+        if (p.ax === null) {
+          const a = Number.isFinite(p.x) && Number.isFinite(p.y) ? project(p.x, p.y) : bird;
+          p.ax = a.x + 14; p.ay = a.y - 40;
         }
-        if (p.sy < 85) p.sy = Math.min(height - 80, a.y + 64);
+        cx = p.ax;
+        cy = p.ay - (this.reduced ? 0 : 30 * ease);
       }
-      const lift = this.reduced ? 0 : 36 * Math.min(1, age / 0.60);
-      const scale = Math.min((width-22)/groupWidth,p.size * (this.reduced ? 1 : 1 + 0.4 * Math.max(0, 1 - age / 0.08)));
-      // Keep the entire upcoming wave readable. The ocean pass already sampled this frame's surface.
-      const capTop=(camera.surfaceTop??height*.50)-22;
-      const capBottom=(camera.surfaceBottom??height*.70)+15;
-      const padTop=(p.major?16:12)*scale+3,padBelow=(p.major?17:p.detail?31:12)*scale+3;
-      const minHeader=Math.max(95,height*.19+49),maxFloor=height-53;
-      const belowMin=capBottom+padTop,belowMax=maxFloor-padBelow;
-      const aboveMin=minHeader+padTop,aboveMax=capTop-padBelow;
-      let y;
-      if(p.major&&belowMin<=belowMax){
-        y=Math.max(belowMin,Math.min(belowMax,height*.885-lift));
-      }else if(aboveMin<=aboveMax){
-        y=Math.max(aboveMin,Math.min(aboveMax,Math.min(p.sy,aboveMax)-lift));
-      }else y=Math.max(belowMin,Math.min(belowMax,p.sy-lift));
-      const x=Math.max(groupWidth*.5*scale+8,Math.min(width-8-groupWidth*.5*scale,p.sx));
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.scale(scale, scale);
+      cx = Math.max(boxW / 2 + 6, Math.min(width - boxW / 2 - 6, cx));
+      // Lines to try, alternating above and below the spot where the pop was earned.
+      const lines = [0, 1, -1, 2, -2, 3, -3];
+      const at = slot => Math.max(minTop + boxH / 2, Math.min(maxBottom - boxH / 2, cy - lines[slot] * step));
+      let y = at(p.slot);
+      const hits = yy => placed.some(r => Math.abs(r.x - cx) < (r.w + boxW) / 2 + 2 && Math.abs(r.y - yy) < (r.h + boxH) / 2 + 2);
+      while (p.slot < lines.length - 1 && hits(y)) { p.slot++; y = at(p.slot); }
+      // Never overlap: a small pop with no free line waits (invisible) until one clears.
+      if (!p.major && hits(y)) continue;
+      placed.push({ x: cx, y, w: boxW, h: boxH, major: p.major });
       ctx.globalAlpha = Math.min(1, p.life / 0.22);
-      ctx.lineWidth = 3.5;
-      ctx.strokeStyle = p.major?'#56390e':'#17383a';
-      ctx.fillStyle = p.color;
-      const maxWidth = (width - 20) / scale;
-      const titleX=p.major?-detailWidth/2:0;
-      ctx.strokeText(p.text, titleX, 0, maxWidth);
-      ctx.fillText(p.text, titleX, 0, maxWidth);
-      if (p.detail) {
-        ctx.font = p.major?'800 18px system-ui, sans-serif':'750 15px system-ui, sans-serif';
-        ctx.fillStyle = '#ffffff';
-        const detailX=p.major?(titleWidth+5)/2:0,detailY=p.major?1:18;
-        ctx.strokeText(p.detail, detailX, detailY);
-        ctx.fillText(p.detail, detailX, detailY);
-      }
-      ctx.restore();
+      ctx.drawImage(p.img, cx - p.imgW * scale / 2, y - p.imgH * scale / 2, p.imgW * scale, p.imgH * scale);
+      ctx.globalAlpha = 1;
     }
+    this.layout = placed.filter(r => !r.bird);
     ctx.restore();
   }
 }
@@ -1155,7 +1391,9 @@ const canvas=$('sea'),ctx=canvas.getContext('2d',{alpha:false});
 const bitmaps={};
 const paths={
   harbor:'../travel/assets/wipe/harbor_morning.jpg',
+  sunset:'../travel/assets/wipe/harbor_sunset.jpg',
   islet:'../games/assets/stack/lm_islet.webp',
+  lighthouse:'../games/assets/stack/lm_lighthouse.webp',
   glide:'../games/pounce/assets/kite_glide.webp',
   pounce:'../games/pounce/assets/kite_pounce.webp',
   fish:'../photo/assets/fish_small_v2.webp',
@@ -1173,6 +1411,30 @@ let day=today(),run=new SurfRun(day),mode='intro',paused=false,ready=false;
 let w=390,h=844,dpr=1,renderClock=0,deathAge=0,lastFrame=0,activePointer=null;
 let bannerUntil=0,noteUntil=0,note='',best=0,bestM=0,previousBest=0;
 let flagM=0,recordPassed=false,weatherUntil=0;
+// R3 coaching state: one plain-language reason per failure, a lit downhill while learning, and an air-dive tip.
+let noteTeach=false,taught=new Set(),plays=0,diveHinted=false,diveHintUntil=0,ringBrokeUntil=0;
+let totalDives=Math.max(0,Number(localRead('surf.dives.v1',0))||0);
+let stamps=localRead('surf.stamps.v1',{}),freshStamps=[];
+if(!stamps||typeof stamps!=='object'||Array.isArray(stamps))stamps={};
+const TEACH={
+  '下坡沒按住':['下坡沒按住，被浪拖慢','下坡沒按住，被浪拖慢了\n下坡就按住，到金點放手'],
+  '壓過浪谷':['按太久，撞上浪頭','按太久，撞上下一道浪頭\n過了金點就要放手'],
+  '連續撞浪，放手！':['連續撞浪，放手！','一直按著會連續撞浪\n放手，讓小鳶飛起來'],
+  '撞浪':['空中按著，撞進上坡','空中按住會往下衝，撞進上坡了\n俯衝要對準下坡'],
+  '撞上碎浪':['碎浪要放手滑過','白色碎浪不能壓\n經過碎浪時要放手']
+};
+function say(text,seconds,teach=false){note=text;noteUntil=renderClock+seconds;noteTeach=teach}
+function teaching(){return noteTeach&&noteUntil>renderClock}
+function guideOn(){return mode==='play'&&run.time<40&&run.perfects<3}
+const hudCache=new Map();
+function put(id,key,value){
+  // Write the HUD only when a value changes; rewriting identical text every frame forced a relayout.
+  const k=id+key;if(hudCache.get(k)===value)return;hudCache.set(k,value);
+  const el=$(id);
+  if(key==='text')el.textContent=value;else if(key==='hidden')el.hidden=value;
+  else if(key[0]==='-')el.style.setProperty(key,value);else if(key[0]==='.')el.classList.toggle(key.slice(1),value);
+  else el.style[key]=value;
+}
 let sound=localRead('surf.audio.v1',true)!==false;
 let reduced=localRead('surf.reduced.v1',matchMedia('(prefers-reduced-motion: reduce)').matches)===true;
 const debug=new URLSearchParams(location.search).has('debug');
@@ -1206,7 +1468,7 @@ function visibility(){
   $('intro').hidden=mode!=='intro';$('result').hidden=mode!=='result';
   $('top').hidden=mode==='intro'||mode==='result';$('scorefoot').hidden=mode!=='play'||paused;
   $('pause').hidden=mode!=='play'||paused;$('pauseLayer').hidden=!paused;
-  if(mode!=='play'||paused){$('hint').hidden=true;$('landmark').hidden=true}
+  if(mode!=='play'||paused){put('hint','hidden',true);put('landmark','hidden',true)}
 }
 function flag(c){
   if(!flagM||mode!=='play')return;
@@ -1219,37 +1481,59 @@ function flag(c){
   ctx.fillStyle='#193c43';ctx.font='bold 10px system-ui';ctx.fillText('最佳',p.x+6,p.y-25);ctx.restore();
 }
 function freshHint(){
-  if(mode!=='play'||paused||run.time>11)return '';
-  if(run.perfects>0&&run.time>5)return '';
+  if(mode!=='play'||paused||!guideOn())return '';
   const ww=run.wave(run.x),t=(ww.valleyX-run.x)/Math.max(1,run.vx);
-  if(run.held&&t<.25&&t>-.12)return '現在放手　↗';
-  if(run.held)return '到亮點放手　↗';
-  return run.onWater?'下坡按住　↓':'放手滑翔';
+  if(run.held&&t<.25&&t>-.14)return '現在放手　↗';
+  if(run.held)return '到金點放手　↗';
+  if(!run.onWater&&!run.skimming)return '放手滑翔';
+  return run.x<ww.valleyX?'下坡按住　↓':'等下一個下坡再按';
+}
+function coach(){
+  // Air dive is how strong pilots beat the late rain. Teach it at the first high flight, or by about 60 s.
+  if(mode!=='play'||paused||diveHinted||totalDives+run.dives>=3||teaching())return;
+  const air=!run.onWater&&!run.skimming,alt=run.wave(run.x).y-run.y-SURF.radius;
+  if(air&&(run.time>=12&&alt>=95||run.time>=58&&alt>=30)){
+    diveHinted=true;diveHintUntil=renderClock+2.6;say('空中也可以按住！\n按住提早俯衝，貼著下坡落水　↓',2.6,true);
+  }
+}
+function diveGuide(c,p){
+  if(diveHintUntil<=renderClock||mode!=='play'||run.onWater)return;
+  let tgt=run.wave(run.x),tx=tgt.start+(tgt.valleyX-tgt.start)*.4;
+  if(tx<run.x+60){tgt=run.wave(tgt.end+.001);tx=tgt.start+(tgt.valleyX-tgt.start)*.4}
+  const to=p(tx,run.wave(tx).y),from=p(run.x,run.y);
+  if(to.x<from.x+20||to.x>c.w-6)return;
+  ctx.save();ctx.setLineDash([7,6]);ctx.lineDashOffset=-renderClock*40;ctx.lineWidth=3;ctx.strokeStyle='rgba(255,236,160,.92)';
+  const mx=(from.x+to.x)/2,my=Math.min(from.y,to.y)-10;
+  ctx.beginPath();ctx.moveTo(from.x+10,from.y+12);ctx.quadraticCurveTo(mx+10,my+30,to.x,to.y-8);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle='rgba(255,236,160,.95)';ctx.beginPath();ctx.moveTo(to.x-7,to.y-15);ctx.lineTo(to.x+7,to.y-15);ctx.lineTo(to.x,to.y-3);ctx.closePath();ctx.fill();
+  ctx.restore();
 }
 function hud(){
-  $('distance').textContent=fmt(run.distance);$('best').textContent=fmt(Math.max(bestM,run.distance));$('score').textContent=fmt(run.score);
-  $('bestbox').classList.toggle('near',flagM>0&&run.distance>=.9*flagM);
-  $('rainvalue').textContent=(run.rainGap>10?Math.floor(run.rainGap):run.rainGap.toFixed(1))+' 秒';
+  coach();
+  put('distance','text',fmt(run.distance));put('best','text',bestM>0?fmt(Math.max(bestM,run.distance)):'—');put('bestbox','.none',!(bestM>0));put('score','text',fmt(run.score));
+  put('bestbox','.near',flagM>0&&run.distance>=.9*flagM);
+  put('rainvalue','text',(run.rainGap>10?Math.floor(run.rainGap):run.rainGap.toFixed(1))+' 秒');
   const margin=run.vx-run.stormSpeed();
-  $('raintrend').textContent=margin< -12?'雨距縮短 ↘':margin>20?'雨距拉開 ↗':'雨距';
-  $('rainfill').style.width=clamp(run.rainGap*10,0,100)+'%';
-  $('rainfill').style.background=run.rainGap<2.5?'#ff9878':'#a4e4d4';
+  put('raintrend','text',margin< -12?'雨距縮短 ↘':margin>20?'雨距拉開 ↗':'雨距');
+  put('rainfill','width',clamp(Math.round(run.rainGap*10),0,100)+'%');
+  put('rainfill','background',run.rainGap<2.5?'#ff9878':'#a4e4d4');
   const ratio=run.fever>0?run.fever/6:run.comboRatio;
-  $('ring').style.setProperty('--p',String(clamp(ratio||0,0,1)));
-  $('mult').textContent='×'+run.multiplier();
-  $('game').classList.toggle('fever',mode==='play'&&run.fever>0);
-  $('combotext').textContent=run.fever>0?'順風 '+Math.ceil(run.fever)+'s':(run.combo?'連續 '+run.combo:'連續完美');
+  put('ring','--p',String(Math.round(clamp(ratio||0,0,1)*60)/60));
+  put('ring','.broke',ringBrokeUntil>renderClock);
+  put('mult','text','×'+run.multiplier());
+  put('game','.fever',mode==='play'&&run.fever>0);
+  put('combotext','text',run.fever>0?'順風 '+Math.ceil(run.fever)+'s':(run.combo?'連續 '+run.combo:'連續完美'));
   const tip=noteUntil>renderClock?note:freshHint();
-  $('hint').hidden=!tip||mode!=='play'||paused;$('hint').textContent=tip;
-  $('landmark').hidden=bannerUntil<=renderClock||mode!=='play'||paused;
+  put('hint','hidden',!tip||mode!=='play'||paused);put('hint','text',tip);put('hint','.teach',teaching());
+  put('landmark','hidden',bannerUntil<=renderClock||mode!=='play'||paused);
   const gust=run.time>=60&&Math.sin(run.time*.34)>.84;
-  if(weatherUntil<=renderClock&&gust)$('weatherNote').textContent='海上陣風　↗';
-  $('weatherNote').hidden=(!gust&&weatherUntil<=renderClock)||mode!=='play'||paused;
+  if(weatherUntil<=renderClock&&gust)put('weatherNote','text','海上陣風　↗');
+  put('weatherNote','hidden',(!gust&&weatherUntil<=renderClock)||mode!=='play'||paused);
 }
 function drawContactGuides(c,p){
   if(!debug||mode!=='play')return;
   ctx.save();ctx.lineWidth=1.5;ctx.setLineDash([4,3]);
-  for(const [kind,targets] of [['fish',run.time>=10?run.fish:[]],['gull',run.time>=120?run.gulls:[]]]){
+  for(const [kind,targets] of [['fish',run.time>=3?run.fish:[]],['gull',run.time>=120?run.gulls:[]]]){
     const shape=run.contactShape(kind);ctx.strokeStyle=kind==='fish'?'#ffef93':'#ff8d6f';
     for(const target of targets){
       const center=p(target.x,target.y);
@@ -1277,8 +1561,8 @@ function paint(){
   const c=camera(),move=feedback.shake(),p=(x,y)=>project(x,y,c);
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.save();
   if(mode!=='intro')ctx.translate(move.x,move.y);
-  paintScene(ctx,run,renderClock,mode,c,p,bitmaps,run.held,reduced,feedback,deathAge);
-  drawContactGuides(c,p);
+  paintScene(ctx,run,renderClock,mode,c,p,bitmaps,run.held,reduced,feedback,deathAge,guideOn());
+  drawContactGuides(c,p);diveGuide(c,p);
   if(mode==='dying'&&!reduced){
     const phase=deathAge%0.20;
     if(phase<.10){
@@ -1286,12 +1570,14 @@ function paint(){
       ctx.strokeStyle='rgba(235,250,255,'+(1-phase*9)+')';ctx.lineWidth=2.5;ctx.stroke();
     }
   }
-  flag(c);feedback.draw(ctx,p,c);ctx.restore();
+  c.bird=p(run.x,run.y);c.reserveTop=mode==='play'&&bannerUntil>renderClock?bannerBottom+6:0;flag(c);feedback.draw(ctx,p,c);ctx.restore();
 }
-function announce(msg,seconds=1.5,tailwind=false){$('landmark').textContent=msg;$('landmark').classList.toggle('tailwind',tailwind);bannerUntil=renderClock+seconds}
+let bannerBottom=0;
+function announce(msg,seconds=1.5,tailwind=false){put('landmark','text',msg);put('landmark','.tailwind',tailwind);bannerUntil=renderClock+seconds;bannerBottom=h*.19+(msg.includes('\n')?76:44)}
 function finish(){
   if(mode==='dying'||mode==='result')return;
-  mode='dying';deathAge=0;activePointer=null;visibility();
+  mode='dying';deathAge=0;activePointer=null;visibility();feedback.clearPopups();noteUntil=0;diveHintUntil=0;
+  totalDives+=run.dives;localWrite('surf.dives.v1',Math.min(99,totalDives));
   records();previousBest=best;best=Math.max(best,run.score);bestM=Math.max(bestM,Math.floor(run.distance));
   localWrite('surf.best.v2.'+day,{score:best,distance:bestM});
   $('stamp').textContent='叁肆行・'+day.slice(5).replace('-','／')+' 航行紀錄';$('finalscore').textContent=fmt(run.score);
@@ -1299,29 +1585,47 @@ function finish(){
   $('perfectcount').textContent=run.perfects;$('record').textContent='今日最佳 '+fmt(best)+' 分'+(run.score>previousBest?'　・　刷新紀錄':'');
   $('record').classList.toggle('fresh',run.score>previousBest);
   const point=run.checkpoint?run.landmarkAt(run.checkpoint):null;
-  $('furthest').textContent=point?'最遠到 '+point.name+'　・　第 '+point.lap+' 圈':'這次從叁肆行啟航';
-  const count=Math.min(10,Math.floor(bestM/600));$('route').open=false;$('stamps').replaceChildren();
-  if(!count)$('stamps').textContent='600 m 抵達八斗子，取得第一枚地標章。';
-  for(let i=1;i<=count;i++){const tag=document.createElement('span');tag.textContent=run.landmarkAt(i).name;$('stamps').append(tag)}
-  $('advice').textContent=run.perfects<3?'下次瞄準浪谷金點放手。':'下一站　'+run.landmarkAt(run.checkpoint+1).name+'　・　再飛 '+Math.ceil((run.checkpoint+1)*600-run.distance)+' m';
+  // Landmark stamps persist across days: a ten-stamp Keelung coast collection is the long-term goal.
+  const got=Object.keys(stamps).length;
+  $('furthest').textContent=(point?'最遠到 '+point.name+'　・　第 '+point.lap+' 圈':'這次從叁肆行啟航')+'　・　地標圖鑑 '+got+'／10';
+  $('route').open=freshStamps.length>0;$('stamps').replaceChildren();
+  for(let i=1;i<=10;i++){
+    const name=run.landmarkAt(i).name,tag=document.createElement('span');
+    tag.textContent=stamps[name]?name:'？？？';tag.className=!stamps[name]?'missing':freshStamps.includes(name)?'new':'';
+    $('stamps').append(tag);
+  }
+  if(!got)$('stamps').append(document.createElement('br'),'600 m 抵達八斗子，取得第一枚地標章。');
+  const nextStop=run.landmarkAt(run.checkpoint+1);
+  $('advice').textContent=run.perfects<3?'亮起的下坡按住，到浪谷金點放手。':'下一站　'+nextStop.name+(nextStop.lap>1?'（第 '+nextStop.lap+' 圈）':'')+'　・　再飛 '+Math.ceil((run.checkpoint+1)*600-run.distance)+' m';
 }
 function events(){
   for(const e of run.events.splice(0)){
     feedback.event(e,run);
-    if(e.type==='release'&&run.time<20){note=e.label;noteUntil=renderClock+.55}
+    if(e.type==='release'&&run.time<20&&!teaching())say(e.label,.55);
     if(e.type==='crash'){
-      note=e.label.includes('沒蓄力')?'下坡按住，再到谷底放手':e.label.includes('放手')?e.label:'放手！　'+e.label;
-      noteUntil=renderClock+1.05;
+      // Every failure names its cause and the fix; the first of each kind gets the full sentence.
+      const lines=TEACH[e.label]||[e.label,e.label],teach=!taught.has(e.label)&&(plays<=3||run.time<45);
+      taught.add(e.label);say(teach?lines[1]:lines[0],teach?2.4:1.05,teach);
     }
+    if(e.type==='comboBreak')ringBrokeUntil=renderClock+.5;
+    if(e.type==='milestone')announce('出港！　前往八斗子　雨距 +1 秒',1.6);
+    if(e.type==='dive'&&run.dives===1&&totalDives<3)say('俯衝落浪！\n貼著下坡落水，再到金點放手',1.8,true);
     if(e.type==='fever')announce('順風！　6 秒',1.35,true);
-    if(e.type==='feverEnd'){$('weatherNote').textContent='順風結束　飛越 '+fmt(e.value)+' m';weatherUntil=renderClock+1.3}
-    if(e.type==='landmark')announce(e.label+(e.reward==='badge'?'　金章 +300':'　雨距 +4 秒'),1.7);
+    if(e.type==='feverEnd'){put('weatherNote','text','順風結束　飛越 '+fmt(e.value)+' m');weatherUntil=renderClock+1.3}
+    if(e.type==='landmark'){
+      const place=run.landmarkAt(e.value),reward=e.reward==='badge'?'金章 +300':'雨距 +4 秒';
+      if(!stamps[place.name]){
+        stamps[place.name]=day;freshStamps.push(place.name);localWrite('surf.stamps.v1',stamps);
+        announce('新地標章！　'+place.name+'\n圖鑑 '+Object.keys(stamps).length+'／10　・　'+reward,2.2,true);
+        feedback.event({type:'record',x:run.x,y:run.y},run);
+      }else announce(e.label+'　'+reward,1.7);
+    }
     if(e.type==='perfect'&&[5,10,20].includes(run.combo)&&run.fever<=0)announce('連續 '+run.combo+' 次完美',1.0);
     if(e.type==='end')finish();
   }
   if(mode==='play'&&flagM>0&&!recordPassed&&run.distance>flagM){
     recordPassed=true;feedback.event({type:'record',x:run.x,y:run.y},run);
-    $('weatherNote').textContent='超越今日最遠　'+fmt(flagM)+' m';weatherUntil=renderClock+1.35;
+    put('weatherNote','text','超越今日最遠　'+fmt(flagM)+' m');weatherUntil=renderClock+1.35;
   }
 }
 function frame(now){
@@ -1339,6 +1643,8 @@ function start(){
   unlock();day=today();records();flagM=bestM;recordPassed=false;weatherUntil=0;
   const launches=Math.max(0,Number(localRead('surf.starts.v2',0))||0);
   run=new SurfRun(day,launches<2);localWrite('surf.starts.v2',Math.min(2,launches+1));feedback.reset();toggleLabels();
+  plays=Math.max(0,Number(localRead('surf.plays.v1',0))||0)+1;localWrite('surf.plays.v1',Math.min(999,plays));
+  taught=new Set();diveHinted=false;diveHintUntil=0;ringBrokeUntil=0;noteTeach=false;freshStamps=[];
   activePointer=null;paused=false;mode='play';noteUntil=0;bannerUntil=0;deathAge=0;lastFrame=0;
   visibility();hud();paint();canvas.focus({preventScroll:true});
 }
