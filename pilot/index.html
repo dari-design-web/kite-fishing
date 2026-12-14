@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a282c">
+<link rel="icon" href="data:,">
+<title>小鳶領港・差一船身｜叁肆行</title>
+<style>
+:root{color-scheme:dark;--ink:#f2efda;--mint:#9be7d1;--gold:#ffd379;--red:#ff9882;--back:#0a282c;font:16px/1.4 system-ui,"Microsoft JhengHei",sans-serif;color:var(--ink);background:#071e22}
+*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 25%,#245856 0,#102e33 47%,#071d21 100%)}button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}button:focus-visible,canvas:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+main{width:min(100%,465px);padding:12px 15px max(12px,env(safe-area-inset-bottom));background:var(--back);box-shadow:0 20px 64px #00171965}
+header,.strip,.reading,.brief,.endrow,.guide{display:flex;align-items:center}header{justify-content:space-between;border-bottom:1px solid #50706b;padding-bottom:8px}.wordmark{font-weight:750;letter-spacing:.18em;font-size:13px}.signal{display:inline-block;width:11px;height:11px;margin-right:7px;background:linear-gradient(135deg,var(--gold) 47%,transparent 48% 59%,var(--gold) 60%);transform:rotate(-4deg)}.tools{display:flex;gap:6px}.tool{background:none;border:1px solid #53736d;border-radius:3px;padding:5px 9px;font-size:12px;color:#daeadf;min-height:32px}
+h1,h2,p{margin:0}h1{font-family:"PMingLiU","Songti TC",serif;font-size:clamp(25px,7vw,34px);letter-spacing:.07em;line-height:1.12}h1 span{font-family:system-ui,sans-serif;font-size:14px;font-weight:500;letter-spacing:.08em;color:var(--mint);margin-left:8px}
+.strip{margin:12px 0 9px;justify-content:space-between}.reading{gap:12px}.reading div{text-align:right}.reading small,.overline{display:block;font:600 10px/1.3 ui-monospace,Consolas,monospace;letter-spacing:.09em;color:#b4cfc3}.reading strong{font:700 21px/1.1 ui-monospace,Consolas,monospace}
+.board{position:relative;background:#246862;border:1px solid #59857a;isolation:isolate}
+canvas{display:block;width:100%;height:auto;aspect-ratio:400/484;touch-action:none;user-select:none;-webkit-user-select:none}
+.plate{position:absolute;left:6%;right:6%;bottom:6%;padding:16px 18px;background:#092d30f5;border:1px solid #85a699;border-top:3px solid var(--gold);box-shadow:0 8px 32px #00232674}.plate h2{font-family:"PMingLiU","Songti TC",serif;font-size:25px;letter-spacing:.04em;margin:3px 0 5px}.plate p{font-size:14px;color:#e5eddf}.plate button{margin-top:12px;width:100%;background:var(--gold);color:#1a3533;border:1px solid #e0bb74;border-radius:3px;font-weight:800;letter-spacing:.12em;min-height:46px}.secondary-text{font-size:12px;color:#b7cfc3}.endrow{justify-content:space-between;gap:8px;color:var(--gold);font-size:13px;margin:7px 0 0}
+.guide{gap:9px;border-bottom:1px solid #415e5b;padding:9px 0}.guide img{width:37px;height:37px;object-fit:contain;filter:drop-shadow(0 1px 2px #001d23)}.guide p{font-size:14px;line-height:1.45}.guide b{color:var(--gold);font-weight:750}.brief{justify-content:space-between;gap:8px;color:#c2d7ca;font-size:12px;padding-top:8px}.mint{color:var(--mint)}.gold{color:var(--gold)}
+[hidden]{display:none!important}
+@media(max-height:740px){main{width:min(100%,410px);padding-top:5px}.strip{margin:7px 0}.board{max-width:min(100%,calc((100svh - 167px)*.8264));margin:auto}.tool{min-height:30px}.guide{padding:5px 0}.guide img{width:29px;height:29px}.plate{padding:10px 12px}.plate h2{font-size:22px}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="wordmark"><i class="signal" aria-hidden="true"></i>叁肆行｜基隆港</div><div class="tools"><button class="tool" id="audio" aria-pressed="false">音效 關</button><button class="tool" id="pause" hidden>暫停</button></div></header>
+<div class="strip"><h1>小鳶領港<span>差一船身</span></h1><div class="reading"><div><small>時間</small><strong id="clock">60</strong></div><div><small>得分</small><strong id="points">0</strong></div></div></div>
+<div class="board"><canvas width="400" height="484" id="chart" role="application" tabindex="0" aria-label="基隆港航道圖。從船身拖曳到同符號泊位，點船減速。鍵盤 Tab 到海圖後，左右鍵選船，數字一至三選直行或繞道，空白鍵減速。"></canvas>
+<section class="plate" id="panel" aria-live="polite"><small class="overline" id="eyebrow">KEELUNG PILOT STATION</small><h2 id="title">你讓哪艘先過？</h2><p id="details">從船身畫線到同符號泊位。兩船快交會時，點其中一艘，讓它慢一拍。</p><div class="endrow" id="stats" hidden></div><button id="action">開始領港</button></section></div>
+<div class="guide"><img src="../games/pounce/assets/kite_face_happy.webp" alt="小鳶"><p id="message" role="status">第一班是金色客船，帶它進右側的 ▲ 泊位。</p></div>
+<div class="brief"><span><b class="mint">● 東三</b> 漁船　 <b class="gold">▲ 東四</b> 客船</span><span id="best">最佳 0</span></div>
+</main>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const canvas=el('chart'), ctx=canvas.getContext('2d');
+const W=400,H=484,SHIFT=60,STEP=1/60;
+const colors=['#99f0d4','#ffd479'], marks=['●','▲'];
+const docks=[{x:44,y:111},{x:356,y:111}];
+const art={};
+const memoryKey='kite.harbor-pilot.v1.best';
+let best=0;
+try{best=Number(localStorage.getItem(memoryKey))||0}catch{}
+el('best').textContent='最佳 '+best;
+const motion=matchMedia('(prefers-reduced-motion: reduce)');
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+function image(name,url){
+  const im=new Image();art[name]=im;im.onload=()=>render();im.src=url;
+}
+function loaded(im){return im && im.complete && im.naturalWidth>0}
+let state='ready',game,gesture=null,targetId=null,frame=0,last=null,credit=0;
+let sound=false,audio=null;
+let alertPair=null,contact=null;
+const pairKey=(a,b)=>a.id<b.id?a.id+'-'+b.id:b.id+'-'+a.id;
+// Fixed opening and waves allow the same failed encounter to be replayed.
+function timetable(){
+  const times=[
+    [0,1,234,220,-.9,.36,43],
+    [3.8,0,334,355,-.79,-.613,49],[3.8,1,66,355,.79,-.613,49],
+    [10.8,0,64,428,.65,-.76,52],[13.1,1,335,431,-.61,-.79,46],
+    [18.7,1,72,399,.81,-.59,53],[19.8,0,347,368,-.84,-.54,54],
+    [24,0,178,439,.46,-.89,52],[27,1,47,323,.95,-.31,53],
+    [30,1,313,430,-.68,-.73,55],[32,0,80,430,.70,-.71,56],
+    [35.8,0,346,305,-.94,-.34,53],[38.2,1,69,388,.88,-.48,57],
+    [41,0,280,432,-.39,-.92,59],[43.8,1,66,430,.54,-.84,57],
+    [46.5,0,349,356,-.83,-.56,56],[49.4,1,44,340,.86,-.51,58],
+    [52.2,0,317,429,-.68,-.73,57],[54.9,1,75,427,.64,-.77,60]
+  ];
+  return times.map(([at,type,x,y,dx,dy,speed],i)=>({id:i+1,at,type,x,y,dx,dy,speed}));
+}
+function seaState(){return {time:0,score:0,docked:0,passes:0,next:0,table:timetable(),ships:[],events:[],pairs:new Map(),result:'',tip:'',noteUntil:0}}
+function addBoat(spec){
+  const norm=Math.hypot(spec.dx,spec.dy);
+  game.ships.push({...spec,dx:spec.dx/norm,dy:spec.dy/norm,route:[],brake:0,horn:true,trail:[],traceTime:0,touched:false});
+}
+function routesLeft(s){return s.route.length>0}
+function move(s,dt){
+  const slow=Math.min(dt,s.brake);
+  let left=s.speed*((dt-slow)+slow*.14);
+  s.brake=Math.max(0,s.brake-dt);
+  while(left>1e-6 && routesLeft(s)){
+    const p=s.route[0],n=dist(s,p);
+    if(n<.01){s.route.shift();continue}
+    s.dx=(p.x-s.x)/n;s.dy=(p.y-s.y)/n;
+    const d=Math.min(n,left);s.x+=s.dx*d;s.y+=s.dy*d;left-=d;
+    if(d>=n)s.route.shift();
+  }
+  s.x+=s.dx*left;s.y+=s.dy*left;
+}
+function updateHud(){el('points').textContent=game.score;el('clock').textContent=Math.max(0,Math.ceil(SHIFT-game.time))}
+function say(msg,hold=0){if(el('message').textContent!==msg)el('message').textContent=msg;game.noteUntil=game.time+hold}
+function ding(notes){
+  if(!sound || !audio || audio.state!=='running')return;
+  notes.forEach((hz,i)=>{const t=audio.currentTime+i*.08,o=audio.createOscillator(),v=audio.createGain();o.type='sine';o.frequency.value=hz;v.gain.setValueAtTime(.055,t);v.gain.exponentialRampToValueAtTime(.001,t+.17);o.connect(v);v.connect(audio.destination);o.start(t);o.stop(t+.18)});
+}
+el('audio').onclick=()=>{
+  try{audio ||= new (window.AudioContext||window.webkitAudioContext)();sound=!sound;if(sound)audio.resume().catch(()=>{});}
+  catch{sound=false}
+  el('audio').textContent='音效 '+(sound?'開':'關');el('audio').setAttribute('aria-pressed',String(sound));
+};
+function panel(eye,title,copy,button,stats=''){
+  el('eyebrow').textContent=eye;el('title').textContent=title;el('details').textContent=copy;
+  el('panel').style.top='';el('panel').style.bottom='';el('action').textContent=button;el('stats').textContent=stats;el('stats').hidden=!stats;el('panel').hidden=false;
+}
+function reset(){
+  game=seaState();addBoat(game.table[game.next++]);state='live';contact=null;alertPair=null;gesture=null;targetId=null;last=null;credit=0;
+  el('panel').hidden=true;el('pause').hidden=false;updateHud();say('把金色客船拖到右上 ▲ 泊位，放手就會循線靠港。',3.7);
+  canvas.focus({preventScroll:true});render();schedule();
+}
+function suspend(){
+  if(state!=='live')return;
+  state='paused';gesture=null;last=null;cancelAnimationFrame(frame);frame=0;
+  panel('ON STANDBY','港面已暫停','船班、航線與分數都停在這一刻。','繼續領港');el('pause').hidden=true;render();
+}
+function resume(){
+  if(state!=='paused'||document.hidden)return;
+  state='live';last=null;el('panel').hidden=true;el('pause').hidden=false;canvas.focus({preventScroll:true});schedule();
+}
+el('pause').onclick=suspend;el('action').onclick=()=>state==='paused'?resume():reset();
+document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()});
+window.addEventListener('pagehide',suspend);
+function end(title,tip,p){
+  if(state!=='live')return;
+  state='over';gesture=null;contact=p;game.result=title;game.tip=tip;el('pause').hidden=true;
+  if(game.score>best){best=game.score;try{localStorage.setItem(memoryKey,String(best))}catch{}el('best').textContent='最佳 '+best}
+  updateHud();panel('SHIFT REPORT',title,tip,'再領一次',game.score+' 分　／　'+game.docked+' 艘靠港　／　'+game.passes+' 次交會');
+  if(p && p.y>H*.49){el('panel').style.top='5%';el('panel').style.bottom='auto'}
+  say('重開會遇到相同的船班，可以馬上換個走法。');ding(p?[180,120]:[440,554,660]);el('action').focus({preventScroll:true});
+}
+function flash(x,y,text,color){game.events.push({x,y,text,color,at:game.time})}
+function assign(s,points){
+  if(!points.length)return;
+  const dest=docks[s.type],last=points[points.length-1];
+  if(dist(last,dest)<46)points[points.length-1]={...dest};
+  s.route=points;s.touched=true;
+  const setToDock=dist(s.route[s.route.length-1],dest)<1;
+  say(setToDock?'已接上 '+marks[s.type]+' 泊位。看看下一艘從哪裡進港。':'航線已改。線走完會直行，可隨時重畫到同符號泊位。',1.7);
+}
+function horn(s){
+  if(!s.horn){say('這艘已讓過一次，仍可拖曳改道。',1.3);return}
+  s.horn=false;s.touched=true;s.brake=1.65;flash(s.x,s.y,'讓船','#fff0bb');ding([260,212]);say('鳴笛減速！另一艘先過；這艘稍後自己恢復。',1.4);
+}
+const simCopy=s=>({...s,route:s.route.slice()});
+function isDocked(s){return dist(s,docks[s.type])<20}
+function outside(s){return s.x<5 || s.x>W-5 || s.y<12 || s.y>H-10}
+// Predict both positions at the same moment, following bends and active brakes.
+function predict(){
+  alertPair=null;
+  const ps=game.ships.map(simCopy);
+  for(let step=1;step<=14;step++){
+    for(let i=ps.length-1;i>=0;i--){move(ps[i],.16);if(isDocked(ps[i])||outside(ps[i]))ps.splice(i,1)}
+    const liner=linerAt(game.time+step*.16);
+    if(liner)for(const s of ps)if(hullGap(s,liner)<23){alertPair={a:s.id,b:'liner',x:s.x,y:s.y};return}
+    for(let i=0;i<ps.length;i++)for(let j=i+1;j<ps.length;j++)if(dist(ps[i],ps[j])<24){
+      alertPair={a:ps[i].id,b:ps[j].id,x:(ps[i].x+ps[j].x)/2,y:(ps[i].y+ps[j].y)/2};return;
+    }
+  }
+}
+// The white liner runs on a posted timetable. Its long hull occupies a segment.
+const crossings=[{at:28,y:218,from:448,v:-46},{at:45,y:247,from:-48,v:52}];
+function linerAt(t){
+  for(const leg of crossings){
+    const x=leg.from+leg.v*(t-leg.at);
+    if(t>=leg.at && x>=-48 && x<=448)return {x,y:leg.y,v:leg.v};
+  }
+  return null;
+}
+function hullGap(s,l){return Math.hypot(Math.max(0,Math.abs(s.x-l.x)-27),s.y-l.y)}
+function stepGame(dt){
+  const g=game;g.time=Math.min(SHIFT,g.time+dt);
+  if(SHIFT-g.time<1e-8)g.time=SHIFT;
+  const next=g.table[g.next];
+  if(next && next.at<=g.time && g.ships.every(s=>dist(s,next)>61)){addBoat(next);g.next++}
+  for(const s of g.ships){
+    move(s,dt);s.traceTime+=dt;
+    if(s.traceTime>=.10){s.traceTime=0;s.trail.push({x:s.x,y:s.y});if(s.trail.length>18)s.trail.shift()}
+  }
+  const liner=linerAt(g.time);
+  if(liner)for(const s of g.ships)if(hullGap(s,liner)<=22){
+    end('撞上橫渡郵輪',shipName(s)+'進入白色郵輪的船身範圍。郵輪照表橫渡；下次把小船帶向船尾，等航道空出再進泊位。',{x:s.x,y:s.y});return;
+  }
+  for(let i=0;i<g.ships.length;i++)for(let j=i+1;j<g.ships.length;j++){
+    const a=g.ships[i],b=g.ships[j],d=dist(a,b),x=(a.x+b.x)/2,y=(a.y+b.y)/2;
+    if(d<=22){
+      end('兩船相撞',shipName(a)+'和'+shipName(b)+'同時進入交會點。下次先點一艘減速，或畫弧線繞開。',{x,y});return;
+    }
+    const key=pairKey(a,b);
+    if(d<52 && !g.pairs.has(key))g.pairs.set(key,{min:d,done:false});
+    const seen=g.pairs.get(key);
+    if(seen&&!seen.done){
+      seen.min=Math.min(seen.min,d);
+      if(d>52){
+        seen.done=true;
+        if(!a.touched && !b.touched)continue;
+        g.passes++;g.score+=60;flash(x,y,'錯身 +60','#fff0a3');ding([440,660,880]);say('兩船錯身！這一對的交會加分已入帳。',1.5);updateHud();
+      }
+    }
+  }
+  for(let i=g.ships.length-1;i>=0;i--){
+    const s=g.ships[i];
+    if(isDocked(s)){
+      g.docked++;g.score+=100;g.ships.splice(i,1);flash(s.x,s.y,'靠港 +100',colors[s.type]);ding([440,554]);say('靠港 +100。下一艘可以邊走邊改線。',1.1);updateHud();
+      if(gesture?.id===s.id)gesture=null;
+    }else if(outside(s)){
+      end('船駛出港界',shipName(s)+'越過外圈港界。下次把航線的末端接到 '+marks[s.type]+'，船會循線入港。',{x:clamp(s.x,12,W-12),y:clamp(s.y,17,H-17)});return;
+    }
+  }
+  g.events=g.events.filter(e=>g.time-e.at<1.35);
+  if(Math.floor(g.time*8)!==Math.floor((g.time-dt)*8))predict();
+  if(alertPair)say(alertPair.b==='liner'?'小鳶警報！小船會撞上郵輪，請繞船尾或減速。':'小鳶警報！兩船快同時抵達紅圈，點一艘讓船。',.4);
+  else if(!alertPair && g.time>=g.noteUntil)say('拖船畫線到同符號泊位；輕點船身可減速一次。',.6);
+  if(Math.ceil(SHIFT-g.time)!==Math.ceil(SHIFT-g.time+dt))updateHud();
+  if(g.time>=SHIFT)end('交班成功','六十秒平安過港。下一班試試用更短的航線，多救回一次交會。',null);
+}
+function shipName(s){return (s.type?'▲ 客船 ':'● 漁船 ')+String(s.id).padStart(2,'0')}
+function locate(e){const b=canvas.getBoundingClientRect();return {x:clamp((e.clientX-b.left)*W/b.width,0,W),y:clamp((e.clientY-b.top)*H/b.height,0,H)}}
+function getShip(id){return game.ships.find(s=>s.id===id)}
+canvas.onpointerdown=e=>{
+  if(state!=='live'||gesture||e.button!==0)return;
+  const p=locate(e),s=game.ships.reduce((best,s)=>!best||dist(p,s)<dist(p,best)?s:best,null);
+  if(!s||dist(p,s)>29){const liner=linerAt(game.time);if(liner&&hullGap(p,liner)<20)say('郵輪有固定航班。請選旁邊的小船來改道。',1.6);return}
+  e.preventDefault();canvas.setPointerCapture(e.pointerId);targetId=s.id;
+  gesture={id:s.id,pointer:e.pointerId,start:p,points:[],moved:false};render();
+};
+function track(p){
+  if(!gesture.moved&&dist(p,gesture.start)<7)return;
+  gesture.moved=true;const pts=gesture.points;
+  if(!pts.length||dist(pts[pts.length-1],p)>6){if(pts.length<256)pts.push(p);else pts[255]=p}
+}
+canvas.onpointermove=e=>{if(gesture?.pointer===e.pointerId){track(locate(e));render()}};
+canvas.onpointerup=e=>{
+  if(gesture?.pointer!==e.pointerId)return;
+  track(locate(e));const cmd=gesture,s=getShip(cmd.id);gesture=null;
+  if(s && state==='live'){if(cmd.moved)assign(s,cmd.points);else horn(s);predict();render()}
+};
+function cancelGesture(e){if(gesture?.pointer===e.pointerId){gesture=null;render()}}
+canvas.onpointercancel=canvas.onlostpointercapture=cancelGesture;
+canvas.onkeydown=e=>{
+  if(state!=='live')return;
+  const ids=game.ships.map(s=>s.id);
+  if(e.key==='Escape'){e.preventDefault();suspend();return}
+  if(!ids.length || !['ArrowLeft','ArrowRight','1','2','3',' '].includes(e.key))return;
+  e.preventDefault();if(e.repeat)return;
+  let i=ids.indexOf(targetId);
+  if(e.key.startsWith('Arrow'))i=i<0?0:(i+(e.key==='ArrowLeft'?-1:1)+ids.length)%ids.length;
+  const s=game.ships[Math.max(0,i)];targetId=s.id;
+  if(e.key===' ')horn(s);
+  if(['1','2','3'].includes(e.key)){const via=e.key==='1'?[]:[{x:e.key==='2'?65:335,y:240}];assign(s,[...via,{...docks[s.type]}])}
+  predict();render();
+};
+function path(pts,color,width=1,dash=[]){
+  if(pts.length<2)return;
+  ctx.beginPath();ctx.moveTo(pts[0].x,pts[0].y);for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i].x,pts[i].y);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dash);ctx.stroke();ctx.setLineDash([]);
+}
+function line(x,y,xx,yy,color,w=1){path([{x,y},{x:xx,y:yy}],color,w)}
+function label(t,x,y,color,size=12,bold=false,align='center'){
+  ctx.fillStyle=color;ctx.font=(bold?'700 ':'500 ')+size+'px system-ui, sans-serif';ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillText(t,x,y);
+}
+function fillRect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
+function circle(x,y,r,fill,stroke,w=1){
+  ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=w;ctx.stroke()}
+}
+function port(d,i){
+  const left=i===0,sign=left?1:-1,edge=left?0:W,col=colors[i];
+  fillRect(left?0:W-24,d.y-48,24,95,'#314b49');fillRect(left?18:W-24,d.y-48,6,95,'#bda67c');
+  for(const k of [-1,1]){
+    const yy=d.y+k*32;line(edge,yy,edge+sign*53,yy,'#493f33',10);line(edge,yy-2,edge+sign*53,yy-2,'#ceb788',6);
+    for(let n=5;n<51;n+=8)line(edge+sign*n,yy-4,edge+sign*n,yy,'#897b61',1);
+    circle(edge+sign*50,yy,3,'#3b4440',col);
+  }
+  circle(d.x,d.y,20,'#103e3ff0',col,2);label(marks[i],d.x,d.y,col,19,true);
+  label(left?'東三':'東四',left?36:W-36,d.y-53,'#fff6dc',13,true);
+}
+function sea(){
+  fillRect(0,0,W,H,'#225d64');
+  if(loaded(art.sea)){ctx.save();ctx.globalAlpha=.39;ctx.drawImage(art.sea,0,120,720,1030,0,0,W,H);ctx.restore()}
+  for(let x=16;x<W;x+=42)line(x,10,x,H-10,'#b1e1cf24');
+  for(let y=20;y<H;y+=42)line(8,y,W-8,y,'#b1e1cf24');
+  ctx.strokeStyle='#d1d9ac70';ctx.lineWidth=1;ctx.setLineDash([4,6]);ctx.strokeRect(6,12,W-12,H-22);ctx.setLineDash([]);
+  for(let x=20;x<W-10;x+=20){line(x,12,x,x%40===0?19:16,'#f2edd680');line(x,H-12,x,H-16,'#f2edd680')}
+  label('基 隆 港　／　東 岸',W/2,33,'#e2ebd8a8',12,true);
+  // Harbour entrance beacons.
+  for(const x of [118,282]){circle(x,H-29,6,'#173d40','#afc6ac');circle(x,H-30,2.8,x<200?'#e8b277':'#9feaab')}
+  port(docks[0],0);port(docks[1],1);
+}
+function drawShip(s){
+  const col=colors[s.type],angle=Math.atan2(s.dy,s.dx);
+  if(s.trail.length>1)path([...s.trail,s],'#fbf1d344',4);
+  if(routesLeft(s))path([s,...s.route],col+'a6',2,[5,5]);else line(s.x,s.y,s.x+s.dx*31,s.y+s.dy*31,col+'bb',2);
+  if(targetId===s.id||gesture?.id===s.id)circle(s.x,s.y,24,null,col,1.5);
+  if(state==='live' && alertPair && (alertPair.a===s.id || alertPair.b===s.id)){
+    ctx.setLineDash([4,4]);circle(s.x,s.y,25,null,'#ffa286',2);ctx.setLineDash([]);
+  }
+  ctx.save();ctx.translate(s.x,s.y);ctx.rotate(angle);
+  const im=s.type?art.gold:art.blue,w=s.type?45:39,h=s.type?15:18;
+  ctx.shadowColor='#092d37';ctx.shadowBlur=3;ctx.shadowOffsetY=2;
+  if(loaded(im))ctx.drawImage(im,-w/2,-h/2,w,h);
+  else{ctx.beginPath();ctx.moveTo(w/2,0);ctx.lineTo(w/4,-h/2);ctx.lineTo(-w/2,-h/2);ctx.lineTo(-w/2,h/2);ctx.lineTo(w/4,h/2);ctx.closePath();ctx.fillStyle=col;ctx.fill()}
+  ctx.restore();
+  const tag=marks[s.type]+String(s.id).padStart(2,'0');fillRect(s.x-16,s.y-28,32,14,'#102f32e8');label(tag,s.x,s.y-21,col,11,true);
+  if(s.brake>0)circle(s.x,s.y,27,null,'#f6eab4',1.5);
+}
+function drawCrossing(){
+  const l=linerAt(game.time);
+  const next=crossings.find(k=>game.time>=k.at-3 && game.time<k.at);
+  if(!l&&!next)return;
+  const y=l?l.y:next.y;
+  path([{x:9,y},{x:W-9,y}],'#fff0c574',1.5,[9,7]);
+  if(next){label('郵輪橫渡 '+Math.ceil(next.at-game.time)+'s',200,y-15,'#fff4d5',14,true);return}
+  ctx.save();ctx.translate(l.x,l.y);ctx.scale(Math.sign(l.v),1);
+  for(let i=0;i<3;i++)line(-33-i*4,-6+i*6,-54-i*5,-9+i*9,'#ecf8e889',1.6);
+  ctx.beginPath();ctx.moveTo(44,0);ctx.quadraticCurveTo(33,-12,19,-12);ctx.lineTo(-33,-12);ctx.quadraticCurveTo(-42,-9,-42,0);ctx.quadraticCurveTo(-42,9,-33,12);ctx.lineTo(19,12);ctx.quadraticCurveTo(33,12,44,0);
+  ctx.fillStyle='#f6edd7';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#345661';ctx.stroke();
+  fillRect(-28,-7,52,14,'#83a5aa');fillRect(-22,-4,34,8,'#f7edc9');fillRect(10,-6,7,12,'#466674');
+  for(let x=-24;x<15;x+=10){fillRect(x,-10,6,3,'#dc8254');fillRect(x,7,6,3,'#dc8254')}
+  ctx.restore();label('郵輪',clamp(l.x,23,377),l.y-21,'#f7f3da',11,true);
+}
+function warning(p){
+  if(!p)return;
+  const pulse=motion.matches?0:Math.sin(game.time*8)*2;
+  circle(p.x,p.y,15+pulse,'#5b2e34b0','#ff9884',2);
+  label('!',p.x,p.y,'#fff1d7',17,true);
+}
+function render(){
+  if(!game)return;
+  const ratio=Math.min(1.5,window.devicePixelRatio||1),cw=Math.round(W*ratio),ch=Math.round(H*ratio);
+  if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch}
+  ctx.setTransform(cw/W,0,0,ch/H,0,0);sea();
+  if(state==='live')for(let i=game.next;i<game.table.length;i++){
+    const p=game.table[i];if(p.at-game.time>=2)break;
+    circle(p.x,p.y,23,null,colors[p.type]+'99',1);label('入港',p.x,p.y,colors[p.type],11,true);
+  }
+  drawCrossing();for(const s of game.ships)drawShip(s);
+  const selected=gesture&&getShip(gesture.id);
+  if(selected && gesture.points.length)path([selected,...gesture.points],'#fff7d8',3,[5,3]);
+  if(state==='ready'){
+    path([game.ships[0],{x:304,y:183},docks[1]],'#ffe296',2,[4,5]);
+    label('拖船到 ▲',280,168,'#fff0bd',13,true);
+  }
+  warning(state==='over'?contact:alertPair);
+  for(const e of game.events){const age=game.time-e.at;ctx.save();ctx.globalAlpha=Math.min(1,(1.35-age)*2);
+    const x=clamp(e.x,45,W-45),y=clamp(e.y-30-(motion.matches?0:age*15),20,H-25);
+    fillRect(x-40,y-12,80,24,'#0e3839');label(e.text,x,y,e.color,13,true);ctx.restore()}
+}
+function schedule(){if(!frame && state==='live' && !document.hidden)frame=requestAnimationFrame(loop)}
+function loop(now){
+  frame=0;if(state!=='live'||document.hidden)return;
+  if(last!==null)credit+=Math.min(.22,(now-last)/1000);
+  last=now;
+  while(credit+1e-9>=STEP && state==='live'){credit=Math.max(0,credit-STEP);stepGame(STEP)}
+  render();schedule();
+}
+game=seaState();addBoat(game.table[game.next++]);render();
+image('sea','../games/pounce/assets/bg_sea.webp');
+image('blue','../games/release/assets/ship2_blue.webp');
+image('gold','../games/release/assets/ship3_yellow.webp');
+</script>
+</body></html>
