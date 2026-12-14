@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:,">
+<meta name="theme-color" content="#f5f0e3">
+<title>首飛明信片｜叁肆行</title>
+<style>
+:root{color-scheme:light;--paper:#f8f3e7;--ink:#153f3c;--muted:#596f65;--rule:#c5c4af;--rust:#a24732}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#e9e8dc;color:var(--ink);font:16px/1.5 system-ui,"Microsoft JhengHei",sans-serif}
+button,a{font:inherit;color:inherit;touch-action:manipulation}
+button{cursor:pointer}
+button:focus-visible,a:focus-visible,canvas:focus-visible{outline:3px solid #b14e29;outline-offset:3px}
+[hidden]{display:none!important}
+main{width:min(100%,480px);margin:auto;background:var(--paper);min-height:100svh;padding:12px 20px max(18px,env(safe-area-inset-bottom));box-shadow:0 0 46px #27392b17}
+header,.topline,.under,.collection-head,.dialog-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{border-bottom:1px solid var(--rule);padding-bottom:8px}
+.brand{font-family:Georgia,"PMingLiU",serif;font-weight:700;letter-spacing:.18em}
+.brand b{display:inline-grid;place-items:center;background:var(--ink);color:var(--paper);width:27px;height:27px;font-size:14px;line-height:1;margin-right:8px;letter-spacing:0;border-radius:50%;transform:rotate(-8deg)}
+.link{border:0;background:none;text-decoration:underline;text-underline-offset:4px;padding:8px 3px;font-size:14px}
+h1,h2,h3,p{margin:0}
+h1,h2,.place,.card-name{font-family:"Songti TC","Noto Serif TC","PMingLiU",Georgia,serif}
+.topline{align-items:end;margin:13px 0 10px}
+h1{font-size:clamp(28px,7.7vw,38px);line-height:1.18;letter-spacing:.075em}
+.english,.code,.tick{font-family:ui-monospace,Consolas,monospace;letter-spacing:.12em;font-size:10px;font-weight:600}
+.english{margin-top:4px;color:var(--muted)}
+.wx{font-size:13px;color:var(--muted);white-space:nowrap}
+.print{position:relative;border:1px solid #a29f86;padding:6px;background:#fffaf0;box-shadow:0 3px 6px #30382813}
+.scene{position:relative;line-height:0;background:#bfdbce}
+canvas{display:block;width:100%;height:auto;aspect-ratio:420/480;touch-action:pan-y}
+body.flying canvas{touch-action:none}
+.corner{position:absolute;pointer-events:none;width:12px;height:12px;border:1px solid #fffbe8ae}
+.lt{left:10px;top:10px;border-width:1px 0 0 1px}.rb{right:10px;bottom:10px;border-width:0 1px 1px 0}
+.under{padding:9px 5px 4px;line-height:1.25}
+.place{font-weight:bold;letter-spacing:.06em}
+.code{color:var(--rust)}
+.route{list-style:none;display:flex;padding:0;margin:17px 0 13px;justify-content:space-between;position:relative}
+.route:before{content:"";position:absolute;top:7px;height:1px;left:13%;right:13%;background:var(--rule)}
+.route li{z-index:1;font-size:12px;text-align:center;letter-spacing:.04em;color:var(--muted);width:27%}
+.route li:before{content:"";display:block;margin:3px auto 5px;border:1px solid #7d9082;border-radius:50%;width:7px;height:7px;background:var(--paper)}
+.route .here{font-weight:bold;color:var(--ink)}.route .here:before{background:var(--rust);border-color:var(--rust);box-shadow:0 0 0 3px var(--paper)}
+.primary,.secondary{min-height:48px;border-radius:3px;width:100%;font-weight:650;letter-spacing:.1em}
+.primary{border:1px solid var(--ink);color:#fff9e9;background:var(--ink)}
+.primary:active{background:#265651}
+.secondary{background:transparent;border:1px solid #799087}
+#hint{text-align:center;padding:11px;color:var(--ink);border-block:1px solid var(--rule);font-weight:600;letter-spacing:.07em}
+#result{text-align:center}.postcard{display:block;width:100%;height:auto;border:1px solid var(--rule);-webkit-touch-callout:default;user-select:auto}
+.result-caption{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:5px 0 10px;font-size:12px;color:var(--muted)}
+.actions{display:flex;gap:8px}.actions>*{flex:1}
+.collection{margin:15px 0 5px;border-top:1px solid var(--rule);padding-top:10px;text-align:left}
+.collection-head h2,.dialog-head h2{font-size:19px}.count{font-size:13px;font-variant-numeric:tabular-nums}
+.slots{margin:8px 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.slot{padding:5px 2px;border:1px dashed var(--rule);border-radius:3px;background:transparent;color:#657467;font-size:12px;text-align:center}
+.slot small{display:block;font-size:11px}
+.slot.collected{border:1px solid #5a8173;color:var(--ink);background:#e1ebdc;cursor:pointer}
+.slot.collected:before{content:"✓ ";font-weight:700}.slot:disabled{opacity:1;cursor:default}
+#notice{color:var(--rust);font-size:13px}.fish{display:inline-block;padding:8px 10px;font-size:14px}
+dialog{width:min(94%,435px);max-height:91svh;overflow:auto;border:1px solid #839586;background:var(--paper);color:var(--ink);padding:17px;box-shadow:0 6px 18px #142f2833}
+dialog::backdrop{background:#16342daa}.dialog-head{margin-bottom:9px}#albumPhoto{margin:9px 0}
+#albumHint{font-size:13px;color:var(--muted)}
+@media(max-height:760px) and (min-width:350px){main{max-width:min(100%,414px)}.topline{margin:8px 0}.route{margin:11px 0}.print{max-width:min(100%,calc((100svh - 254px)*.875 + 12px));margin-inline:auto}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="brand"><b aria-hidden="true">港</b>叁肆行</div><button type="button" class="link" id="openAlbum">我的卡冊 <span id="topCount">0/6</span></button></header>
+<div class="topline"><div><h1>首飛明信片</h1><p class="english" lang="en">KEELUNG HARBOUR POST</p></div><span class="wx" id="weather"></span></div>
+<section id="trip" aria-label="首飛航線">
+<div class="print"><div class="scene"><canvas id="sky" width="420" height="480" tabindex="-1" aria-label="港面飛行區，按住俯衝，鬆手拉起，鍵盤可用空白鍵"></canvas><i class="corner lt"></i><i class="corner rb"></i></div>
+<div class="under"><span class="place" id="place">叁肆行屋頂</span><span class="code" id="sceneCode">01 / 03</span></div></div>
+<ol class="route"><li class="here">叁肆行</li><li>東岸港面</li><li>正濱彩色屋</li></ol>
+<button class="primary" id="start">起飛 <span aria-hidden="true">↗</span></button>
+<p id="hint" hidden>按住俯衝，鬆手拉起</p></section>
+<section id="result" hidden aria-label="飛行明信片">
+<img class="postcard" id="photo" alt=""><div class="result-caption"><strong id="identity"></strong><span>長按明信片存圖</span></div>
+<div class="actions"><button class="primary" id="save">留在卡冊</button><button class="secondary" id="again">再飛一次</button></div>
+<a class="link" id="toFish" href="../index.html" style="display:block;text-align:center;margin:8px 0 0">去捕魚 →</a>
+<p id="notice" role="status"></p>
+<section class="collection"><div class="collection-head"><h2>飛行卡冊</h2><span class="count" id="count"></span></div><div class="slots" id="slots"></div></section>
+<a class="fish" href="../index.html">去捕魚 ↗</a></section>
+<dialog id="album"><div class="dialog-head"><h2>我的飛行卡冊</h2><button id="closeAlbum" class="link">關閉</button></div>
+<div class="slots" id="albumSlots"></div><img hidden class="postcard" id="albumPhoto" alt="">
+<p id="albumHint">選一張已收藏的明信片，就能再看這趟飛行。</p></dialog>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const canvas = $('sky'), ctx = canvas.getContext('2d', {alpha:false});
+const W = 420, H = 480, duration = 18;
+const rainy = new URLSearchParams(location.search).get('wx') === 'rain';
+const motion = matchMedia('(prefers-reduced-motion: reduce)');
+const scenes = ['叁肆行屋頂','東岸港面','正濱彩色屋'];
+const bands = ['屋頂全景','倒影中景','水花近景'], poses = ['展翅','收翅掠水'];
+const route = [...document.querySelectorAll('.route li')];
+const prefix = 'kite.flycard.v1.';
+const taipei = new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+const dpr = () => Math.min(1.5,window.devicePixelRatio || 1);
+const mix = (a,b,t) => a+(b-a)*t;
+const clamp = (x,min=0,max=1) => Math.max(min,Math.min(x,max));
+const smooth = x => {const t=clamp(x);return t*t*(3-2*t)};
+const band = d => d < .34 ? 0 : d < .72 ? 1 : 2;
+const slotName = id => bands[Math.floor(id/2)]+'・'+poses[id%2];
+let mode='ready', flight, deepest, currentCard, pointer=null, heldKey=false;
+let raf=0,last=null,slow=false,frameSamples=0,slowSamples=0,lastPanel='',visibleScene=-1;
+const images = {};
+function load(name,path){
+  const im=new Image();
+  images[name]=im;
+  im.onload=()=>{if(mode==='ready') drawScene(readyView());else if(mode==='flying') paintFlight(true)};
+  im.src=path;
+}
+function usable(im){return im && im.complete && im.naturalWidth>0}
+const asset = '../games/pounce/assets/';
+function neighbors(){
+  if(!images.houses) load('houses','../travel/assets/pc_zhengbin_a_v2.jpg');
+}
+function readyView(){return {t:0,d:0,tuck:false,ready:true,rings:[],rain:rainy,calm:true,cheap:false}}
+function fitCanvas(height){
+  const r=dpr(),w=Math.round(W*r),h=Math.round(height*r);
+  if(canvas.width!==w || canvas.height!==h){canvas.width=w;canvas.height=h}
+  ctx.setTransform(w/W,0,0,h/height,0,0);
+}
+function fill(color,x,y,w,h){ctx.fillStyle=color;ctx.fillRect(x,y,w,h)}
+function ellipse(x,y,rx,ry,color){
+  ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,2*Math.PI);ctx.fillStyle=color;ctx.fill();
+}
+function path(points,color){
+  ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fillStyle=color;ctx.fill();
+}
+function harbor(s,clock){
+  const drift=s.cheap || s.calm ? 0 : Math.sin(clock*.24)*4;
+  const im=images.harbor;
+  if(usable(im)){
+    const top=clamp(.05+s.d*.13+drift/720,0,.2)*im.height;
+    ctx.drawImage(im,0,top,im.width,im.height-top, -3,0,W+6,H);
+  } else {
+    const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#f0d8b5');sky.addColorStop(.57,'#fcf1cf');sky.addColorStop(.58,'#66a8a8');sky.addColorStop(1,'#307d82');fill(sky,0,0,W,H);
+    path([[0,245],[69,204],[138,229],[218,194],[306,237],[382,212],[420,230],[420,268],[0,268]],'#759d88');
+  }
+  const a=s.calm ? Number(clock>=12) : smooth((clock-9)/4);
+  if(a && usable(images.houses)){
+    ctx.save();ctx.globalAlpha=a;
+    // Crop the travel illustration to the clear waterfront, excluding its painted foreground character.
+    const im=images.houses,unit=im.naturalWidth/480;
+    const sw=mix(235,170,s.d),sh=sw*H/W;
+    const sx=clamp(183+drift+(clock-12)*1.7,165,480-sw);
+    const sy=mix(0,91,s.d);
+    ctx.drawImage(im,sx*unit,sy*unit,sw*unit,sh*unit,0,0,W,H);
+    ctx.restore();
+  }
+}
+function rooftop(t,ready){
+  const amount=ready?1:1-smooth(t/4);
+  if(!amount)return;
+  ctx.save();ctx.translate(0,118*(1-amount));
+  path([[0,388],[190,351],[256,369],[256,383],[0,432]],'#365d59');
+  path([[0,395],[190,357],[252,374],[0,423]],'#71877a');
+  path([[0,414],[253,369],[253,380],[0,429]],'#e8d4ac');
+  path([[0,430],[249,383],[249,395],[0,447]],'#415f60');
+  path([[0,448],[243,402],[243,480],[0,480]],'#647b70');
+  for(let i=0;i<6;i++)path([[i*44,449-i*8],[i*44+29,444-i*8],[i*44+29,470-i*8],[i*44,476-i*8]],'#365856');
+  ctx.restore();
+}
+function birdPoint(s){
+  if(s.ready)return {x:143,y:338,size:105};
+  const t=s.calm?[1,8,15][sceneAt(s.t)]:s.t;
+  const lift=s.calm?1:smooth(t/1.6);
+  const x=W*(.38+.13*smooth(t/6))+(s.cheap||s.calm?0:Math.sin(t*.6)*9);
+  const y=mix(125,395,s.d)+(s.cheap||s.calm?0:Math.sin(t*1.8)*3);
+  return {x:mix(143,x,lift),y:mix(338,y,lift),size:mix(98,133,s.d)};
+}
+function bird(s,clock){
+  const {x,y,size}=birdPoint(s);
+  const key=s.ready?'idle':s.tuck?'tuck':'open';
+  const im=images[key],frames=s.tuck&&!s.ready?6:4;
+  const frame=s.ready?0:s.tuck?2:s.calm?1:Math.floor(clock*4)%4;
+  ctx.save();ctx.translate(x,y);ctx.rotate(s.ready?0:s.tuck?.10:-.08);
+  if(usable(im)){
+    const fw=im.naturalWidth/frames,fh=im.naturalHeight;
+    ctx.drawImage(im,frame*fw,0,fw,fh,-size/2,-size/2,size,size);
+  }else{
+    path([[-size*.46,-12],[-9,-3],[size*.39,-21],[17,7],[4,11],[-14,8]],'#584e40');
+    ellipse(10,2,7,5,'#584e40');
+  }
+  ctx.restore();
+}
+function ring(x,y,rx,ry,opacity){
+  ctx.strokeStyle='rgba(255,249,215,'+opacity+')';ctx.lineWidth=1.6;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,2*Math.PI);ctx.stroke();
+}
+// Surface streaks pass underneath the bird as the next updraft approaches.
+function updraft(s,x){
+  if(s.calm || s.cheap || s.t>=15)return;
+  const until=5-s.t%5;
+  if(until>1.5)return;
+  const cx=x+until*160, strength=.38*(1-until/1.5);
+  for(let i=0;i<3;i++) ring(cx+i*19,408+i*8,15+i*4,2+i,strength);
+}
+function water(s){
+  if(s.ready)return;
+  const {x,y,size}=birdPoint(s),waterY=mix(335,418,s.d);
+  updraft(s,x);
+  ctx.save();ctx.beginPath();ctx.rect(0,waterY-12,W,H-waterY+12);ctx.clip();
+  // Mirror the same pose and screen x onto the water plane.
+  ctx.globalAlpha=.14+s.d*.14;ctx.translate(0,waterY);ctx.scale(1,-.29);ctx.translate(0,-y);bird(s,s.calm?0:s.t);ctx.restore();
+  for(const r of s.rings){
+    const age=s.t-r.t;
+    if(age<0 || age>1.35)continue;
+    const phase=s.calm?.38:age;
+    ring(r.x,r.y,7+phase*49,2+phase*10,.76*(1-phase/1.5));
+  }
+  if(s.d>.72){
+    ring(x,waterY+4,size*.3,4+(s.calm?0:Math.sin(s.t*5)),.65);
+    for(let i=0;i<5;i++)ellipse(x-18-i*5,waterY-2-Math.sin(i*.8)*s.d*10,1.4,2,'#f4f7dc');
+  }
+}
+function drawScene(s){
+  const clock=s.calm?[0,7,15][sceneAt(s.t)]:s.t;
+  ctx.save();ctx.beginPath();ctx.rect(0,0,W,H);ctx.clip();
+  harbor(s,clock);water(s);rooftop(s.calm?(sceneAt(s.t)===0?0:6):s.t,s.ready);
+  if(s.rain){
+    fill('#405d7c45',0,0,W,H);
+    if(!s.calm&&!s.cheap){
+      ctx.strokeStyle='#e4f2f05e';ctx.lineWidth=1;ctx.beginPath();
+      for(let i=0;i<32;i++){const x=(i*83-clock*55%W+W)%W,y=(i*47+clock*180)%H;ctx.moveTo(x,y);ctx.lineTo(x-4,y+9)}ctx.stroke();
+    }
+  }
+  bird(s,clock);ctx.restore();
+}
+function sceneAt(t){return t<4?0:t<12?1:2}
+function snapshot(){
+  return {t:flight.t,d:flight.d,tuck:flight.tuck,rings:flight.rings.slice(),rain:rainy,ready:false,calm:motion.matches,cheap:slow};
+}
+function capture(s){
+  if(!deepest || s.d>=deepest.d){deepest={...s,when:Date.now()}}
+}
+function waterMark(){
+  const s=snapshot();flight.rings.push({t:s.t,x:birdPoint(s).x,y:mix(335,418,s.d)});
+}
+function pullUp(manual){
+  flight.diving=false;
+  flight.tuck=!manual;
+  waterMark();capture(snapshot());
+  paintFlight(true);
+}
+function hold(){
+  if(mode!=='flying'||document.hidden||flight.diving)return;
+  flight.diving=true;flight.tuck=true;paintFlight(true);
+}
+function release(){
+  if(mode==='flying' && flight.diving)pullUp(true);
+}
+function advance(dt){
+  const f=flight,previous=f.t;
+  f.t=Math.min(duration,f.t+dt);
+  f.rings=f.rings.filter(r=>f.t-r.t<1.35);
+  if(f.diving){
+    f.d=clamp(f.d+(f.t-previous)*.46);
+    // A harbour updraft at each five-second crossing lifts a held dive.
+    const updraft=Math.floor(f.t/5)!==Math.floor(previous/5);
+    if(f.d>=1 || updraft)pullUp(false);
+  }else{
+    f.d=Math.max(0,f.d-(f.t-previous)*.60);
+    f.tuck=false;
+  }
+  capture(snapshot());
+}
+function paintFlight(force=false){
+  const s=snapshot(),scene=sceneAt(s.t);
+  const panel=[scene,band(s.d),s.tuck,slow].join('/');
+  if(force || !motion.matches || panel!==lastPanel)drawScene(s);
+  lastPanel=panel;
+  if(scene!==visibleScene){
+    $('place').textContent=scenes[scene];$('sceneCode').textContent='0'+(scene+1)+' / 03';
+    route.forEach((li,i)=>li.classList.toggle('here',i===scene));visibleScene=scene;
+  }
+}
+function schedule(){if(!raf && !document.hidden && mode==='flying')raf=requestAnimationFrame(tick)}
+function tick(now){
+  raf=0;if(document.hidden || mode!=='flying')return;
+  const dt=last===null?0:(now-last)/1000;last=now;
+  if(dt>0 && !slow){
+    frameSamples++;if(dt>.04)slowSamples++;
+    if(frameSamples===36){slow=slowSamples>=12;frameSamples=0;slowSamples=0}
+  }
+  // Substeps keep gusts, height thresholds and gravity stable on slower devices.
+  let left=Math.min(dt,.4);
+  while(left>.000001 && flight.t<duration){const step=Math.min(left,1/60);advance(step);left-=step}
+  if(flight.t>=duration){finish();return}
+  paintFlight();schedule();
+}
+function begin(){
+  if(mode==='flying')return;
+  mode='flying';flight={t:0,d:0,tuck:false,diving:false,rings:[]};deepest=null;pointer=null;heldKey=false;
+  currentCard=null;last=null;lastPanel='';visibleScene=-1;capture(snapshot());
+  $('trip').hidden=false;$('result').hidden=true;$('start').hidden=true;$('openAlbum').hidden=true;$('hint').hidden=false;
+  document.body.classList.add('flying');fitCanvas(H);canvas.tabIndex=0;canvas.focus({preventScroll:true});
+  neighbors();paintFlight(true);schedule();
+}
+function makeCard(s,id){
+  const footer=98;fitCanvas(H+footer);drawScene(s);
+  fill('#faf3e2',0,H,W,footer);
+  fill('#446c5b',14,H+12,31,2);fill('#b8553b',47,H+12,12,2);
+  ctx.textAlign='left';ctx.fillStyle='#173f3a';ctx.font='bold 25px "Songti TC","PMingLiU",serif';
+  ctx.fillText('小鳶來港',14,H+44);
+  ctx.font='bold 13px system-ui,sans-serif';ctx.fillText('正濱漁港・東岸起飛',15,H+65);
+  ctx.font='12px system-ui,sans-serif';ctx.fillStyle='#52675c';ctx.fillText(slotName(id),15,H+84);
+  ctx.textAlign='right';ctx.fillStyle='#a14d35';ctx.font='bold 13px monospace';ctx.fillText('KEELUNG  /  0'+(id+1),W-15,H+39);
+  ctx.fillStyle='#53675b';ctx.font='11px system-ui,sans-serif';ctx.fillText(taipei.format(s.when)+' 臺北',W-15,H+80);ctx.textAlign='left';
+  return canvas.toDataURL('image/jpeg',.86);
+}
+function finish(){
+  mode='result';pointer=null;heldKey=false;document.body.classList.remove('flying');
+  const id=band(deepest.d)*2+Number(deepest.tuck);
+  currentCard={id,image:makeCard(deepest,id)};
+  $('photo').src=currentCard.image;$('photo').alt=slotName(id)+'的基隆港明信片';$('identity').textContent=slotName(id);
+  $('trip').hidden=true;$('result').hidden=false;$('openAlbum').hidden=false;$('notice').textContent='';
+  refreshAlbum();$('save').disabled=false;$('save').textContent=readSlot(id)?'更新這張收藏':'留在卡冊';$('save').focus({preventScroll:true});
+}
+function readSlot(i){
+  try{const value=localStorage.getItem(prefix+i);return value && value.startsWith('data:image/jpeg;base64,')?value:null}catch{return null}
+}
+function showCard(i){
+  const img=readSlot(i);if(!img)return;
+  $('albumPhoto').src=img;$('albumPhoto').alt=slotName(i);$('albumPhoto').hidden=false;
+  $('albumHint').textContent=slotName(i)+'　 ·　長按存圖';
+  if(!$('album').open)$('album').showModal();
+}
+function refreshAlbum(){
+  const saved=Array.from({length:6},(_,i)=>!!readSlot(i)),total=saved.filter(Boolean).length;
+  $('count').textContent=total+' / 6';$('topCount').textContent=total+'/6';
+  for(const target of [$('slots'),$('albumSlots')]){
+    target.replaceChildren();
+    for(let i=0;i<6;i++){
+      const b=document.createElement('button'),small=document.createElement('small');
+      b.type='button';b.className='slot'+(saved[i]?' collected':'');b.disabled=!saved[i];
+      b.textContent=bands[Math.floor(i/2)];small.textContent=poses[i%2];b.append(small);
+      b.setAttribute('aria-label',slotName(i)+(saved[i]?'，已收藏':'，尚未收藏'));b.onclick=()=>showCard(i);target.append(b);
+    }
+  }
+}
+$('save').onclick=()=>{
+  if(!currentCard)return;
+  try{
+    localStorage.setItem(prefix+currentCard.id,currentCard.image);refreshAlbum();$('save').disabled=true;$('save').textContent='已留在卡冊';
+    $('notice').textContent=slotName(currentCard.id)+'已收藏。';
+  }catch{$('notice').textContent='本機暫時無法保存，請長按上方明信片存圖。'}
+};
+$('openAlbum').onclick=()=>{
+  refreshAlbum();$('albumPhoto').hidden=true;$('albumHint').textContent='提早鬆手拍展翅。按到水紋經過，小鳶會收翅順風拉起。按得越久，飛得越低。';$('album').showModal();
+};
+$('closeAlbum').onclick=()=>$('album').close();
+$('start').onclick=$('again').onclick=begin;
+canvas.onpointerdown=e=>{
+  if(mode!=='flying'||pointer!==null||heldKey||e.button!==0)return;
+  e.preventDefault();pointer=e.pointerId;canvas.setPointerCapture(pointer);hold();
+};
+function endPointer(e){if(e.pointerId===pointer){pointer=null;release()}}
+canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=endPointer;
+canvas.oncontextmenu=e=>{if(mode==='flying')e.preventDefault()};
+canvas.onkeydown=e=>{if(e.code==='Space' && mode==='flying'){e.preventDefault();if(!e.repeat && pointer===null){heldKey=true;hold()}}};
+window.addEventListener('keyup',e=>{if(e.code==='Space'&&heldKey){heldKey=false;release()}});
+function clearInput(){
+  pointer=null;heldKey=false;
+  if(mode==='flying')flight.diving=false;
+}
+window.addEventListener('blur',clearInput);
+document.addEventListener('visibilitychange',()=>{
+  last=null;if(document.hidden){cancelAnimationFrame(raf);raf=0;clearInput()}else schedule();
+});
+window.addEventListener('storage',refreshAlbum);
+$('weather').textContent=rainy?'☂  雨港':'☼  晴港';
+fitCanvas(H);drawScene(readyView());refreshAlbum();
+load('harbor','../travel/assets/wipe/harbor_morning.jpg');load('idle',asset+'kite_idle.webp');
+load('open',asset+'kite_glide.webp');load('tuck',asset+'kite_pounce.webp');
+</script>
+</body>
+</html>
