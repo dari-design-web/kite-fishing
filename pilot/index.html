@@ -40,11 +40,13 @@ main.mayday .board:after{pointer-events:none;content:"";position:absolute;inset:
 @keyframes bump{15%{transform:translate(-8px,4px)}35%{transform:translate(5px,-3px)}60%{transform:translate(-2px,1px)}}.impact .plate{animation:reportIn .4s step-end}
 @media(max-height:600px){header{height:34px}.strip{top:34px;height:42px}.deck{top:76px;height:21px}.plate{padding:10px}.guide{display:none}.skillrow{height:45px;padding-block:2px}.skillrow button{height:39px}h1{font-size:22px}}
 @media(prefers-reduced-motion:reduce){.board.impact,.impact .plate{animation:none}}
+.board.impact{animation:none}
+@media(max-width:420px){header{padding-inline:10px}.tools{gap:4px}.tools .tool{padding-inline:6px}}
 </style>
 </head>
 <body>
 <main>
-<header><div class="wordmark"><i class="signal" aria-hidden="true"></i>叁肆行｜基隆港</div><div class="tools"><button class="tool" id="audio" aria-pressed="true">音效 開</button><button class="tool" id="pause" hidden>暫停</button></div></header>
+<header><div class="wordmark"><i class="signal" aria-hidden="true"></i>叁肆行｜基隆港</div><div class="tools"><button class="tool" id="audio" aria-pressed="true">音效 開</button><button class="tool" id="motion" aria-pressed="true">動效 開</button><button class="tool" id="pause" hidden>暫停</button></div></header>
 <div class="strip"><h1>小鳶領港<span>差一船身</span></h1><div class="reading"><div><small>存活秒數</small><strong id="clock">0</strong></div><div><small>得分</small><strong id="points">0</strong></div></div></div>
 <div class="deck"><span id="day"></span><span id="combo">錯身 ×1</span></div>
 <div class="board"><canvas width="400" height="484" id="chart" role="application" tabindex="0" aria-label="基隆港航道圖。從船身拖曳到同符號泊位，點船減速。鍵盤 Tab 到海圖後，左右鍵選船，數字一至三選直行或繞道，空白鍵減速，K 鍵小鳶盤旋。"></canvas>
@@ -63,7 +65,7 @@ const docks=[{x:44,y:111},{x:356,y:111},{x:200,y:65}];
 const fleet=[
   {name:'漁船',art:'blue',length:48,width:22,core:11,r:8},
   {name:'客船',art:'gold',length:59,width:21,core:15,r:8},
-  {name:'貨輪',art:'cargo',length:79,width:25,core:26,r:10}
+  {name:'貨輪',art:'cargo',length:90,width:25,core:26,r:10}
 ];
 const art={};
 const dayFormat=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',calendar:'gregory',numberingSystem:'latn',year:'numeric',month:'2-digit',day:'2-digit'});
@@ -76,6 +78,17 @@ function readBest(day){
 }
 let best;
 const motion=matchMedia('(prefers-reduced-motion: reduce)');
+let quietMode=false;
+const reducedFX=()=>motion.matches||quietMode;
+const debugHull=new URLSearchParams(location.search).has('debug');
+function syncMotion(){
+  const quiet=reducedFX(),toggle=el('motion');
+  toggle.textContent='動效 '+(quiet?'關':'開');toggle.setAttribute('aria-pressed',String(!quiet));
+  toggle.disabled=motion.matches;
+}
+el('motion').onclick=()=>{quietMode=!quietMode;syncMotion();render()};
+motion.addEventListener?.('change',()=>{syncMotion();render()});
+syncMotion();
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 function image(name,url){
@@ -121,7 +134,7 @@ function makeTraffic(day){
 function seaState(day=today()){
   const generate=makeTraffic(day);
   return {day,generate,pending:[generate(),generate()],time:0,score:0,docked:0,passes:0,
-    rescuesLeft:3,saves:0,threat:null,rescueKeys:new Set(),effectTime:0,freeze:0,accent:0,stops:[],lastAccent:-Infinity,grades:[0,0,0],chips:Array.from({length:96},()=>({life:0})),charges:2,slowLeft:0,multi:1,lastPass:-Infinity,ships:[],events:[],flybys:[],pairs:new Map(),result:'',noteUntil:0,
+    chain:0,shake:null,impactAge:0,rescuesLeft:3,saves:0,threat:null,rescueKeys:new Set(),effectTime:0,freeze:0,accent:0,stops:[],lastAccent:-Infinity,grades:[0,0,0],chips:Array.from({length:96},()=>({life:0})),charges:2,slowLeft:0,multi:1,lastPass:-Infinity,ships:[],events:[],flybys:[],pairs:new Map(),result:'',noteUntil:0,
     linerOffset:dailyRandom(day+'liner')()*3};
 }
 function takeArrival(g){const spec=g.pending.shift();g.pending.push(g.generate());addBoat(spec)}
@@ -222,21 +235,22 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()})
 window.addEventListener('pagehide',suspend);
 function end(title,tip,p){
   if(state!=='live')return;
-  state='over';gesture=null;contact=p;game.result=title;game.tip=tip;el('pause').hidden=true;
+  state='over';gesture=null;contact=p;hitStop(game,.12);bump(9,p.dx,p.dy);game.result=title;game.tip=tip;el('pause').hidden=true;
   const saved=readBest(game.day);
   best={seconds:Math.max(best.seconds,saved.seconds,Math.floor(game.time)),score:Math.max(best.score,saved.score,game.score)};
   try{localStorage.setItem('kite.pilot.v2.'+game.day,JSON.stringify(best))}catch{}
   canvas.parentElement.classList.add('impact');
-  if(!motion.matches && navigator.vibrate)navigator.vibrate([55,35,85]);
+  if(!reducedFX() && navigator.vibrate)navigator.vibrate([55,35,85]);
   updateHud();panel('今日航班結算',title,tip,'再一班','撐了 '+Math.floor(game.time)+' 秒／今日最佳 '+best.seconds+' 秒\n'+game.score+' 分 · 靠港 '+game.docked+' 艘 · 錯身 '+game.passes+' 次（今日最高 '+best.score+' 分）');
   document.querySelector('main').classList.remove('mayday');burst(p.x,p.y,22,'#e8b789');
-  if(!motion.matches){
+  if(!reducedFX()){
     const impactGame=game;
     let began,lastTick;
     function drift(now){
       if(state!=='over'||game!==impactGame)return;
       began??=now;
-      advanceChips(Math.max(0,Math.min((now-(lastTick??now))/1000,.04)));lastTick=now;
+      const dt=Math.max(0,Math.min((now-(lastTick??now))/1000,.04));lastTick=now;
+      game.impactAge=(now-began)/1000;game.effectTime+=dt;advanceChips(dt);
       render();
       if(now-began<400)requestAnimationFrame(drift);
     }
@@ -244,7 +258,35 @@ function end(title,tip,p){
   }
   say('重開會遇到相同的船班，可以馬上換個走法。');ding(p?[180,120]:[440,554,660]);el('action').focus({preventScroll:true});
 }
-function flash(x,y,text,color,big=false){game.events.push({x,y,text,color,big,at:game.effectTime})}
+function flash(x,y,text,color,big=false){
+  const scored=/\+\d/.test(text);
+  game.events.push({x,y,text,color,big,scored,multi:big?game.multi:1,at:game.effectTime});
+}
+function hitStop(g,seconds){
+  // Book the full interval conservatively until its end is outside the trailing second.
+  g.stops=g.stops.filter(s=>g.effectTime<s.at+s.duration+1);
+  const booked=g.stops.reduce((sum,s)=>sum+s.duration,0);
+  const space=Math.floor((.2-booked+1e-9)/STEP)*STEP;
+  const extra=Math.min(Math.max(0,seconds-g.freeze),Math.max(0,space));
+  if(extra>1e-7){g.stops.push({at:g.effectTime,duration:Math.ceil((extra-1e-9)/STEP)*STEP});g.freeze+=extra}
+}
+function bump(amplitude,dx,dy){
+  if(reducedFX())return;
+  const len=Math.hypot(dx,dy)||1;
+  game.shake={at:game.effectTime,amplitude,dx:-dx/len,dy:-dy/len};
+}
+function shakeOffset(g){
+  if(!g.shake||reducedFX())return [0,0];
+  const s=g.shake,age=g.effectTime-s.at,trauma=clamp(1-age/.23,0,1);
+  const impulse=s.amplitude*trauma*trauma*Math.cos(age*85);
+  return [impulse*s.dx,impulse*s.dy];
+}
+function hullTrace(s,color,width){
+  const spec=s.core===undefined?fleet[s.type]:s,length=2*(spec.core+spec.r);
+  ctx.save();ctx.translate(s.x,s.y);ctx.rotate(Math.atan2(s.dy,s.dx));ctx.beginPath();
+  ctx.roundRect(-length/2,-spec.r,length,2*spec.r,spec.r);
+  ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();ctx.restore();
+}
 function burst(x,y,count,color){
   let n=0;for(const chip of game.chips){
     if(chip.life>0)continue;
@@ -346,7 +388,7 @@ function updateRescue(){
     // Check this pair directly at the original impact time even if another pair alerts first.
     if(g.time>=r.until){
       if(r.acted && hasEscaped(r)){
-        g.saves++;g.score+=200;flash(r.x,r.y,'化險為夷 +200','#ffe597',true);burst(r.x,r.y,18,'#ffe597');ding([494,622,784]);updateHud();
+        g.saves++;g.score+=200;const saved=getShip(r.a);bump(5.5,saved?.dx??1,saved?.dy??0);flash(r.x,r.y,'化險為夷 +200','#ffe597',true);burst(r.x,r.y,18,'#ffe597');ding([494,622,784]);updateHud();
       }
       g.threat=null;document.querySelector('main').classList.remove('mayday');
     }
@@ -362,7 +404,7 @@ function stepGame(dt){
   const g=game,prev=g.time;
   g.effectTime+=dt;
   advanceChips(dt);
-  g.events=g.events.filter(e=>g.effectTime-e.at<(e.big?.6:1.15));
+  g.events=g.events.filter(e=>g.effectTime-e.at<(e.scored?.6:1.15));
   if(g.freeze>0){g.freeze=Math.max(0,g.freeze-dt);return}
   const delta=dt;
   if(g.slowLeft>0){
@@ -382,12 +424,12 @@ function stepGame(dt){
   }
   const liner=linerAt(g.time);
   if(liner)for(const s of g.ships)if(clearance(s,liner)<=0){
-    end('撞上橫渡郵輪',shipName(s)+'進入白色郵輪的船身範圍。郵輪照表橫渡；下次把小船帶向船尾，等航道空出再進泊位。',{x:s.x,y:s.y});return;
+    end('撞上橫渡郵輪',shipName(s)+'進入白色郵輪的船身範圍。郵輪照表橫渡；下次把小船帶向船尾，等航道空出再進泊位。',{x:s.x,y:s.y,ids:[s.id,'liner'],dx:s.dx,dy:s.dy});return;
   }
   for(let i=0;i<g.ships.length;i++)for(let j=i+1;j<g.ships.length;j++){
     const a=g.ships[i],b=g.ships[j],d=clearance(a,b),x=(a.x+b.x)/2,y=(a.y+b.y)/2;
     if(d<=0){
-      end('兩船相撞',shipName(a)+'和'+shipName(b)+'同時進入交會點。下次先點一艘減速，或畫弧線繞開。',{x,y});return;
+      end('兩船相撞',shipName(a)+'和'+shipName(b)+'同時進入交會點。下次先點一艘減速，或畫弧線繞開。',{x,y,ids:[a.id,b.id],dx:a.dx-b.dx,dy:a.dy-b.dy});return;
     }
     const key=pairKey(a,b);
     if(d<=34 && !g.pairs.has(key))g.pairs.set(key,{min:d,done:false});
@@ -397,11 +439,13 @@ function stepGame(dt){
       if(d>37){
         seen.done=true;
         if(!a.touched && !b.touched)continue;
-        g.multi=g.time-g.lastPass<=9?Math.min(5,g.multi+1):1;
+        g.chain=g.time-g.lastPass<=9?g.chain+1:1;
+        g.multi=Math.min(5,g.chain);
         const grade=gradeFor(seen.min),bonus=grade.base*g.multi;g.grades[grade.n]++;
-        burst(x,y,grade.n===0?20:9,'#ffe898');
-        g.stops=g.stops.filter(t=>g.effectTime-t<1);
-        if(g.stops.length<3){g.freeze=.06;g.stops.push(g.effectTime)}
+        const landmark=[5,10,20].includes(g.chain);
+        burst(x,y,landmark?24:grade.n===0?20:9,landmark?'#ffb86d':'#ffe898');
+        if(landmark)flash(x,y,g.chain+' 連 · 港口喝采','#ffc86d');
+        hitStop(g,.06);bump(grade.n===0?5.5:2.5,a.dx-b.dx,a.dy-b.dy);
         if(grade.n===0 && g.effectTime-g.lastAccent>=8){g.accent=.35;g.lastAccent=g.effectTime}
         g.lastPass=g.time;g.passes++;g.score+=bonus;
         flash(x,y,grade.name+' ×'+g.multi+' +'+bonus,'#fff0a3',true);ding([440,660,800+50*g.multi]);say('安全錯身！九秒內再錯身，最高五倍。',1.5);updateHud();
@@ -564,7 +608,7 @@ function drawShip(s){
   ctx.save();ctx.translate(s.x,s.y);ctx.rotate(angle);
   const spec=fleet[s.type],im=art[spec.art],w=spec.length,h=spec.width;
   ctx.shadowColor='#092d37';ctx.shadowBlur=3;ctx.shadowOffsetY=2;
-  if(loaded(im))ctx.drawImage(im,-w/2,-h/2,w,h);
+  if(loaded(im))ctx.drawImage(im,5,4,im.naturalWidth-10,im.naturalHeight-8,-w/2,-h/2,w,h);
   else{ctx.beginPath();ctx.moveTo(w/2,0);ctx.lineTo(w/4,-h/2);ctx.lineTo(-w/2,-h/2);ctx.lineTo(-w/2,h/2);ctx.lineTo(w/4,h/2);ctx.closePath();ctx.fillStyle=col;ctx.fill()}
   ctx.shadowBlur=0;ctx.shadowOffsetY=0;
   if(s.type===1){
@@ -587,7 +631,7 @@ function drawCrossing(){
   const y=l?l.y:next.y;
   path([{x:9,y},{x:W-9,y}],'#fff0c574',1.5,[9,7]);
   if(next){label('郵輪橫渡 '+Math.ceil(next.at-game.time)+'s',200,y-15,'#fff4d5',14,true);return}
-  ctx.save();ctx.translate(l.x,l.y);ctx.scale(Math.sign(l.v),1);
+  ctx.save();ctx.translate(l.x,l.y);ctx.scale(Math.sign(l.v)*1.19,1.07);
   for(let i=0;i<3;i++)line(-33-i*4,-6+i*6,-54-i*5,-9+i*9,'#ecf8e889',1.6);
   ctx.beginPath();ctx.moveTo(44,0);ctx.quadraticCurveTo(33,-12,19,-12);ctx.lineTo(-33,-12);ctx.quadraticCurveTo(-42,-9,-42,0);ctx.quadraticCurveTo(-42,9,-33,12);ctx.lineTo(19,12);ctx.quadraticCurveTo(33,12,44,0);
   ctx.fillStyle='#f6edd7';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#345661';ctx.stroke();
@@ -597,22 +641,22 @@ function drawCrossing(){
 }
 function warning(p){
   if(!p)return;
-  const pulse=motion.matches?0:Math.sin(game.time*8)*2;
+  const pulse=reducedFX()?0:Math.sin(game.time*8)*2;
   circle(p.x,p.y,15+pulse,'#5b2e34b0','#ff9884',2);
   label('!',p.x,p.y,'#fff1d7',17,true);
 }
 function flyKite(x,y,size,flip=false){
   const bird=art.kite;if(!loaded(bird))return;
-  const frame=motion.matches?1:Math.floor(game.time*8)%4,fw=bird.naturalWidth/4;
+  const frame=reducedFX()?1:Math.floor(game.time*8)%4,fw=bird.naturalWidth/4;
   ctx.save();ctx.translate(x,y);if(flip)ctx.scale(-1,1);ctx.drawImage(bird,frame*fw,0,fw,bird.height,-size/2,-size/2,size,size);ctx.restore();
 }
 function drawKites(){
   for(const e of game.flybys){const t=(game.time-e.at)/1.2;
-    flyKite(e.x+(motion.matches?0:(t-.5)*110),e.y-17-(motion.matches?0:Math.sin(t*Math.PI)*24),48)}
+    flyKite(e.x+(reducedFX()?0:(t-.5)*110),e.y-17-(reducedFX()?0:Math.sin(t*Math.PI)*24),48)}
   if(game.slowLeft<=0)return;
   const a=(2-game.slowLeft)*Math.PI;
   ctx.strokeStyle='#ffedb4bb';ctx.setLineDash([3,10]);ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(200,225,105,55,0,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
-  flyKite(motion.matches?200:200+105*Math.cos(a),motion.matches?170:225+55*Math.sin(a),72,Math.sin(a)>0);
+  flyKite(reducedFX()?200:200+105*Math.cos(a),reducedFX()?170:225+55*Math.sin(a),72,Math.sin(a)>0);
 }
 function drawNotices(){
   if(!game.events.length)return;
@@ -627,13 +671,13 @@ function drawNotices(){
   const liner=linerAt(game.time);
   if(liner)occupied.push([liner.x-48,liner.y-29,liner.x+48,liner.y+17]);
   for(const e of game.events){
-    const age=game.effectTime-e.at,alpha=e.big?clamp(1-age/.6,0,1):clamp((1.15-age)*2,0,1);
+    const age=game.effectTime-e.at,alpha=e.scored?clamp(1-age/.6,0,1):clamp((1.15-age)*2,0,1);
     if(!alpha)continue;
-    const size=e.big?15:13;
+    const size=e.big?15+Math.min(4,e.multi-1):13;
     ctx.font='700 '+size+'px system-ui, sans-serif';
     const half=Math.ceil(ctx.measureText(e.text).width/2)+9;
-    const maxScale=e.big&&!motion.matches?1.4:1,wide=Math.ceil(half*maxScale),high=Math.ceil(11*maxScale);
-    const rise=motion.matches?0:Math.min(6,age*12);
+    const maxScale=e.scored&&!reducedFX()?1.4:1,wide=Math.ceil(half*maxScale),high=Math.ceil((size*.5+4)*maxScale);
+    const rise=reducedFX()?0:(e.scored?Math.min(36,age*60):0);
     const slots=[[0,-56],[0,48],[wide+29,-18],[-wide-29,-18],[wide+22,35],[-wide-22,35],
       [0,-91],[0,86],[W/2-e.x,16-e.y],[W/2-e.x,H-18-e.y]];
     let choice,least=Infinity;
@@ -657,16 +701,28 @@ function drawNotices(){
     fillRect(-half,-11,2,22,e.color);label(e.text,0,0,e.color,size,true);ctx.restore();
   }
 }
+function outlines(){
+  const loss=state==='over'&&contact?.ids,age=game.impactAge;
+  const blink=loss&&(reducedFX()||age<.085||(age>=.18&&age<.265));
+  if(!debugHull&&!blink)return;
+  for(const s of game.ships){
+    if(debugHull)hullTrace(s,'#65ffad',1.1);
+    if(blink&&loss.includes(s.id))hullTrace(s,'#ffb29c',3);
+  }
+  const liner=linerAt(game.time);
+  if(liner&&(debugHull||(blink&&loss.includes('liner'))))hullTrace(liner,blink?'#ffb29c':'#65ffad',blink?3:1.1);
+}
 function render(){
   if(!game)return;
   const c=camera(),ratio=Math.min(1.5,window.devicePixelRatio||1),cw=Math.round(c.box.width*ratio),ch=Math.round(c.box.height*ratio);
   if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch}
-  ctx.setTransform(ratio*c.scale,0,0,ratio*c.scale,ratio*c.x,ratio*c.y);sea();
+  const shake=shakeOffset(game);
+  ctx.setTransform(ratio*c.scale,0,0,ratio*c.scale,ratio*(c.x+shake[0]),ratio*(c.y+shake[1]));sea();
   if(state==='live')for(const p of game.pending){
     if(p.at-game.time>=2 || (p.type===2 && game.time<30))break;
     circle(p.x,p.y,23,null,colors[p.type]+'99',1);label('入港',p.x,p.y,colors[p.type],11,true);
   }
-  drawNotices();drawCrossing();for(const s of game.ships)drawShip(s);
+  drawNotices();drawCrossing();for(const s of game.ships)drawShip(s);outlines();
   const selected=gesture&&getShip(gesture.id);
   if(selected && gesture.points.length)path([selected,...gesture.points],'#fff7d8',3,[5,3]);
   if(state==='ready'){
