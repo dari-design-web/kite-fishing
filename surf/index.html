@@ -40,6 +40,22 @@ h2{font-family:Georgia,"PMingLiU",serif;font-size:clamp(28px,8vw,40px);line-heig
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;font-size:13px}.stats b{font-size:16px}.resultcard p{font-size:13px;margin:15px 0 0;color:#38585e}
 #pauseLayer{background:#102d38b8;display:grid;place-items:center}.pauseinner{padding:26px;text-align:center;color:#183d48;background:#fff0cd;border-radius:18px;max-width:85%;pointer-events:auto}.pauseinner button{margin-top:14px}
 @media(max-height:620px){.titleblock{top:17%}.dock{padding-top:18px}.resultcard{top:10%;padding:14px}.stats{gap:2px}.resultcard p{margin:4px 0}.summaryscore{margin:3px 0;padding-bottom:4px}.tools{bottom:4px}.dock{padding-bottom:52px}}
+#ring{width:44px;height:44px}#ring b{font-size:12px}
+#scorefoot{bottom:calc(22px + env(safe-area-inset-bottom))}
+#bestbox small{font-size:12px;color:#ffdd98}#bestbox.near{color:#ffdf7e}
+.tools.play{justify-content:flex-end;bottom:auto;top:calc(96px + env(safe-area-inset-top))}
+.tools.play #pause{min-width:44px;min-height:44px;font-size:12px;padding:5px 8px}
+#game.fever #ring{background:conic-gradient(#ffdc69 calc(var(--p)*1turn),#a58446 0)}
+#game.fever #top{background:linear-gradient(180deg,#343f37f0,#273d38c9 70%,transparent)}
+#landmark{border-radius:18px;box-shadow:0 2px 12px #133b4544}
+#landmark.tailwind{background:#ffe4a0;border:1px solid #fff1c5;font:800 22px Georgia,"PMingLiU",serif;letter-spacing:.09em}
+#game.fever #sea{outline:2px solid #ffe392;outline-offset:-2px}
+#weatherNote{font-size:12px;font-weight:bold;margin:6px 0 0;color:#ffdf9a}
+#route{font-size:12px;margin-top:8px}#route summary{cursor:pointer;font-size:14px;font-weight:bold}
+#route span{display:inline-block;margin:4px 3px 0 0;padding:2px 5px;background:#d9e4cb;border:1px solid #9aac9c;border-radius:4px}
+#result .resultcard{pointer-events:auto;max-height:61%;overflow:auto}
+#result #record.fresh{color:#82510b;background:#ffdb85;font-weight:780;padding:5px 8px;border-radius:3px}
+.pauseinner .options{display:flex;gap:8px;justify-content:center}
 </style>
 </head>
 <body><main id="game">
@@ -47,18 +63,18 @@ h2{font-family:Georgia,"PMingLiU",serif;font-size:clamp(28px,8vw,40px);line-heig
 <header id="top" hidden>
  <div class="scoreline"><div><span class="caption">航程</span><span class="value"><span id="distance">0</span><small>m</small></span></div>
  <div class="chain"><span id="ring"><b id="mult">×1</b></span><span id="combotext">連續<br>完美</span></div>
- <div id="bestbox"><span class="caption">今日最佳</span><strong id="best">0</strong></div></div>
+ <div id="bestbox"><span class="caption">今日最遠</span><strong id="best">0</strong> <small>m</small></div></div>
  <div id="rainrow"><span id="raintrend">雨距</span><span id="raintrack"><i id="rainfill"></i></span><span id="rainvalue">8.0 秒</span></div>
-</header>
+ <p id="weatherNote" hidden></p></header>
 <div id="scorefoot" hidden><small>本局</small>　<span id="score">0</span> 分</div><div id="hint" hidden></div><div id="landmark" hidden></div>
 <section class="overlay" id="intro"><div class="titleblock"><div class="location">叁肆行・基隆港</div><h1>小鳶乘浪</h1><div class="subtitle">雨都追風</div></div>
  <div class="dock"><p>按住下坡，浪谷放手。飛得越順，雨幕越遠。</p><button class="cta" id="start">開始追風　→</button></div></section>
 <section class="overlay" id="result" hidden><div class="resultcard"><div class="location" id="stamp">基隆港・航行紀錄</div>
  <h2>被雨幕追上了</h2><div class="summaryscore"><strong id="finalscore">0</strong>分</div>
  <div class="stats"><span>撐了 <b id="survived">0</b> 秒</span><span>飛了 <b id="flown">0</b> m</span><span>完美放手 <b id="perfectcount">0</b> 次</span><span>吃到飛魚 <b id="caught">0</b> 尾</span></div>
- <p id="record"></p></div><div class="dock"><p id="advice"></p><button class="cta" id="retry">再追一次　↻</button></div></section>
-<section class="overlay" id="pauseLayer" hidden><div class="pauseinner"><b>雨停在這一刻</b><br><button class="cta" id="resume">繼續追風</button></div></section>
-<nav class="tools" aria-label="遊戲設定"><div><button class="tool" id="sound" aria-pressed="true">音效 開</button> <button class="tool" id="motion" aria-pressed="true">震動 開</button></div><button class="tool" id="pause" hidden>暫停</button></nav>
+ <p id="record"></p><details id="route"><summary id="furthest"></summary><div id="stamps"></div></details></div><div class="dock"><p id="advice"></p><button class="cta" id="retry">再追一次　↻</button></div></section>
+<section class="overlay" id="pauseLayer" hidden><div class="pauseinner"><b>雨停在這一刻</b><div id="pauseOptions" class="options"></div><button class="cta" id="resume">繼續追風</button></div></section>
+<nav id="tools" class="tools" aria-label="遊戲設定"><div id="homeOptions"><button class="tool" id="sound" aria-pressed="true">音效 開</button> <button class="tool" id="motion" aria-pressed="true">特效 開</button></div><button class="tool" id="pause" hidden>暫停</button></nav>
 </main>
 <script>
 // All physical distances use world pixels. Positive y points into the water.
@@ -69,14 +85,18 @@ const SURF = Object.freeze({
 });
 function surfClamp(n,a,b){return Math.max(a,Math.min(b,n))}
 class SurfRun {
-  constructor(seed) {
+  constructor(seed,assistFever=false) {
     let hash=2166136261;
     for(const c of String(seed)){hash=Math.imul(hash^c.charCodeAt(0),16777619)}
     this.seed=hash>>>0;
     this.x=0;this.y=0;this.vx=243;this.vy=0;this.time=0;this.realTime=0;
     this.held=false;this.onWater=true;this.skimming=false;this.ended=false;this.fever=0;this.score=0;
     this.combo=0;this.comboRatio=0;this.comboDeadline=0;this.perfects=0;this.fishCount=0;this.distance=0;
-    this.rainGap=8;this.checkpoint=0;this.events=[];this.fish=[];this.gulls=[];this.waves=[];
+    this.assistFever=assistFever;this.feverStartDistance=0;
+    this.targetValley=0;this.targetWave=-1;this.protectedWave=-1;
+    this.flightFromPerfect=false;this.lastPerfectWave=-1;
+    this.rainGap=9;this.checkpoint=0;this.events=[];this.fish=[];this.gulls=[];this.waves=[];
+    this.pushWave=-1;this.heldImpacts=0;
     this.acc=0;this.holdAge=0;this.lastWet=0;this.armed=-1;this.spent=-1;this.powered=-1;
     this.skimClock=0;this.skimCooldown=0;this.freeze=0;this.slow=0;this.lastSlow=-20;this.stops=[];
     this.scoreFloat=0;this.lastMiss='';this.maxCombo=0;this.lastImpact=-5;
@@ -117,9 +137,10 @@ class SurfRun {
   viewGeometry(w=390,h=844){
     const altitude=Math.max(0,this.wave(this.x).y-this.y-SURF.radius);
     const ax=w*.28,ahead=Math.max(970,this.vx);
-    const sx=(w-ax-Math.max(21,w*.055))/ahead;
-    const sy=Math.min(h/810,1.12)*surfClamp(.99-altitude*.0017,.61,.99);
-    return {w,h,width:w,height:h,ax,base:h*.604,sx,sy,tilt:.25};
+    const zoom=surfClamp(1-altitude*.0012,.6,1)*(1-.08*surfClamp((this.vx-780)/180,0,1));
+    const sx=(w-ax-Math.max(21,w*.055))/ahead*zoom;
+    const sy=Math.min(h/810,1.12)*.92*zoom;
+    return {w,h,width:w,height:h,ax,base:h*(.64-.14*surfClamp(altitude/200,0,1)),sx,sy,tilt:.25};
   }
   contactShape(kind,view=this.viewGeometry()){
     // In the 390px composition: kite 38×20, fish 26×18, gull 30×16.
@@ -139,6 +160,16 @@ class SurfRun {
   }
   addScore(points){this.scoreFloat+=points;this.score=Math.floor(this.scoreFloat+1e-7)}
   factor(){return this.fever>0?1.5:1}
+  multiplier(){return [1,1.2,1.5,2,2.5,3][surfClamp(this.combo-1,0,5)]}
+  landmarkAt(index){
+    const names=['八斗子','潮境','望海巷','和平島','基隆嶼','正濱漁港','仙洞','外木山','大武崙','湖海灣'];
+    return {name:names[(index-1)%names.length],lap:1+Math.floor((index-1)/names.length)};
+  }
+  aimAfter(x){
+    this.targetValley=this.nextValley(x);
+    this.targetWave=this.wave(this.targetValley).index;
+    this.comboDeadline=this.targetValley+this.vx*SURF.late;
+  }
   hitStop(seconds){
     this.stops=this.stops.filter(h=>this.realTime-h.t<1);
     const budget=.2-this.stops.reduce((n,h)=>n+h.d,0);
@@ -152,16 +183,21 @@ class SurfRun {
   input(down){
     if(this.ended||this.held===down)return;
     this.held=down;
-    if(down){this.holdAge=0;this.armed=-1;this.skimming=false;return}
+    if(down){this.holdAge=0;this.heldImpacts=0;this.armed=-1;this.skimming=false;return}
     const w=this.wave(this.x),delta=(this.x-w.valleyX)/this.vx;
     const charged=this.holdAge>=.09 && this.powered===w.index;
     if(charged && this.spent!==w.index && (this.onWater||this.time-this.lastWet<=.08) &&
        delta>=-SURF.early-1e-8 && delta<=SURF.late+1e-8){
       this.armed=w.index;
-    }else if(this.onWater&&this.holdAge>=.09){
+    }else if(this.onWater&&this.holdAge>=.09 && this.spent!==w.index){
       this.lastMiss=delta<0?'放早了':'放晚了';
+      if(charged && this.pushWave!==w.index && Math.abs(delta)<.38){
+        // A decent release keeps some downhill momentum, even if it misses the perfect window.
+        this.vx=Math.min(SURF.maxV,this.vx+48*(1-Math.abs(delta)/.48));
+        this.pushWave=w.index;
+      }
       if(w.slope<-.1){this.onWater=false;this.vy=this.vx*w.slope-105}
-      if(this.combo && this.spent!==w.index)this.breakCombo(this.lastMiss);
+      if(this.combo && w.index===this.targetWave && this.powered===w.index)this.breakCombo(this.lastMiss);
       this.emit('release',0,this.lastMiss);
     }
     this.holdAge=0;
@@ -169,22 +205,36 @@ class SurfRun {
   launch(w){
     this.spent=w.index;this.armed=-1;this.perfects++;this.combo++;
     this.maxCombo=Math.max(this.maxCombo,this.combo);
-    this.comboDeadline=this.nextValley(this.x)+this.vx*SURF.late;
-    const mult=[1,1.2,1.5,2][Math.min(3,this.combo-1)];
-    const points=Math.round(50*mult*this.factor());this.addScore(points);
+    this.aimAfter(this.x);
+    this.flightFromPerfect=true;this.lastPerfectWave=w.index;
+    if(this.rainGap<6)this.rainGap+=.55;
+    const points=Math.round(100*this.multiplier()*this.factor());this.addScore(points);
     this.emit('perfect',points,'完美！');this.hitStop(this.combo>=3?.07:.05);
-    if(this.combo>=3 && this.combo%3===0 && this.fever<=0){
+    this.emit('launch',0,'彈射');
+    const assisted=this.assistFever && this.perfects===3;
+    if((assisted || this.combo>=3 && this.combo%3===0) && this.fever<=0){
+      this.feverStartDistance=this.x/SURF.pxPerM;
       this.fever=6;this.emit('fever',6,'順風！');this.hitStop(.1);
       if(this.realTime-this.lastSlow>=8){this.slow=.4;this.lastSlow=this.realTime}
     }
     this.vx=Math.min(this.fever?SURF.feverV:SURF.maxV,this.vx+80);
-    this.vy=this.vx*w.slope-surfClamp((w.end-w.start)*100/this.vx,65,230);
+    this.vy=this.vx*w.slope-surfClamp((w.end-w.start)*100/this.vx,65,230)-60;
     this.onWater=false;this.lastWet=this.time;
   }
   crash(w,text){
     if(this.spent===w.index||this.time-this.lastImpact<.35)return;
+    if(w.index===this.protectedWave && (text==='壓過浪谷'||text==='下坡沒蓄力'))return;
     this.spent=w.index;this.armed=-1;this.lastImpact=this.time;
-    this.vx=Math.max(SURF.minV,this.vx*.65);this.breakCombo(text);this.emit('crash',0,text);
+    this.vx=Math.max(SURF.minV,this.vx*.65);this.rainGap-=.4;
+    if(this.held && text==='壓過浪谷'){
+      this.heldImpacts++;
+      // Repeatedly driving into crests during one uninterrupted dive lets rain catch up.
+      if(this.heldImpacts>=2){
+        this.rainGap-=Math.min(.5,.15*(this.heldImpacts-1));
+        text='連續撞浪，放手！';
+      }
+    }
+    this.breakCombo(text);this.emit('crash',0,text);
   }
   spawnThrough(x){
     const end=this.wave(x).index;
@@ -209,7 +259,7 @@ class SurfRun {
       if(!f.active||this.time<10)continue;
       if(!this.touches(fishZone,f.x,f.y))continue;
       f.active=false;this.fishCount++;
-      const points=25*this.factor();this.addScore(points);this.emit('fish',points,'飛魚',f.x,f.y);
+      const points=this.fever>0?50:25;this.addScore(points);this.emit('fish',points,'飛魚',f.x,f.y);
     }
     for(const g of this.gulls){
       g.y=g.baseY+22*Math.sin(this.time*2+g.phase);
@@ -221,12 +271,19 @@ class SurfRun {
     this.gulls=this.gulls.filter(g=>g.x>this.x-100);
   }
   stormSpeed(){
-    const t=this.time;
-    return 267*Math.pow(1.05,surfClamp(t-10,0,20)/10)*Math.pow(1.08,surfClamp(t-30,0,30)/10)*
-      Math.pow(1.1,surfClamp(t-60,0,60)/10)*Math.pow(1.01,Math.max(0,t-120)/10)+Math.max(0,t-257)*6.5;
+    const t=this.time,opening=291+Math.min(1,t/110)*205;
+    const base=Math.min(815,opening*Math.pow(1.03,Math.max(0,Math.min(t-110,220))/10));
+    // Strong pilots can bank distance. A distant front gradually picks up wind.
+    const chase=1+.15*surfClamp((this.rainGap-8)/6,0,1);
+    const coastalWind=1+.065*Math.sin(this.distance/155+this.hash(0,21)*Math.PI*2);
+    return Math.min(SURF.maxV*1.02,base*chase*coastalWind+Math.max(0,this.rainGap-14)*8);
   }
   physics(dt){
-    this.time+=dt;this.fever=Math.max(0,this.fever-dt);
+    this.time+=dt;
+    if(this.fever>0){
+      this.fever=Math.max(0,this.fever-dt);
+      if(!this.fever)this.emit('feverEnd',Math.round(this.distance-this.feverStartDistance),'順風結束');
+    }
     const w=this.wave(this.x);
     if(this.held){this.holdAge+=dt;if(this.onWater&&w.slope>.025 && this.holdAge>=.05)this.powered=w.index}
     const gravity=this.held?SURF.diveGravity:SURF.gravity;
@@ -251,12 +308,29 @@ class SurfRun {
         this.launch(after);
       }else if(this.held && this.x>after.valleyX+.49*(after.end-after.valleyX)){
         this.crash(after,'壓過浪谷');
+      }else if(!this.held && this.powered!==after.index && this.x>after.valleyX+.68*(after.end-after.valleyX)
+               && after.index>this.lastPerfectWave+1){
+        this.crash(after,'下坡沒蓄力');
       }
     }else{
       this.vy+=gravity*dt;this.y+=this.vy*dt;
       if(this.y>=floor){
         const angle=Math.abs(Math.atan2(this.vy,this.vx)-Math.atan(after.slope));
         this.onWater=true;this.lastWet=this.time;this.y=floor;
+        if(this.flightFromPerfect){
+          // The previous jump may carry us across the whole next downhill.
+          // Give the next complete descent to the pilot if there was <250ms to react.
+          if(this.combo && (this.targetValley-this.x)/this.vx<.25){
+            this.protectedWave=this.targetWave;
+            this.aimAfter(Math.max(this.x,this.targetValley)+.001);
+            if((this.targetValley-this.x)/this.vx<.25){
+              this.protectedWave=this.targetWave;
+              this.aimAfter(this.targetValley+.001);
+            }
+          }
+          this.emit('land',0,'落浪');
+        }
+        this.flightFromPerfect=false;
         if(this.held && (angle>50*Math.PI/180 || (this.time>=30&&after.foam&&Math.abs(after.slope)<.32))){
           this.crash(after,after.foam?'撞上碎浪':'撞浪');
         }else if(angle<25*Math.PI/180)this.vx=Math.min(this.fever?SURF.feverV:SURF.maxV,this.vx*1.018);
@@ -268,24 +342,29 @@ class SurfRun {
     }
     if(this.combo){
       const deadline=this.comboDeadline;
-      if(this.x>deadline && this.armed!==after.index){
-        if(!this.onWater && !this.skimming && this.time-this.lastWet>.2){
-          this.comboDeadline=this.nextValley(this.x)+this.vx*SURF.late;
-        }else this.breakCombo('錯過谷底');
+      if(this.x>deadline && this.armed!==this.targetWave && !this.flightFromPerfect){
+        if(this.powered===this.targetWave)this.breakCombo('放晚了');
+        else this.breakCombo('漏了下坡');
       }
       if(this.combo)this.comboRatio=surfClamp((this.comboDeadline-this.x)/(after.end-after.start),0,1);
     }
     this.skimCooldown=Math.max(0,this.skimCooldown-dt);
-    if(!this.onWater && floor-this.y<=12 && this.vx>600)this.skimClock+=dt;else this.skimClock=0;
+    if(this.combo && after.index-this.lastPerfectWave<=1 && !this.onWater && floor-this.y<=12 && this.vx>600)this.skimClock+=dt;else this.skimClock=0;
     if(this.skimClock>=.4 && this.skimCooldown===0){
-      this.skimClock=0;this.skimCooldown=.5;const points=40*this.factor();this.addScore(points);this.emit('skim',points,'擦浪');
+      this.skimClock=0;this.skimCooldown=.5;const points=Math.round(15*this.factor());this.addScore(points);this.emit('skim',points,'擦浪');
     }
     this.distance=this.x/SURF.pxPerM;this.addScore(dx/SURF.pxPerM*this.factor());
     this.collect(dt);
-    this.rainGap=surfClamp(this.rainGap+(this.vx-this.stormSpeed())*dt/SURF.stormScale,0,10);
+    this.rainGap=Math.max(0,this.rainGap+(this.vx-this.stormSpeed())*dt/SURF.stormScale);
     const check=Math.floor(this.distance/SURF.checkM);
-    if(check>this.checkpoint){this.checkpoint=check;this.rainGap=Math.min(10,this.rainGap+4);
-      this.emit('landmark',check,['八斗子','潮境','和平島','基隆嶼','外木山'][(check-1)%5])}
+    if(check>this.checkpoint){
+      this.checkpoint=check;
+      const reward=this.rainGap>=8?'badge':'rain';
+      if(reward==='badge')this.addScore(300);else this.rainGap+=4;
+      const place=this.landmarkAt(check);
+      this.emit('landmark',check,place.name+(place.lap>1?'・第'+place.lap+'圈':''));
+      this.events[this.events.length-1].reward=reward;
+    }
     if(this.rainGap<=0){this.ended=true;this.held=false;this.emit('end',this.score,'被雨幕追上')}
   }
   update(seconds){
@@ -324,21 +403,78 @@ const paintScene = (() => {
     ctx.beginPath(); ctx.arc(x, y, radius, 0, tau); ctx.fillStyle = color; ctx.fill();
   }
 
+  // Feather the far hills into the waterfront once; scroll each painted band independently.
+  let cachedHarbor=null;
+  function waterfront(bg){
+    if(cachedHarbor)return cachedHarbor;
+    const layer=document.createElement('canvas');layer.width=bg.naturalWidth;layer.height=bg.naturalHeight;
+    const ink=layer.getContext('2d');ink.drawImage(bg,0,0);ink.globalCompositeOperation='destination-in';
+    const mask=ink.createLinearGradient(0,0,0,layer.height);
+    mask.addColorStop(0,'transparent');mask.addColorStop(.438,'transparent');mask.addColorStop(.491,'#fff');mask.addColorStop(1,'#fff');
+    ink.fillStyle=mask;ink.fillRect(0,0,layer.width,layer.height);cachedHarbor=layer;return layer;
+  }
+  function scrollPaint(ctx,art,w,x,top,dw,dh){
+    const start=Math.floor(-x/dw);
+    for(let tile=start;tile*dw+x<w+12;tile++){
+      const left=tile*dw+x;ctx.save();
+      if(tile%2!==0){ctx.translate(left+dw,0);ctx.scale(-1,1);ctx.drawImage(art,0,top,dw+.5,dh)}
+      else ctx.drawImage(art,left,top,dw+.5,dh);
+      ctx.restore();
+    }
+  }
+  const routes=[
+    [[-55,0],[-48,-8],[-29,-10],[-23,-21],[-4,-19],[3,-10],[18,-14],[33,-4],[52,0]],
+    [[-53,0],[-41,-7],[-39,-16],[-22,-18],[-20,-13],[-8,-16],[5,-19],[21,-13],[48,0]],
+    [[-55,0],[-28,-5],[-18,-11],[2,-13],[23,-9],[45,-3],[55,0]],
+    [[-55,0],[-38,-9],[-32,-22],[-19,-19],[-17,-10],[-9,-6],[0,-14],[9,-15],[14,-8],[44,0]],
+    [[-60,0],[-42,-9],[-21,-28],[-1,-44],[16,-39],[27,-22],[34,-10],[58,0]],
+    [[-60,0],[-53,-8],[-42,-7],[-32,-15],[-20,-14],[-13,-9],[0,-12],[20,-7],[55,0]],
+    [[-49,0],[-23,-13],[-12,-32],[3,-29],[12,-27],[21,-10],[48,0]],
+    [[-59,0],[-36,-12],[-27,-12],[-16,-25],[-6,-26],[13,-15],[38,-10],[56,0]],
+    [[-58,0],[-42,-12],[-22,-23],[-3,-25],[11,-22],[29,-11],[55,0]],
+    [[-53,0],[-36,-13],[-20,-12],[-2,-4],[17,-8],[31,-20],[44,-13],[58,0]]
+  ];
+  function headland(ctx,run,w,h,horizon){
+    const next=run.checkpoint+1,rem=next*600-run.distance;
+    const index=rem<=200?next:(run.checkpoint&&rem>500?run.checkpoint:0);
+    if(!index)return;
+    const delta=index*600-run.distance,x=w*.31+delta*w*.0038;
+    const profile=routes[(index-1)%routes.length],y=horizon-h*.012;
+    ctx.save();ctx.translate(x,y);ctx.scale(Math.min(1.6,w/300),Math.min(1.6,w/300));
+    ctx.beginPath();profile.forEach(([xx,yy],i)=>i?ctx.lineTo(xx,yy):ctx.moveTo(xx,yy));
+    ctx.closePath();ctx.fillStyle='#356d70';ctx.fill();ctx.strokeStyle='#d3d9bc';ctx.lineWidth=.8;ctx.stroke();
+    if((index-1)%10===5){
+      ['#e39b76','#d8999b','#dfc175','#79aab0','#9eac8e'].forEach((co,i)=>{ctx.fillStyle=co;ctx.fillRect(-34+14*i,-10-(i%2)*4,12,9+(i%2)*4)});
+    }
+    line(ctx,[-40,2,10,2.5,35,1.5],'#d5e4c7',1.25);
+    ctx.restore();
+  }
+
   function morning(ctx, art, w, h, run, clock) {
     const bg = art.harbor;
     let horizon = h * .485;
     if (loaded(bg)) {
       const scale = Math.max((w + 24) / bg.naturalWidth, (h + 12) / bg.naturalHeight);
       const dw = bg.naturalWidth * scale, dh = bg.naturalHeight * scale;
-      const drift = Math.min(18, (dw - w) * .22) * Math.sin(run.x / 12500);
       const top = clamp(horizon - dh*.545, h-dh, 0);
-      ctx.drawImage(bg, (w-dw)/2 - drift, top, dw, dh);
+      scrollPaint(ctx,bg,w,(w-dw)/2-run.x*.02,top,dw,dh);
+      scrollPaint(ctx,waterfront(bg),w,(w-dw)/2-run.x*.06,top,dw,dh);
       horizon = top + dh*.545;
     } else {
       const sky = ctx.createLinearGradient(0, 0, 0, h);
       sky.addColorStop(0, '#a6cdcf'); sky.addColorStop(.4, '#ffe4a2');
       sky.addColorStop(.52, '#85b6ac'); sky.addColorStop(1, '#1d736c');
       ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
+    }
+    const light=['transparent','#72c2da27','#e5a78245','#344f837a'][run.checkpoint%4];
+    ctx.fillStyle=light;ctx.fillRect(0,0,w,h);
+    headland(ctx,run,w,h,horizon);
+    if(run.x>0){
+      const bx=w-wrap(run.x*.25,w+150),by=horizon+10+Math.sin(clock*2)*1.4;
+      ctx.save();ctx.translate(bx,by);
+      ctx.fillStyle='#b95e41';ctx.beginPath();ctx.moveTo(-4,5);ctx.lineTo(-1,-3);ctx.lineTo(2,-3);ctx.lineTo(5,5);ctx.fill();
+      line(ctx,[0,0,0,-11],'#305d62',1.5);dot(ctx,0,-12,2,'#f6d291');
+      line(ctx,[-8,6,9,6],'#dbe6c6',1.3);ctx.restore();
     }
     if (loaded(art.islet)) {
       const iw = Math.min(127, w*.26), x = w - wrap(run.x*.017 + w*.08, w + iw);
@@ -359,12 +495,13 @@ const paintScene = (() => {
     const {w,h,ax,sx} = camera;
     const left = run.x - ax / sx, spacing = w > 800 ? 6 : 4;
     const edge = [];
-    let top = h;
+    let top = h, bottom=0;
     for (let px = -6; px < w + spacing + 6; px += spacing) {
       const world = left + px / sx;
       const wave = run.wave(world), point = project(world,wave.y);
-      edge.push({x:px,y:point.y, world, wave}); top=Math.min(top,point.y);
+      edge.push({x:px,y:point.y, world, wave}); top=Math.min(top,point.y);bottom=Math.max(bottom,point.y);
     }
+    camera.surfaceTop=top;camera.surfaceBottom=bottom;
     const face = ctx.createLinearGradient(0, Math.min(top,h-1), 0, h);
     face.addColorStop(0, '#43bbaf'); face.addColorStop(.20, '#279c9e');
     face.addColorStop(.57, '#166d79'); face.addColorStop(1, '#104451');
@@ -383,7 +520,7 @@ const paintScene = (() => {
     }
     ctx.closePath(); ctx.fillStyle='rgba(171,247,218,.44)'; ctx.fill();
 
-    for (let band=0;band<5;band++) {
+    for (let band=0;band<(reduced?2:5);band++) {
       const depth=16+band*21;
       ctx.beginPath();
       for(let i=0;i<edge.length;i++){
@@ -473,12 +610,12 @@ const paintScene = (() => {
 
   const glideBounds=[[51,46,150,128],[38,32,148,128],[31,45,181,128],[48,45,163,139]];
   const diveBounds=[[31,64,158,122],[49,43,170,128],[33,62,175,117],[38,12,155,136],[45,11,154,127],[27,44,169,125]];
-  function kite(ctx,run,art,project,clock,held,reduced,mode) {
+  function kite(ctx,run,art,project,clock,held,reduced,mode,feedback) {
     const p=project(run.x,run.y), wave=run.wave(run.x), water=project(run.x,wave.y);
     if(run.ended&&loaded(art.face)){
-      ctx.save();ctx.translate(p.x,p.y+1);ctx.rotate(.14);
-      ctx.drawImage(art.face,-15,-11,30,23);
-      for(let i=0;i<4;i++)line(ctx,[-11+i*7,-13+i%2*3,-13+i*7,-8+i%2*3],'#b8e5e8',1.4);
+      ctx.save();ctx.translate(p.x,p.y+1);ctx.rotate(.12);
+      ctx.drawImage(art.face,192,0,192,192,-35,-27,65,54);
+      for(let i=0;i<4;i++)line(ctx,[-13+i*7,-11+i%2*4,-15+i*7,-5+i%2*4],'#b8e5e8',1.4);
       ctx.restore();return;
     }
     const down=held||run.held;
@@ -503,7 +640,7 @@ const paintScene = (() => {
     }
     if(run.fever>0){
       ctx.save();ctx.translate(p.x,p.y);
-      const length=38+speed*29;
+      const length=76+speed*58;
       for(let i=0;i<4;i++){
         const yy=3.6*i-5;
         ctx.beginPath();ctx.moveTo(-6,yy);ctx.quadraticCurveTo(-length*.47,yy-7,-length-i*2,yy+Math.sin(t*4+i)*4);
@@ -515,9 +652,15 @@ const paintScene = (() => {
     const ahead=project(run.x+1,run.y+(run.onWater?wave.slope:run.vy/run.vx));
     const tilt=clamp(Math.atan2(ahead.y-p.y,ahead.x-p.x)*.58,-.6,.7);
     ctx.translate(p.x,p.y+(mode==='intro'&&!reduced?Math.sin(t*2.1)*1.1:0));ctx.rotate(tilt);
+    const age=feedback.clock-feedback.springAt;
+    if(!reduced&&age>=0&&age<.10){
+      const f=1-age/.10,back=2.70158*f*f*f-1.70158*f*f;
+      const launching=feedback.springKind==='launch';ctx.scale(1+(launching?.20:-.20)*back,1+(launching?-.15:.20)*back);
+    }
     if(loaded(sprite)){
       const sh=src[3]-src[1],sw=src[2]-src[0],scale=.326;
       // Use the original 192 px cells. A small common anchor keeps the beak steady through the flap.
+      if(!reduced&&feedback.springKind==='launch'&&age<1/60)ctx.filter='brightness(0) invert(1)';
       ctx.drawImage(sprite,frame*192+src[0],src[1],sw,sh,(src[0]-104)*scale,(src[1]-88)*scale,sw*scale,sh*scale);
     }else{
       ctx.fillStyle='#784731';ctx.beginPath();ctx.ellipse(0,0,13,9,-.2,0,tau);ctx.fill();
@@ -526,17 +669,17 @@ const paintScene = (() => {
     }
     ctx.restore();
   }
-  function storm(ctx,run,w,h,t,reduced){
-    const level=clamp((7.5-run.rainGap)/7.5,0,1);
-    if(level<=0)return;
-    const end=run.ended;
-    const reach=w*(end ? .94 : .04+.43*level);
+  function storm(ctx,run,w,h,t,reduced,deathAge){
+    const level=clamp((10-run.rainGap)/10,0,1);
+    const swallow=run.ended?clamp(deathAge/.4,0,1):0;
+    const reach=w*(.078+.392*level+.53*swallow);
+    ctx.fillStyle='rgba(46,62,80,'+(.55*level+.21*swallow)+')';ctx.fillRect(0,0,w,h);
     const front=ctx.createLinearGradient(0,0,Math.max(1,reach),0);
-    front.addColorStop(0,'rgba(29,55,76,'+(.13+.54*level)+')');
-    front.addColorStop(.55,'rgba(50,79,90,'+(.10+.34*level)+')');front.addColorStop(1,'rgba(66,96,101,0)');
+    front.addColorStop(0,'rgba(27,49,71,'+(.64+.25*level)+')');
+    front.addColorStop(.62,'rgba(50,79,94,'+(.44+.27*level)+')');front.addColorStop(1,'rgba(66,96,101,0)');
     ctx.fillStyle=front;ctx.fillRect(0,0,reach,h);
     ctx.beginPath();
-    const count=Math.round(6+level*(reduced?10:36));
+    const count=Math.round(12+level*(reduced?12:50)+swallow*18);
     for(let i=0;i<count;i++){
       const y=wrap(i*71+t*(reduced?0:160+i%4*20),h+36)-18;
       const px=wrap(i*47.31+y*.07,reach)-4, len=6+i%4*3;
@@ -545,15 +688,38 @@ const paintScene = (() => {
     ctx.strokeStyle='rgba(221,240,235,'+(.2+level*.25)+')';ctx.lineWidth=1.2;ctx.stroke();
   }
 
-  return function(ctx,run,renderClock,mode,camera,project,bitmaps,held,reduced,debug) {
+  function wind(ctx,run,w,h,t,reduced){
+    const gust=run.time>=60&&Math.sin(run.time*.34)>.84;
+    const pace=clamp((run.vx-600)/480,0,1);
+    if(!pace&&!run.fever&&!gust)return;
+    const fever=run.fever>0;
+    if(fever){
+      ctx.fillStyle='rgba(255,191,53,.12)';ctx.fillRect(0,0,w,h);
+      const alpha=.68+(reduced?0:.18*Math.sin(t*tau*.6));
+      const depth=10;
+      for(let i=0;i<depth;i++){
+        ctx.strokeStyle='rgba(255,219,105,'+((1-i/depth)**2*alpha)+')';
+        ctx.lineWidth=1.25;ctx.strokeRect(i+.5,i+.5,w-2*i-1,h-2*i-1);
+      }
+    }
+    if(reduced)return;
+    for(let i=0;i<(fever?12:gust?8:6);i++){
+      const x=w-wrap(run.x*.42+i*99,w+125);
+      const y=h*(.15+wrap(i*.143+.05, .8));
+      const len=18+pace*40+(i%3)*7;
+      line(ctx,[x,y,x+len,y-len*.075],fever?'rgba(255,239,173,.7)':'rgba(222,250,252,'+(.22+.22*pace)+')',i%3===0?2:1.25);
+    }
+  }
+  return function(ctx,run,renderClock,mode,camera,project,bitmaps,held,reduced,feedback,deathAge) {
     ctx.save();
     ctx.lineCap='round';ctx.lineJoin='round';
     const {w,h}=camera,clock=reduced?0:renderClock;
     morning(ctx,bitmaps,w,h,run,clock);
     ocean(ctx,run,clock,camera,project,reduced);
+    if(mode!=='intro')wind(ctx,run,w,h,clock,reduced);
     creatures(ctx,run,bitmaps,project,w,h,clock);
-    kite(ctx,run,bitmaps,project,clock,held,reduced,mode);
-    storm(ctx,run,w,h,clock,reduced);
+    if(mode!=='intro')storm(ctx,run,w,h,clock,reduced,deathAge);
+    kite(ctx,run,bitmaps,project,clock,held,reduced,mode,feedback);
     ctx.restore();
   };
 })();
@@ -561,10 +727,11 @@ const paintScene = (() => {
 class SurfFeedback {
   static cues = {
     down:       { air: 1300, body: [210, 125], tail: [150, 110], level: 0.14 },
-    launch:     { air: 3400, body: [350, 590], tail: [640, 755], level: 0.17 },
+    launch:     { air: 6000, body: [230, 920], tail: [750, 1530], level: 0.40, priority: 3 },
     skim:       { air: 2600, body: [440, 392], tail: [580, 495], level: 0.13 },
     perfect:    { air: 3800, body: [330, 330], tail: [495, 495], level: 0.56, priority: 2 },
     fever:      { air: 4600, body: [523, 784], tail: [988, 1046], level: 0.46, priority: 2 },
+    feverEnd:   { air: 1900, body: [620, 325], tail: [320, 185], level: 0.34, priority: 2 },
     milestone:  { air: 2400, body: [523, 659], tail: [784, 988], level: 0.32, priority: 2 },
     fish:       { air: 3600, body: [940, 1318], tail: [1480, 1320], level: 0.24 },
     landmark:   { air: 2100, body: [659, 784], tail: [988, 1046], level: 0.23 },
@@ -590,6 +757,8 @@ class SurfFeedback {
     this.trauma = 0;
     this.impactAt = 0;
     this.impactDirection = 0;
+    this.springAt = -2;
+    this.springKind = '';
     this.perfects = 0;
     this.particleCursor = 0;
     this.popupCursor = 0;
@@ -697,6 +866,15 @@ class SurfFeedback {
       this.lastSound[type] = this.clock;
     }
     const priority = cue.priority || 1;
+    // One sweeping breath leaves room for the perfect chime and the tailwind chord.
+    if(type==='launch'){
+      if(this.voices.size>=8){
+        const low=[...this.voices].find(v=>v.priority<priority);
+        if(low)this.cutVoice(low);
+      }
+      this.voice('spray',800,5500,0,.145,.58,priority);
+      return;
+    }
     const needed = this.voices.size + 3 - 8;
     if (needed > 0) {
       const victims = [...this.voices].filter(v => v.priority < priority).sort((a, b) => a.priority - b.priority);
@@ -754,7 +932,8 @@ class SurfFeedback {
     p.detail = scoreEvent && gain > 0 ? '+' + gain : '';
     if (e.type === 'fever' && gain > 0) p.detail = gain + ' 秒';
     p.color = color;
-    p.size = 1 + Math.min(0.42, Math.max(0, this.perfects - 1) * 0.04);
+    p.major = e.type === 'perfect';
+    p.size = p.major ? Math.min(2,1+Math.max(0,this.perfects-1)*.10) : 1;
     p.duration = 0.60;
     p.life = p.duration;
   }
@@ -766,12 +945,14 @@ class SurfFeedback {
     switch (e.type) {
       case 'perfect':
         this.perfects++;
+        this.kick(this.perfects>=3?.6:.45,2.36,12);
         this.burst(x, y, 12, 'water');
         this.burst(x, y, 6, 'feather');
         this.popup({ ...e, x, y }, '完美貼浪', '#fff4a6');
         break;
       case 'fever':
-        // The HUD shows the six-second tailwind while the waterline shows earned points.
+        this.kick(.78,2.36,30);
+        this.burst(x,y,14,'feather');
         break;
       case 'crash':
       case 'end':
@@ -797,8 +978,14 @@ class SurfFeedback {
         if (e.value > 0) this.popup({ ...e, x, y }, '掠浪', '#d9faff');
         break;
       case 'launch':
+        this.springAt=this.clock;this.springKind='launch';
         this.burst(x, y, 7, 'water');
         break;
+      case 'land':
+        this.springAt=this.clock;this.springKind='land';
+        break;
+      case 'record':
+        this.burst(x,y,18,'feather');this.play('milestone');break;
       case 'landmark':
       case 'milestone':
       case 'gull':
@@ -806,6 +993,13 @@ class SurfFeedback {
         break;
     }
     this.play(e.type);
+  }
+
+  kick(strength,direction,ms) {
+    if(this.reduced)return;
+    this.trauma=Math.max(this.trauma,strength);
+    this.impactAt=this.clock;this.impactDirection=direction;
+    globalThis.navigator?.vibrate?.(ms);
   }
 
   tick(dt) {
@@ -826,8 +1020,8 @@ class SurfFeedback {
   shake() {
     const amplitude = this.reduced ? 0 : 9 * this.trauma ** 2;
     const age = this.clock - this.impactAt;
-    const angle = this.impactDirection + age * 89 + Math.sin(age * 62) * 1.5;
-    return { x: Math.cos(angle) * amplitude, y: Math.sin(angle) * amplitude };
+    const recoil=amplitude*Math.cos(age*47);
+    return { x: Math.cos(this.impactDirection) * recoil, y: Math.sin(this.impactDirection) * recoil };
   }
 
   featherStamp(canvas, color) {
@@ -891,8 +1085,15 @@ class SurfFeedback {
     const shown = this.popups.filter(p => p.life > 0).sort((a, b) => (b.duration - b.life) - (a.duration - a.life));
     for (const p of shown) {
       const age = p.duration - p.life;
-      ctx.font = '800 18px system-ui, sans-serif';
-      const halfWidth = Math.min(width * 0.43, (ctx.measureText(p.text).width / 2 + 4) * p.size * 1.4);
+      ctx.font = p.major?'900 26px system-ui, sans-serif':'800 18px system-ui, sans-serif';
+      const titleWidth=ctx.measureText(p.text).width;
+      let detailWidth=0;
+      if(p.major&&p.detail){
+        ctx.font='800 18px system-ui, sans-serif';detailWidth=ctx.measureText(p.detail).width+5;
+        ctx.font='900 26px system-ui, sans-serif';
+      }
+      const groupWidth=titleWidth+detailWidth;
+      const halfWidth = Math.min(width * 0.47, (groupWidth / 2 + 4) * p.size * 1.4);
       if (p.sx === null) {
         const fallback = { x: width * 0.28, y: height * 0.54 };
         const a = Number.isFinite(p.x) && Number.isFinite(p.y) ? project(p.x, p.y) : fallback;
@@ -907,23 +1108,38 @@ class SurfFeedback {
         if (p.sy < 85) p.sy = Math.min(height - 80, a.y + 64);
       }
       const lift = this.reduced ? 0 : 36 * Math.min(1, age / 0.60);
-      const y = p.sy - lift;
-      const scale = p.size * (this.reduced ? 1 : 1 + 0.4 * Math.max(0, 1 - age / 0.08));
+      const scale = Math.min((width-22)/groupWidth,p.size * (this.reduced ? 1 : 1 + 0.4 * Math.max(0, 1 - age / 0.08)));
+      // Keep the entire upcoming wave readable. The ocean pass already sampled this frame's surface.
+      const capTop=(camera.surfaceTop??height*.50)-22;
+      const capBottom=(camera.surfaceBottom??height*.70)+15;
+      const padTop=(p.major?16:12)*scale+3,padBelow=(p.major?17:p.detail?31:12)*scale+3;
+      const minHeader=Math.max(95,height*.19+49),maxFloor=height-53;
+      const belowMin=capBottom+padTop,belowMax=maxFloor-padBelow;
+      const aboveMin=minHeader+padTop,aboveMax=capTop-padBelow;
+      let y;
+      if(p.major&&belowMin<=belowMax){
+        y=Math.max(belowMin,Math.min(belowMax,height*.885-lift));
+      }else if(aboveMin<=aboveMax){
+        y=Math.max(aboveMin,Math.min(aboveMax,Math.min(p.sy,aboveMax)-lift));
+      }else y=Math.max(belowMin,Math.min(belowMax,p.sy-lift));
+      const x=Math.max(groupWidth*.5*scale+8,Math.min(width-8-groupWidth*.5*scale,p.sx));
       ctx.save();
-      ctx.translate(p.sx, y);
+      ctx.translate(x, y);
       ctx.scale(scale, scale);
       ctx.globalAlpha = Math.min(1, p.life / 0.22);
       ctx.lineWidth = 3.5;
-      ctx.strokeStyle = '#17383a';
+      ctx.strokeStyle = p.major?'#56390e':'#17383a';
       ctx.fillStyle = p.color;
       const maxWidth = (width - 20) / scale;
-      ctx.strokeText(p.text, 0, 0, maxWidth);
-      ctx.fillText(p.text, 0, 0, maxWidth);
+      const titleX=p.major?-detailWidth/2:0;
+      ctx.strokeText(p.text, titleX, 0, maxWidth);
+      ctx.fillText(p.text, titleX, 0, maxWidth);
       if (p.detail) {
-        ctx.font = '750 15px system-ui, sans-serif';
+        ctx.font = p.major?'800 18px system-ui, sans-serif':'750 15px system-ui, sans-serif';
         ctx.fillStyle = '#ffffff';
-        ctx.strokeText(p.detail, 0, 18);
-        ctx.fillText(p.detail, 0, 18);
+        const detailX=p.major?(titleWidth+5)/2:0,detailY=p.major?1:18;
+        ctx.strokeText(p.detail, detailX, detailY);
+        ctx.fillText(p.detail, detailX, detailY);
       }
       ctx.restore();
     }
@@ -943,7 +1159,7 @@ const paths={
   glide:'../games/pounce/assets/kite_glide.webp',
   pounce:'../games/pounce/assets/kite_pounce.webp',
   fish:'../photo/assets/fish_small_v2.webp',
-  face:'../games/pounce/assets/kite_face_happy.webp'
+  face:'../games/pounce/assets/kite_hurt.webp'
 };
 for(const [key,src] of Object.entries(paths)){
   const img=new Image();bitmaps[key]=img;img.onload=()=>{if(ready)paint()};img.src=src;
@@ -956,6 +1172,7 @@ function localWrite(key,v){try{localStorage.setItem(key,JSON.stringify(v))}catch
 let day=today(),run=new SurfRun(day),mode='intro',paused=false,ready=false;
 let w=390,h=844,dpr=1,renderClock=0,deathAge=0,lastFrame=0,activePointer=null;
 let bannerUntil=0,noteUntil=0,note='',best=0,bestM=0,previousBest=0;
+let flagM=0,recordPassed=false,weatherUntil=0;
 let sound=localRead('surf.audio.v1',true)!==false;
 let reduced=localRead('surf.reduced.v1',matchMedia('(prefers-reduced-motion: reduce)').matches)===true;
 const debug=new URLSearchParams(location.search).has('debug');
@@ -973,26 +1190,30 @@ function refreshSize(){
   if(ready)paint();
 }
 function records(){
-  const r=localRead('surf.best.v1.'+day,{});
+  const r=localRead('surf.best.v2.'+day,{});
   best=Math.max(0,Number(r?.score)||0);bestM=Math.max(0,Number(r?.distance)||0);
 }
 function toggleLabels(){
   $('sound').textContent='音效 '+(sound?'開':'關');$('sound').setAttribute('aria-pressed',String(sound));
-  $('motion').textContent='震動 '+(reduced?'關':'開');$('motion').setAttribute('aria-pressed',String(!reduced));
+  $('motion').textContent='特效 '+(reduced?'關':'開');$('motion').setAttribute('aria-pressed',String(!reduced));
   feedback.setSound(sound);feedback.setReduced(reduced);
 }
 function visibility(){
+  const opts=paused?$('pauseOptions'):$('homeOptions');
+  if($('sound').parentNode!==opts)opts.append($('sound'),$('motion'));
+  $('tools').classList.toggle('play',mode==='play');
+  $('homeOptions').hidden=mode==='play'||mode==='dying';
   $('intro').hidden=mode!=='intro';$('result').hidden=mode!=='result';
   $('top').hidden=mode==='intro'||mode==='result';$('scorefoot').hidden=mode!=='play'||paused;
   $('pause').hidden=mode!=='play'||paused;$('pauseLayer').hidden=!paused;
   if(mode!=='play'||paused){$('hint').hidden=true;$('landmark').hidden=true}
 }
 function flag(c){
-  if(!bestM||mode==='intro')return;
-  const x=bestM*SURF.pxPerM;
+  if(!flagM||mode!=='play')return;
+  const x=flagM*SURF.pxPerM;
   if(Math.abs(x-run.x)>1300)return;
   const p=project(x,run.wave(x).y,c);
-  if(p.x<4||p.x>w-4)return;
+  if(p.x<4||p.x>w-4||Math.abs(p.x-c.ax)<24)return;
   ctx.save();ctx.lineWidth=2;ctx.strokeStyle='#294852';ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x,p.y-37);ctx.stroke();
   ctx.fillStyle='#ffd47c';ctx.fillRect(p.x,p.y-37,36,16);
   ctx.fillStyle='#193c43';ctx.font='bold 10px system-ui';ctx.fillText('最佳',p.x+6,p.y-25);ctx.restore();
@@ -1006,19 +1227,24 @@ function freshHint(){
   return run.onWater?'下坡按住　↓':'放手滑翔';
 }
 function hud(){
-  $('distance').textContent=fmt(run.distance);$('best').textContent=fmt(best);$('score').textContent=fmt(run.score);
-  $('rainvalue').textContent=run.rainGap.toFixed(1)+' 秒';
+  $('distance').textContent=fmt(run.distance);$('best').textContent=fmt(Math.max(bestM,run.distance));$('score').textContent=fmt(run.score);
+  $('bestbox').classList.toggle('near',flagM>0&&run.distance>=.9*flagM);
+  $('rainvalue').textContent=(run.rainGap>10?Math.floor(run.rainGap):run.rainGap.toFixed(1))+' 秒';
   const margin=run.vx-run.stormSpeed();
   $('raintrend').textContent=margin< -12?'雨距縮短 ↘':margin>20?'雨距拉開 ↗':'雨距';
   $('rainfill').style.width=clamp(run.rainGap*10,0,100)+'%';
   $('rainfill').style.background=run.rainGap<2.5?'#ff9878':'#a4e4d4';
   const ratio=run.fever>0?run.fever/6:run.comboRatio;
   $('ring').style.setProperty('--p',String(clamp(ratio||0,0,1)));
-  $('mult').textContent='×'+[1,1.2,1.5,2][Math.min(3,Math.max(0,run.combo-1))];
+  $('mult').textContent='×'+run.multiplier();
+  $('game').classList.toggle('fever',mode==='play'&&run.fever>0);
   $('combotext').textContent=run.fever>0?'順風 '+Math.ceil(run.fever)+'s':(run.combo?'連續 '+run.combo:'連續完美');
   const tip=noteUntil>renderClock?note:freshHint();
   $('hint').hidden=!tip||mode!=='play'||paused;$('hint').textContent=tip;
   $('landmark').hidden=bannerUntil<=renderClock||mode!=='play'||paused;
+  const gust=run.time>=60&&Math.sin(run.time*.34)>.84;
+  if(weatherUntil<=renderClock&&gust)$('weatherNote').textContent='海上陣風　↗';
+  $('weatherNote').hidden=(!gust&&weatherUntil<=renderClock)||mode!=='play'||paused;
 }
 function drawContactGuides(c,p){
   if(!debug||mode!=='play')return;
@@ -1051,7 +1277,7 @@ function paint(){
   const c=camera(),move=feedback.shake(),p=(x,y)=>project(x,y,c);
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.save();
   if(mode!=='intro')ctx.translate(move.x,move.y);
-  paintScene(ctx,run,renderClock,mode,c,p,bitmaps,run.held,reduced,debug);
+  paintScene(ctx,run,renderClock,mode,c,p,bitmaps,run.held,reduced,feedback,deathAge);
   drawContactGuides(c,p);
   if(mode==='dying'&&!reduced){
     const phase=deathAge%0.20;
@@ -1062,26 +1288,40 @@ function paint(){
   }
   flag(c);feedback.draw(ctx,p,c);ctx.restore();
 }
-function announce(msg,seconds=1.5){$('landmark').textContent=msg;bannerUntil=renderClock+seconds}
+function announce(msg,seconds=1.5,tailwind=false){$('landmark').textContent=msg;$('landmark').classList.toggle('tailwind',tailwind);bannerUntil=renderClock+seconds}
 function finish(){
   if(mode==='dying'||mode==='result')return;
   mode='dying';deathAge=0;activePointer=null;visibility();
   records();previousBest=best;best=Math.max(best,run.score);bestM=Math.max(bestM,Math.floor(run.distance));
-  localWrite('surf.best.v1.'+day,{score:best,distance:bestM});
+  localWrite('surf.best.v2.'+day,{score:best,distance:bestM});
   $('stamp').textContent='叁肆行・'+day.slice(5).replace('-','／')+' 航行紀錄';$('finalscore').textContent=fmt(run.score);
   $('survived').textContent=run.realTime.toFixed(1);$('flown').textContent=fmt(run.distance);$('caught').textContent=run.fishCount;
-  $('perfectcount').textContent=run.perfects;$('record').textContent='今日最佳 '+fmt(best)+' 分'+(run.score>previousBest?'　・　這一局刷新紀錄':'');
-  $('advice').textContent=run.perfects<3?'下次瞄準谷底的亮點放手，連三次可進入順風。':'下一班浪況相同，試著把順風接到下一座地標。';
+  $('perfectcount').textContent=run.perfects;$('record').textContent='今日最佳 '+fmt(best)+' 分'+(run.score>previousBest?'　・　刷新紀錄':'');
+  $('record').classList.toggle('fresh',run.score>previousBest);
+  const point=run.checkpoint?run.landmarkAt(run.checkpoint):null;
+  $('furthest').textContent=point?'最遠到 '+point.name+'　・　第 '+point.lap+' 圈':'這次從叁肆行啟航';
+  const count=Math.min(10,Math.floor(bestM/600));$('route').open=false;$('stamps').replaceChildren();
+  if(!count)$('stamps').textContent='600 m 抵達八斗子，取得第一枚地標章。';
+  for(let i=1;i<=count;i++){const tag=document.createElement('span');tag.textContent=run.landmarkAt(i).name;$('stamps').append(tag)}
+  $('advice').textContent=run.perfects<3?'下次瞄準浪谷金點放手。':'下一站　'+run.landmarkAt(run.checkpoint+1).name+'　・　再飛 '+Math.ceil((run.checkpoint+1)*600-run.distance)+' m';
 }
 function events(){
   for(const e of run.events.splice(0)){
     feedback.event(e,run);
     if(e.type==='release'&&run.time<20){note=e.label;noteUntil=renderClock+.55}
-    if(e.type==='crash'){note=e.label+'　失速 35%';noteUntil=renderClock+1.05}
-    if(e.type==='fever')announce('順風！　6 秒',1.35);
-    if(e.type==='landmark')announce(e.label+'　雨距 +4 秒',1.7);
-    if(e.type==='perfect'&&[5,10,20].includes(run.combo))announce('連續 '+run.combo+' 次完美',1.0);
+    if(e.type==='crash'){
+      note=e.label.includes('沒蓄力')?'下坡按住，再到谷底放手':e.label.includes('放手')?e.label:'放手！　'+e.label;
+      noteUntil=renderClock+1.05;
+    }
+    if(e.type==='fever')announce('順風！　6 秒',1.35,true);
+    if(e.type==='feverEnd'){$('weatherNote').textContent='順風結束　飛越 '+fmt(e.value)+' m';weatherUntil=renderClock+1.3}
+    if(e.type==='landmark')announce(e.label+(e.reward==='badge'?'　金章 +300':'　雨距 +4 秒'),1.7);
+    if(e.type==='perfect'&&[5,10,20].includes(run.combo)&&run.fever<=0)announce('連續 '+run.combo+' 次完美',1.0);
     if(e.type==='end')finish();
+  }
+  if(mode==='play'&&flagM>0&&!recordPassed&&run.distance>flagM){
+    recordPassed=true;feedback.event({type:'record',x:run.x,y:run.y},run);
+    $('weatherNote').textContent='超越今日最遠　'+fmt(flagM)+' m';weatherUntil=renderClock+1.35;
   }
 }
 function frame(now){
@@ -1096,7 +1336,9 @@ function frame(now){
 }
 function unlock(){try{feedback.unlock()}catch{}}
 function start(){
-  unlock();day=today();records();run=new SurfRun(day);feedback.reset();toggleLabels();
+  unlock();day=today();records();flagM=bestM;recordPassed=false;weatherUntil=0;
+  const launches=Math.max(0,Number(localRead('surf.starts.v2',0))||0);
+  run=new SurfRun(day,launches<2);localWrite('surf.starts.v2',Math.min(2,launches+1));feedback.reset();toggleLabels();
   activePointer=null;paused=false;mode='play';noteUntil=0;bannerUntil=0;deathAge=0;lastFrame=0;
   visibility();hud();paint();canvas.focus({preventScroll:true});
 }
@@ -1130,7 +1372,7 @@ $('sound').onclick=()=>{sound=!sound;localWrite('surf.audio.v1',sound);toggleLab
 $('motion').onclick=()=>{reduced=!reduced;localWrite('surf.reduced.v1',reduced);toggleLabels()};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)setPause(true);lastFrame=0});
 window.addEventListener('blur',()=>setPause(true));window.addEventListener('resize',refreshSize);
-records();toggleLabels();refreshSize();ready=true;visibility();paint();requestAnimationFrame(frame);
+records();flagM=bestM;toggleLabels();refreshSize();ready=true;visibility();paint();requestAnimationFrame(frame);
 
 
 </script></body></html>
