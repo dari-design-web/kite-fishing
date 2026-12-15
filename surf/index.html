@@ -50,12 +50,36 @@ h2{font-family:Georgia,"PMingLiU",serif;font-size:clamp(28px,8vw,40px);line-heig
 #landmark{border-radius:18px;box-shadow:0 2px 12px #133b4544}
 #landmark.tailwind{background:#ffe4a0;border:1px solid #fff1c5;font:800 22px Georgia,"PMingLiU",serif;letter-spacing:.09em}
 #game.fever #sea{outline:2px solid #ffe392;outline-offset:-2px}
+#game.fever::after{content:'';position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 12px 5px #ffdb69b0;background:rgba(255,191,53,.12);animation:breathe 1.67s ease-in-out infinite alternate;will-change:opacity}
+@keyframes breathe{from{opacity:.78}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){#game.fever::after{animation:none}}
 #weatherNote{font-size:12px;font-weight:bold;margin:6px 0 0;color:#ffdf9a}
-#route{font-size:12px;margin-top:8px}#route summary{cursor:pointer;font-size:14px;font-weight:bold}
-#route span{display:inline-block;margin:4px 3px 0 0;padding:2px 5px;background:#d9e4cb;border:1px solid #9aac9c;border-radius:4px}
+#hint{white-space:pre-line;text-align:center;line-height:1.35;width:max-content;max-width:94%}
+#bestbox.none small{display:none}
+#hint.teach{font-size:16px;padding:9px 16px;border:2px solid #ffd57a;background:#123f4df5;color:#fff6dc;box-shadow:0 4px 16px #0a2a3366}
+#ring.broke{background:conic-gradient(#ff8a6a calc(var(--p)*1turn),#b4513f 0);animation:ringbreak .42s ease-out}
+@keyframes ringbreak{0%,100%{transform:none}20%{transform:translateX(-4px)}45%{transform:translateX(4px)}70%{transform:translateX(-2px)}}
+#route,#bookroute{font-size:12px;margin-top:8px}#route summary,#bookroute summary{cursor:pointer;font-size:14px;font-weight:bold}
+#route span,#bookroute span{display:inline-block;margin:4px 3px 0 0;padding:2px 5px;background:#d9e4cb;border:1px solid #9aac9c;border-radius:4px}
+#route span.missing,#bookroute span.missing{background:transparent;border-style:dashed;color:#80918f}
+#route span.new,#bookroute span.new{background:#ffd57a;border-color:#c99a3a;font-weight:bold}
+#landmark{white-space:pre-line;text-align:center;line-height:1.3}
 #result .resultcard{pointer-events:auto;max-height:61%;overflow:auto}
-#result #record.fresh{color:#82510b;background:#ffdb85;font-weight:780;padding:5px 8px;border-radius:3px}
+#result #record{white-space:pre-line}#result #record.fresh{color:#82510b;background:#ffdb85;font-weight:780;padding:5px 8px;border-radius:3px}
 .pauseinner .options{display:flex;gap:8px;justify-content:center}
+/* R4: while the ground labels teach, the hint sits lower so it never covers 「放手 ↗」. */
+#hint.low{bottom:9%}
+#rainrow.bank #rainfill{background:#ffd86f}#rainrow.bank #raintrend{color:#ffe08f}
+#log{font-size:12px;margin:10px 0 0;padding:8px 10px;background:#f3e7c6;border-radius:4px;line-height:1.55}
+#log b{font-size:13px}#log .ok{color:#2f7a52;font-weight:bold}#log .todo{color:#5d7474}#log .up{color:#9a5a0c;font-weight:bold}
+#route span.fact,#bookroute span.fact{display:block;margin:5px 0 0;padding:0;background:none;border:0;font-size:12px;color:#3d5a5e}.fact b{color:#153f49}
+#route span.gold,#bookroute span.gold{background:#ffe08a;border-color:#b98a22}
+#landmark.cheer:before{content:'';display:inline-block;width:38px;height:30px;margin:-6px 7px -6px -4px;vertical-align:middle;background:url(../games/pounce/assets/kite_face_cheer.webp) center/contain no-repeat}
+/* R5 P0: the card body scrolls; the close button stays at its foot. */
+#book{background:#102d38d9;pointer-events:auto}#book .resultcard{top:max(10px,4%);max-height:calc(100% - max(20px,8%));display:flex;flex-direction:column}
+#book .bookbody{overflow-y:auto;overscroll-behavior:contain;min-height:0;flex:1 1 auto}
+#book .close{flex:none;margin-top:10px;min-height:46px;font-size:16px}
+#landmark,#log,#booklog{word-break:keep-all}#newfact{font-size:12px;margin:8px 0 0;color:#3d5a5e}#newfact span{display:block;margin-top:3px}
 </style>
 </head>
 <body><main id="game">
@@ -70,11 +94,12 @@ h2{font-family:Georgia,"PMingLiU",serif;font-size:clamp(28px,8vw,40px);line-heig
 <section class="overlay" id="intro"><div class="titleblock"><div class="location">叁肆行・基隆港</div><h1>小鳶乘浪</h1><div class="subtitle">雨都追風</div></div>
  <div class="dock"><p>按住下坡，浪谷放手。飛得越順，雨幕越遠。</p><button class="cta" id="start">開始追風　→</button></div></section>
 <section class="overlay" id="result" hidden><div class="resultcard"><div class="location" id="stamp">基隆港・航行紀錄</div>
- <h2>被雨幕追上了</h2><div class="summaryscore"><strong id="finalscore">0</strong>分</div>
+ <h2>被雨幕追上了</h2><div class="summaryscore"><strong id="finalscore">0</strong>分<p id="newfact" hidden></p></div>
  <div class="stats"><span>撐了 <b id="survived">0</b> 秒</span><span>飛了 <b id="flown">0</b> m</span><span>完美放手 <b id="perfectcount">0</b> 次</span><span>吃到飛魚 <b id="caught">0</b> 尾</span></div>
- <p id="record"></p><details id="route"><summary id="furthest"></summary><div id="stamps"></div></details></div><div class="dock"><p id="advice"></p><button class="cta" id="retry">再追一次　↻</button></div></section>
+ <p id="record"></p><p id="reach"></p><div id="log"></div><details id="route"><summary id="furthest"></summary><div id="stamps"></div><div id="facts"></div></details></div><div class="dock"><p id="advice"></p><button class="cta" id="retry">再追一次　↻</button></div></section>
+<section class="overlay" id="book" hidden><div class="resultcard"><div class="bookbody"><div class="location">叁肆行・航海手冊</div><h2 id="bookrank"></h2><div id="booklog" style="font-size:13px;line-height:1.6"></div><p id="bookstreak"></p><details id="bookroute" open><summary id="bookcount"></summary><div id="bookstamps"></div><div id="bookfacts"></div></details><p id="bookribbon"></p></div><button class="cta close" id="bookclose">收起手冊</button></div></section>
 <section class="overlay" id="pauseLayer" hidden><div class="pauseinner"><b>雨停在這一刻</b><div id="pauseOptions" class="options"></div><button class="cta" id="resume">繼續追風</button></div></section>
-<nav id="tools" class="tools" aria-label="遊戲設定"><div id="homeOptions"><button class="tool" id="sound" aria-pressed="true">音效 開</button> <button class="tool" id="motion" aria-pressed="true">特效 開</button></div><button class="tool" id="pause" hidden>暫停</button></nav>
+<nav id="tools" class="tools" aria-label="遊戲設定"><div id="homeOptions"><button class="tool" id="sound" aria-pressed="true">音效 開</button> <button class="tool" id="motion" aria-pressed="true">特效 開</button> <button class="tool" id="bookbtn">航海手冊</button></div><button class="tool" id="pause" hidden>暫停</button></nav>
 </main>
 <script>
 // All physical distances use world pixels. Positive y points into the water.
@@ -85,10 +110,16 @@ const SURF = Object.freeze({
 });
 function surfClamp(n,a,b){return Math.max(a,Math.min(b,n))}
 class SurfRun {
-  constructor(seed,assistFever=false) {
+  constructor(seed,assistFever=false,opts={}) {
     let hash=2166136261;
     for(const c of String(seed)){hash=Math.imul(hash^c.charCodeAt(0),16777619)}
     this.seed=hash>>>0;
+    // R4: demo = how many "tap" misreadings this run may answer with a demonstration hold (first games only).
+    this.demo=Math.max(0,opts.demo|0);this.demoWave=-1;this.demoArmed=false;this.lastDemo=-20;
+    this.lastHard=-20;this.banking=false;this.banked=0;
+    // R5: demo perfects kept apart; segMiss = hits in this 600 m (gold if 0); diveTeach = air-dive lessons left.
+    this.demoPerfects=0;this.chainDemo=0;this.segMiss=0;this.diveTeach=Math.max(0,opts.diveTeach|0);this.cue=null;
+    this.lastCue=-9;this.near=0;this.grace=-1;this.cueHold=0;
     this.x=0;this.y=0;this.vx=243;this.vy=0;this.time=0;this.realTime=0;
     this.held=false;this.onWater=true;this.skimming=false;this.ended=false;this.fever=0;this.score=0;
     this.combo=0;this.comboRatio=0;this.comboDeadline=0;this.perfects=0;this.fishCount=0;this.distance=0;
@@ -96,7 +127,7 @@ class SurfRun {
     this.targetValley=0;this.targetWave=-1;this.protectedWave=-1;
     this.flightFromPerfect=false;this.lastPerfectWave=-1;
     this.rainGap=9;this.checkpoint=0;this.events=[];this.fish=[];this.gulls=[];this.waves=[];
-    this.pushWave=-1;this.heldImpacts=0;
+    this.pushWave=-1;this.heldImpacts=0;this.rodeDown=-1;this.rideWave=-1;this.rideTime=0;this.dives=0;this.milestone=false;
     this.acc=0;this.holdAge=0;this.lastWet=0;this.armed=-1;this.spent=-1;this.powered=-1;
     this.skimClock=0;this.skimCooldown=0;this.freeze=0;this.slow=0;this.lastSlow=-20;this.stops=[];
     this.scoreFloat=0;this.lastMiss='';this.maxCombo=0;this.lastImpact=-5;
@@ -110,7 +141,8 @@ class SurfRun {
   }
   grow(){
     const i=this.waves.length,start=i?this.waves[i-1].end:0,t=this.terrainTime;
-    const band=t<10?[520,600,40,60]:t<30?[420,560,60,90]:t<60?[340,520,70,120]:t<120?[300,500,80,150]:[260,480,90,170];
+    // The opening swell is long and low: about 2.6 s per wave gives a first-time pilot time to read it.
+    const band=t<12?[600,700,34,50]:t<30?[480,600,50,80]:t<60?[340,520,70,120]:t<120?[300,500,80,150]:[260,480,90,170];
     const len=band[0]+(band[1]-band[0])*this.hash(i,1);
     const height=band[2]+(band[3]-band[2])*this.hash(i,2);
     const asym=.46+.10*this.hash(i,3)+(t>=60&&i%7===3?.11:0);
@@ -140,13 +172,14 @@ class SurfRun {
     const zoom=surfClamp(1-altitude*.0012,.6,1)*(1-.08*surfClamp((this.vx-780)/180,0,1));
     const sx=(w-ax-Math.max(21,w*.055))/ahead*zoom;
     const sy=Math.min(h/810,1.12)*.92*zoom;
-    return {w,h,width:w,height:h,ax,base:h*(.64-.14*surfClamp(altitude/200,0,1)),sx,sy,tilt:.25};
+    // R4: flying high lifts the sea less (it left the lower half an empty slab), but never lets the bird reach the HUD.
+    return {w,h,width:w,height:h,ax,base:Math.max(h*(.66-.09*surfClamp(altitude/220,0,1)),h*.2+altitude*sy),sx,sy,tilt:.25};
   }
   contactShape(kind,view=this.viewGeometry()){
-    // In the 390px composition: kite 38×20, fish 26×18, gull 30×16.
+    // In the 390px composition: kite 55×29 (R3 drew the bird 1.45× larger), fish 26×18, gull 30×16.
     // Add the silhouettes' half-extents before applying the 125% / 75% factors.
     const fish=kind==='fish';
-    return {rx:fish?40:25.5,ry:fish?23.75:13.5,sx:view.sx,sy:view.sy,
+    return {rx:fish?50.6:31.9,ry:fish?29.4:16.9,sx:view.sx,sy:view.sy,
       tilt:view.tilt,magnetWorld:fish&&this.fever>0?90:0};
   }
   touches(shape,x,y){
@@ -165,10 +198,14 @@ class SurfRun {
     const names=['八斗子','潮境','望海巷','和平島','基隆嶼','正濱漁港','仙洞','外木山','大武崙','湖海灣'];
     return {name:names[(index-1)%names.length],lap:1+Math.floor((index-1)/names.length)};
   }
+  // 0 during the first 30 s (learning swell), 1 from 45 s on.
+  learned(){return surfClamp((this.time-30)/15,0,1)}
+  earlyWindow(){return .16-.06*this.learned()}
+  lateWindow(){return .13-.05*this.learned()}
   aimAfter(x){
     this.targetValley=this.nextValley(x);
     this.targetWave=this.wave(this.targetValley).index;
-    this.comboDeadline=this.targetValley+this.vx*SURF.late;
+    this.comboDeadline=this.targetValley+this.vx*this.lateWindow();
   }
   hitStop(seconds){
     this.stops=this.stops.filter(h=>this.realTime-h.t<1);
@@ -178,43 +215,85 @@ class SurfRun {
   }
   breakCombo(reason){
     if(this.combo)this.emit('comboBreak',this.combo,'連擊中斷');
-    this.combo=0;this.comboRatio=0;this.lastMiss=reason;
+    this.combo=0;this.comboRatio=0;this.lastMiss=reason;this.chainDemo=0;
+  }
+  // R5: where the bird would touch the water if the pilot pressed (g = dive gravity) or kept gliding.
+  touchdown(g){
+    let x=this.x,y=this.y,vx=this.vx,vy=this.vy;const d=1/120;
+    for(let i=0;i<300;i++){
+      vx-=(vx-180)*(.055+.22*vx/SURF.maxV)*.6*d;vy+=g*d;x+=vx*d;y+=vy*d;
+      const w=this.wave(x);if(y>=w.y-SURF.radius)return {w,x};
+    }
+    return null;
+  }
+  // A lesson target: a pressed dive from here lands on a real downhill (not a crest, not white water).
+  diveSpot(k){
+    const p=this.touchdown(SURF.diveGravity);
+    return p&&p.x<p.w.valleyX&&p.w.slope>k&&!(this.time>=30&&p.w.foam&&p.w.slope<.32)?p:null;
   }
   input(down){
-    if(this.ended||this.held===down)return;
+    if(this.ended)return;
+    if(this.demoWave>=0){
+      // A demonstration hold is running: pressing again hands the dive back to the pilot; letting go changes nothing.
+      if(down){this.demoWave=-1;this.emit('demoTake',0,'')}
+      return;
+    }
+    // R5: a press during an air-dive lesson commits the dive to touchdown, so a short tap still lands it.
+    if(this.cueHold){this.cueHold=down?1:2;return}
+    if(this.held===down)return;
     this.held=down;
-    if(down){this.holdAge=0;this.heldImpacts=0;this.armed=-1;this.skimming=false;return}
+    if(down){this.holdAge=0;this.heldImpacts=0;this.armed=-1;this.skimming=false;if(this.cue)this.cueHold=1;return}
+    this.release();
+  }
+  release(){
+    this.held=false;
     const w=this.wave(this.x),delta=(this.x-w.valleyX)/this.vx;
     const charged=this.holdAge>=.09 && this.powered===w.index;
+    // R4: a short tap (a common reading of "hold") gets a wider early window while learning; long holds keep theirs.
+    const tap=this.holdAge<.3,early=this.earlyWindow()+(tap?.14*(1-this.learned()):0);
     if(charged && this.spent!==w.index && (this.onWater||this.time-this.lastWet<=.08) &&
-       delta>=-SURF.early-1e-8 && delta<=SURF.late+1e-8){
+       delta>=-early-1e-8 && delta<=this.lateWindow()+1e-8){
       this.armed=w.index;
+    }else if(charged && tap && this.demo>0 && this.onWater && this.spent!==w.index && delta<0 &&
+             this.time<45 && this.time-this.lastDemo>=8){
+      // R4: the first taps far above the valley get a demonstration: the bird keeps the dive to the gold dot by itself.
+      this.demo--;this.demoWave=w.index;this.lastDemo=this.time;this.held=true;
+      this.emit('demo',0,'示範');
+      return;
     }else if(this.onWater&&this.holdAge>=.09 && this.spent!==w.index){
       this.lastMiss=delta<0?'放早了':'放晚了';
-      if(charged && this.pushWave!==w.index && Math.abs(delta)<.38){
+      const near=charged&&Math.abs(delta)<.38;
+      if(near && this.pushWave!==w.index){
         // A decent release keeps some downhill momentum, even if it misses the perfect window.
         this.vx=Math.min(SURF.maxV,this.vx+48*(1-Math.abs(delta)/.48));
         this.pushWave=w.index;
       }
+      // R5 (GPT P1-1): the first two near misses while learning are not followed by a drag warning.
+      if(near&&this.near<2&&this.learned()<1){this.near++;this.grace=this.time+1.5}
       if(w.slope<-.1){this.onWater=false;this.vy=this.vx*w.slope-105}
       if(this.combo && w.index===this.targetWave && this.powered===w.index)this.breakCombo(this.lastMiss);
       this.emit('release',0,this.lastMiss);
+      const e=this.events[this.events.length-1];e.tap=tap;e.delta=delta;e.near=near;
     }
     this.holdAge=0;
   }
   launch(w){
+    const demo=this.demoArmed;this.demoArmed=false;
     this.spent=w.index;this.armed=-1;this.perfects++;this.combo++;
-    this.maxCombo=Math.max(this.maxCombo,this.combo);
+    if(demo){this.demoPerfects++;this.chainDemo++}
+    this.maxCombo=Math.max(this.maxCombo,this.combo-this.chainDemo);
     this.aimAfter(this.x);
     this.flightFromPerfect=true;this.lastPerfectWave=w.index;
     if(this.rainGap<6)this.rainGap+=.55;
     const points=Math.round(100*this.multiplier()*this.factor());this.addScore(points);
     this.emit('perfect',points,'完美！');this.hitStop(this.combo>=3?.07:.05);
+    if(demo)this.events[this.events.length-1].demo=true;
     this.emit('launch',0,'彈射');
     const assisted=this.assistFever && this.perfects===3;
     if((assisted || this.combo>=3 && this.combo%3===0) && this.fever<=0){
       this.feverStartDistance=this.x/SURF.pxPerM;
       this.fever=6;this.emit('fever',6,'順風！');this.hitStop(.1);
+      this.events[this.events.length-1].natural=!assisted||this.combo>=3&&this.combo%3===0;
       if(this.realTime-this.lastSlow>=8){this.slow=.4;this.lastSlow=this.realTime}
     }
     this.vx=Math.min(this.fever?SURF.feverV:SURF.maxV,this.vx+80);
@@ -223,9 +302,17 @@ class SurfRun {
   }
   crash(w,text){
     if(this.spent===w.index||this.time-this.lastImpact<.35)return;
-    if(w.index===this.protectedWave && (text==='壓過浪谷'||text==='下坡沒蓄力'))return;
-    this.spent=w.index;this.armed=-1;this.lastImpact=this.time;
-    this.vx=Math.max(SURF.minV,this.vx*.65);this.rainGap-=.4;
+    if(w.index===this.protectedWave && (text==='壓過浪谷'||text==='下坡沒按住'))return;
+    if(text==='下坡沒按住'&&this.time<this.grace){this.spent=w.index;return}
+    this.spent=w.index;this.armed=-1;this.lastImpact=this.time;this.segMiss++;
+    // Learning swell: a hit costs half for the first 30 s and reaches full price at 45 s.
+    // An unpowered downhill is a drag, never a hit: it slows the bird without shake or a crash sound,
+    // so the frequent beat of the run stays the perfect release rather than a punishment.
+    // R4: the discount is for an occasional slip. A second hit within 5 s (flailing) pays full price.
+    const drag=text==='下坡沒按住',repeat=!drag&&this.time-this.lastHard<5,k=repeat?1:this.learned();
+    if(!drag)this.lastHard=this.time;
+    this.vx=Math.max(SURF.minV,this.vx*(1-(drag?.10:.175)-(drag?.18:.175)*k));
+    this.rainGap-=(drag?.15:.2)+(drag?.25:.2)*k;
     if(this.held && text==='壓過浪谷'){
       this.heldImpacts++;
       // Repeatedly driving into crests during one uninterrupted dive lets rain catch up.
@@ -235,12 +322,20 @@ class SurfRun {
       }
     }
     this.breakCombo(text);this.emit('crash',0,text);
+    const e=this.events[this.events.length-1];e.soft=drag;e.learn=k;e.repeat=repeat;
+  }
+  ride(after,dt){
+    // Remember which downhill the bird actually touched, and for how long.
+    if(this.x>=after.valleyX)return;
+    this.rodeDown=after.index;
+    if(this.rideWave!==after.index){this.rideWave=after.index;this.rideTime=0}
+    this.rideTime+=dt;
   }
   spawnThrough(x){
     const end=this.wave(x).index;
     for(let i=this.seenSpawn+1;i<=end;i++){
       const w=this.waves[i],xx=w.start+(w.end-w.start)*(.80+.15*this.hash(i,5));
-      if(i>=4 && this.hash(i,6)<.8){
+      if(i>=2 && this.hash(i,6)<.8){
         const y=this.wave(xx).y-36-this.hash(i,10)*20;
         this.fish.push({id:i,x:xx,y,baseY:y,active:true,phase:this.hash(i,7)*6.28});
       }
@@ -256,7 +351,7 @@ class SurfRun {
     const view=this.viewGeometry(),fishZone=this.contactShape('fish',view),gullZone=this.contactShape('gull',view);
     for(const f of this.fish){
       f.y=f.baseY+9*Math.sin(this.time*3.6+f.phase);
-      if(!f.active||this.time<10)continue;
+      if(!f.active||this.time<3)continue;
       if(!this.touches(fishZone,f.x,f.y))continue;
       f.active=false;this.fishCount++;
       const points=this.fever>0?50:25;this.addScore(points);this.emit('fish',points,'飛魚',f.x,f.y);
@@ -265,7 +360,7 @@ class SurfRun {
       g.y=g.baseY+22*Math.sin(this.time*2+g.phase);
       if(!g.active||this.time<120)continue;
       if(!this.touches(gullZone,g.x,g.y))continue;
-      g.active=false;this.vx=Math.max(SURF.minV,this.vx*.86);this.emit('gull',0,'海鷗搶風');
+      g.active=false;this.vx=Math.max(SURF.minV,this.vx*.86);this.segMiss++;this.emit('gull',0,'海鷗搶風');
     }
     this.fish=this.fish.filter(f=>f.x>this.x-100);
     this.gulls=this.gulls.filter(g=>g.x>this.x-100);
@@ -276,7 +371,9 @@ class SurfRun {
     // Strong pilots can bank distance. A distant front gradually picks up wind.
     const chase=1+.15*surfClamp((this.rainGap-8)/6,0,1);
     const coastalWind=1+.065*Math.sin(this.distance/155+this.hash(0,21)*Math.PI*2);
-    return Math.min(SURF.maxV*1.02,base*chase*coastalWind+Math.max(0,this.rainGap-14)*8);
+    // Past 7 minutes the front keeps strengthening, so even a perfect air-diving run ends near 10 minutes.
+    const late=Math.max(0,t-420)/30,surge=Math.pow(1.02,late);
+    return Math.min(SURF.maxV*1.02*(1+.025*late),base*surge*chase*coastalWind+Math.max(0,this.rainGap-14)*8);
   }
   physics(dt){
     this.time+=dt;
@@ -285,7 +382,13 @@ class SurfRun {
       if(!this.fever)this.emit('feverEnd',Math.round(this.distance-this.feverStartDistance),'順風結束');
     }
     const w=this.wave(this.x);
-    if(this.held){this.holdAge+=dt;if(this.onWater&&w.slope>.025 && this.holdAge>=.05)this.powered=w.index}
+    // R4: any press on the downhill counts, down to the gold dot (it used to need slope > .025, which ignored the last stretch).
+    if(this.held){this.holdAge+=dt;if(this.onWater&&this.x<w.valleyX && this.holdAge>=.05)this.powered=w.index}
+    if(this.demoWave>=0 && (this.demoWave!==w.index || (w.valleyX-this.x)/this.vx<=.03)){
+      // The demonstration lets go a hair before the gold dot.
+      if(this.demoWave===w.index)this.demoArmed=true;
+      this.demoWave=-1;this.release();if(this.armed<0)this.demoArmed=false;
+    }
     const gravity=this.held?SURF.diveGravity:SURF.gravity;
     const headwind=(this.vx-180)*(.055+.22*this.vx/SURF.maxV);
     if(this.onWater){
@@ -300,23 +403,35 @@ class SurfRun {
     if(this.skimming){
       // An open wing in ground effect follows the swell just above the surface.
       // Diving breaks the cushion, and losing speed settles the bird onto the wave.
-      this.y=floor-7;this.vy=this.vx*after.slope;
+      this.y=floor-7;this.vy=this.vx*after.slope;this.ride(after,dt);
       if(this.vx<600){this.skimming=false;this.onWater=true;this.y=floor}
     }else if(this.onWater){
-      this.lastWet=this.time;this.y=floor;this.vy=this.vx*after.slope;
+      this.lastWet=this.time;this.y=floor;this.vy=this.vx*after.slope;this.ride(after,dt);
       if(this.armed===after.index && this.x>=after.valleyX+.36*(after.end-after.valleyX)){
         this.launch(after);
       }else if(this.held && this.x>after.valleyX+.49*(after.end-after.valleyX)){
         this.crash(after,'壓過浪谷');
       }else if(!this.held && this.powered!==after.index && this.x>after.valleyX+.68*(after.end-after.valleyX)
-               && after.index>this.lastPerfectWave+1){
-        this.crash(after,'下坡沒蓄力');
+               && after.index>this.lastPerfectWave+1 && after.index>=2
+               // The first two swells only teach. Only a downhill the bird really rode for 0.45 s counts (R4, was 0.3:
+               // landing with 0.3–0.45 s of slope left is shorter than a reaction plus a press); a long jump over it is never a miss.
+               && this.rodeDown===after.index && this.rideWave===after.index && this.rideTime>=.45){
+        this.crash(after,'下坡沒按住');
       }
     }else{
+      if(!this.held&&(this.cue||this.diveTeach>0&&!this.dives&&this.demoWave<0&&this.time-this.lastCue>=2&&(this.time>=15&&this.perfects>=3||this.time>=35))){
+        // R5 air-dive lesson: only while a dive pressed now lands on a real downhill; 0.35× time until the press.
+        // (A running lesson keeps going on a looser slope and ends only after 4 bad steps, so it never flickers.)
+        const p=this.diveSpot(this.cue?.02:.08),n=!this.cue&&p&&this.touchdown(SURF.gravity);
+        if(this.cue){if(p){this.cue.wave=p.w.index;this.cue.x=p.x;this.cue.bad=0}else if(++this.cue.bad>3){this.cue=null;this.lastCue=this.time;this.emit('cueMiss',0,'')}}
+        else if(n&&n.x-this.x>this.vx*.15&&p.w.valleyX-p.x>this.vx*.05&&after.y-this.y>SURF.radius+8){this.cue={wave:p.w.index,x:p.x,bad:0};this.diveTeach--;this.emit('cue',0,'')}
+      }
       this.vy+=gravity*dt;this.y+=this.vy*dt;
       if(this.y>=floor){
         const angle=Math.abs(Math.atan2(this.vy,this.vx)-Math.atan(after.slope));
         this.onWater=true;this.lastWet=this.time;this.y=floor;
+        const cue=this.cue,teach=!!cue&&this.held&&this.x<after.valleyX&&after.slope>.02;
+        if(cue){this.cue=null;this.lastCue=this.time;if(!teach)this.emit('cueMiss',0,'')}
         if(this.flightFromPerfect){
           // The previous jump may carry us across the whole next downhill.
           // Give the next complete descent to the pilot if there was <250ms to react.
@@ -331,9 +446,18 @@ class SurfRun {
           this.emit('land',0,'落浪');
         }
         this.flightFromPerfect=false;
-        if(this.held && (angle>50*Math.PI/180 || (this.time>=30&&after.foam&&Math.abs(after.slope)<.32))){
+        if(this.held && !teach && (angle>50*Math.PI/180 || (this.time>=30&&after.foam&&Math.abs(after.slope)<.32))){
           this.crash(after,after.foam?'撞上碎浪':'撞浪');
-        }else if(angle<25*Math.PI/180)this.vx=Math.min(this.fever?SURF.feverV:SURF.maxV,this.vx*1.018);
+        }else if(angle<25*Math.PI/180||teach){
+          this.vx=Math.min(this.fever?SURF.feverV:SURF.maxV,this.vx*1.018);
+          if(this.held && this.x<after.valleyX && (after.slope>.12||teach) && this.spent!==after.index){
+            // An air dive that lands flush on a downhill is the advanced technique: make it visible.
+            // (A lesson dive the pilot pressed in time counts even if the angle is steeper.)
+            this.dives++;const points=Math.round(15*this.factor());this.addScore(points);this.emit('dive',points,'俯衝落浪');
+            this.events[this.events.length-1].teach=teach;
+          }
+        }
+        if(this.cueHold){if(this.cueHold>1){this.held=false;this.holdAge=0}this.cueHold=0}
         this.vy=this.vx*after.slope;
       }
     }
@@ -354,13 +478,24 @@ class SurfRun {
       this.skimClock=0;this.skimCooldown=.5;const points=Math.round(15*this.factor());this.addScore(points);this.emit('skim',points,'擦浪');
     }
     this.distance=this.x/SURF.pxPerM;this.addScore(dx/SURF.pxPerM*this.factor());
+    if(!this.milestone&&this.distance>=120){
+      // A first harbor-mouth milestone gives every new pilot an early, earned "arrival" beat.
+      this.milestone=true;this.rainGap+=1;this.emit('milestone',1,'出港');
+    }
     this.collect(dt);
     this.rainGap=Math.max(0,this.rainGap+(this.vx-this.stormSpeed())*dt/SURF.stormScale);
+    // R4: past 30 s the front never drops more than 7 s behind, so it stays on screen for strong pilots too.
+    // The cap glides from 31 s down to 7 s over 30–50 s (a 6 s glide cost first-time pilots 6 s of their run),
+    // and every second banked beyond it is worth 200 points.
+    const cap=this.time<30?1e9:7+Math.max(0,50-this.time)*1.2;
+    this.banking=this.rainGap>cap;
+    if(this.banking){const pts=(this.rainGap-cap)*200;this.addScore(pts);this.banked+=pts;this.rainGap=cap}
     const check=Math.floor(this.distance/SURF.checkM);
     if(check>this.checkpoint){
       this.checkpoint=check;
-      const reward=this.rainGap>=8?'badge':'rain';
-      if(reward==='badge')this.addScore(300);else this.rainGap+=4;
+      // R5: gold = no hit, drag or gull in this 600 m (R4's "rain ≥ 6 s" was near-certain under the 7 s cap).
+      const reward=this.segMiss?'rain':'badge';this.segMiss=0;this.rainGap+=4;
+      if(reward==='badge')this.addScore(300);
       const place=this.landmarkAt(check);
       this.emit('landmark',check,place.name+(place.lap>1?'・第'+place.lap+'圈':''));
       this.events[this.events.length-1].reward=reward;
@@ -379,7 +514,7 @@ class SurfRun {
       const slowed=this.slow>1e-9;
       const slowDt=slowed?Math.min(this.slow,worldStep):0;
       this.slow-=slowDt;
-      this.physics(worldStep-.65*slowDt);
+      this.physics((worldStep-.65*slowDt)*(this.cue&&!this.held?.35:1));
     }
   }
 }
@@ -403,25 +538,56 @@ const paintScene = (() => {
     ctx.beginPath(); ctx.arc(x, y, radius, 0, tau); ctx.fillStyle = color; ctx.fill();
   }
 
-  // Feather the far hills into the waterfront once; scroll each painted band independently.
-  let cachedHarbor=null;
-  function waterfront(bg){
-    if(cachedHarbor)return cachedHarbor;
-    const layer=document.createElement('canvas');layer.width=bg.naturalWidth;layer.height=bg.naturalHeight;
-    const ink=layer.getContext('2d');ink.drawImage(bg,0,0);ink.globalCompositeOperation='destination-in';
-    const mask=ink.createLinearGradient(0,0,0,layer.height);
-    mask.addColorStop(0,'transparent');mask.addColorStop(.438,'transparent');mask.addColorStop(.491,'#fff');mask.addColorStop(1,'#fff');
-    ink.fillStyle=mask;ink.fillRect(0,0,layer.width,layer.height);cachedHarbor=layer;return layer;
-  }
-  function scrollPaint(ctx,art,w,x,top,dw,dh){
-    const start=Math.floor(-x/dw);
-    for(let tile=start;tile*dw+x<w+12;tile++){
-      const left=tile*dw+x;ctx.save();
-      if(tile%2!==0){ctx.translate(left+dw,0);ctx.scale(-1,1);ctx.drawImage(art,0,top,dw+.5,dh)}
-      else ctx.drawImage(art,left,top,dw+.5,dh);
-      ctx.restore();
+  // ---- Painted harbor backdrop -------------------------------------------------------------
+  // R2 flipped every other tile (twin towers, a 1 px seam) and rescaled two full-screen images each
+  // frame. R3 bakes every band once per screen size into a seamless, non-mirrored loop at device
+  // resolution: the painting's right end cross-fades into its own left start (18% of its width).
+  // A frame then only copies whole pixels, cropped to what the swell leaves visible.
+  // Bands without transparency are baked into opaque canvases so the blit can skip blending.
+  const LOOP_OVERLAP=.18,FAR_ROWS=[0,.5],EDGE_ROWS=[.438,.492],FRONT_ROWS=[.492,1],FRONT_FEATHER=[.438,.491];
+  let backdrop=null;
+  function bakeLoop(img,W,H,rows,feather){
+    const ov=Math.round(W*LOOP_OVERLAP),P=W-ov,y0=Math.floor(rows[0]*H),bh=Math.ceil(rows[1]*H)-y0;
+    const out=document.createElement('canvas');out.width=P;out.height=bh;
+    const g=out.getContext('2d',{alpha:!!feather});g.imageSmoothingQuality='high';g.drawImage(img,0,-y0,W,H);
+    const seam=document.createElement('canvas');seam.width=ov;seam.height=bh;
+    const s=seam.getContext('2d');s.imageSmoothingQuality='high';s.drawImage(img,-P,-y0,W,H);
+    s.globalCompositeOperation='destination-in';
+    const fade=s.createLinearGradient(0,0,ov,0);fade.addColorStop(0,'#000');fade.addColorStop(1,'rgba(0,0,0,0)');
+    s.fillStyle=fade;s.fillRect(0,0,ov,bh);g.drawImage(seam,0,0);
+    if(feather){
+      g.globalCompositeOperation='destination-in';
+      const v=g.createLinearGradient(0,0,0,bh),a=clamp((feather[0]*H-y0)/bh,0,1),b=clamp((feather[1]*H-y0)/bh,a,1);
+      v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(a,'rgba(0,0,0,0)');v.addColorStop(b,'#000');v.addColorStop(1,'#000');
+      g.fillStyle=v;g.fillRect(0,0,P,bh);
     }
+    return {canvas:out,period:P,top:y0,height:bh};
   }
+  function backdropFor(art,dw,dh,dpr){
+    const W=Math.round(dw*dpr),H=Math.round(dh*dpr),key=W+'x'+H;
+    if(!backdrop||backdrop.key!==key)backdrop={key,sets:[]};
+    // Morning and sunset share one composition; the hue changes, the brightness barely does (rain owns "dark").
+    ['harbor','sunset'].forEach((name,i)=>{
+      if(!backdrop.sets[i]&&loaded(art[name]))backdrop.sets[i]={far:bakeLoop(art[name],W,H,FAR_ROWS),
+        edge:bakeLoop(art[name],W,H,EDGE_ROWS,FRONT_FEATHER),front:bakeLoop(art[name],W,H,FRONT_ROWS)};
+    });
+    return backdrop.sets;
+  }
+  function blitLoop(ctx,loop,leftDev,topDev,bottomDev,alpha){
+    const P=loop.period,c=loop.canvas,Wc=ctx.canvas.width;
+    const y=Math.round(topDev),sy=Math.max(0,-y),dy=Math.max(0,y);
+    const rows=Math.min(loop.height-sy,Math.round(bottomDev)-dy);
+    if(rows<=0||alpha<=0)return;
+    let x=Math.round(leftDev)%P;if(x>0)x-=P;
+    ctx.globalAlpha=alpha;
+    for(;x<Wc;x+=P){
+      const sx=Math.max(0,-x),dx=Math.max(0,x),cols=Math.min(P-sx,Wc-dx);
+      if(cols>0)ctx.drawImage(c,sx,sy,cols,rows,dx,dy,cols,rows);
+    }
+    ctx.globalAlpha=1;
+  }
+
+  // ---- Landmark silhouettes: painted once into small layers, never filled flat ---------------
   const routes=[
     [[-55,0],[-48,-8],[-29,-10],[-23,-21],[-4,-19],[3,-10],[18,-14],[33,-4],[52,0]],
     [[-53,0],[-41,-7],[-39,-16],[-22,-18],[-20,-13],[-8,-16],[5,-19],[21,-13],[48,0]],
@@ -434,47 +600,120 @@ const paintScene = (() => {
     [[-58,0],[-42,-12],[-22,-23],[-3,-25],[11,-22],[29,-11],[55,0]],
     [[-53,0],[-36,-13],[-20,-12],[-2,-4],[17,-8],[31,-20],[44,-13],[58,0]]
   ];
-  function headland(ctx,run,w,h,horizon){
+  const headlands=new Map();
+  function seeded(n){return ()=>{n=n+0x6D2B79F5|0;let t=Math.imul(n^n>>>15,1|n);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+  function ridge(g,pts,sx,sy,dx,open=false){
+    // Rounded through the midpoints, so a cape reads as a hill rather than a polygon.
+    const q=pts.map(([x,y])=>[x*sx+dx,y*sy]);g.beginPath();g.moveTo(q[0][0],q[0][1]);
+    for(let i=1;i<q.length-1;i++)g.quadraticCurveTo(q[i][0],q[i][1],(q[i][0]+q[i+1][0])/2,(q[i][1]+q[i+1][1])/2);
+    g.lineTo(q[q.length-1][0],q[q.length-1][1]);if(!open)g.closePath();
+  }
+  function paintRidge(g,pts,rand,{sx=1,sy=1.35,dx=0,tex=null}={}){
+    const peak=Math.min(...pts.map(q=>q[1]))*sy;
+    ridge(g,pts,sx,sy,dx);
+    let gr=g.createLinearGradient(0,peak,0,0);gr.addColorStop(0,'#8db36a');gr.addColorStop(.55,'#4f7f55');gr.addColorStop(1,'#5d6a60');
+    g.fillStyle=gr;g.fill();
+    g.save();g.clip();
+    if(tex&&loaded(tex)){
+      // Borrow brushwork from the painted Keelung Islet: its opaque lower slopes (green over gray cliffs).
+      const ox=150+Math.floor(rand()*40);
+      g.globalAlpha=.9;g.drawImage(tex,ox,128,230,76,-62*sx+dx,peak-2,124*sx,-peak+3);g.globalAlpha=1;
+    }
+    // Sun from the upper left, shade on the right flank, so the cape has a lit face and a dark face.
+    const side=g.createLinearGradient(-60*sx+dx,0,60*sx+dx,0);
+    side.addColorStop(0,'rgba(255,228,160,.28)');side.addColorStop(.5,'rgba(255,228,160,0)');side.addColorStop(1,'rgba(18,48,50,.34)');
+    g.fillStyle=side;g.fillRect(-80,-80,160,82);
+    g.restore();
+    ridge(g,pts,sx,sy,dx,true);g.strokeStyle='rgba(255,240,196,.42)';g.lineWidth=.8;g.stroke();
+  }
+  function headlandArt(index,art,dpr,scale){
+    const k=(index-1)%routes.length,sprite=k===4?art.islet:k===6?art.lighthouse:null;
+    const key=k+'|'+dpr+'|'+scale.toFixed(3)+'|'+(sprite&&loaded(sprite)?1:0)+(loaded(art.islet)?1:0);
+    if(headlands.has(key))return headlands.get(key);
+    const BW=160,BH=96,AX=80,AY=66,c=document.createElement('canvas');
+    c.width=Math.ceil(BW*scale*dpr);c.height=Math.ceil(BH*scale*dpr);
+    const g=c.getContext('2d'),rand=seeded(k*977+31),pts=routes[k];
+    g.scale(scale*dpr,scale*dpr);g.translate(AX,AY);g.lineCap=g.lineJoin='round';
+    // Low sea haze behind the cape lifts it off the painted town; a pale back range adds a second depth.
+    let gr;
+    g.save();g.scale(1,.3);gr=g.createRadialGradient(0,-20,4,0,-20,80);
+    gr.addColorStop(0,'rgba(236,242,234,.55)');gr.addColorStop(1,'rgba(236,242,234,0)');
+    g.fillStyle=gr;g.fillRect(-80,-120,160,130);g.restore();
+    ridge(g,pts,1.12,1.0,12);
+    g.save();g.clip();
+    if(loaded(art.islet))g.drawImage(art.islet,170+Math.floor(rand()*60),120,200,86,-60,-46,150,48);
+    gr=g.createLinearGradient(0,-44,0,0);gr.addColorStop(0,'rgba(178,204,198,.72)');gr.addColorStop(1,'rgba(214,228,218,.6)');
+    g.fillStyle=gr;g.fillRect(-80,-60,160,62);g.restore();
+    let reflect=null;
+    if(sprite&&loaded(sprite)&&k===4){
+      // Keelung Islet: the painted landmark sprite itself.
+      g.drawImage(sprite,63,69,415,137,-66,-44,132,44);reflect=()=>g.drawImage(sprite,63,69,415,137,-66,-44,132,44);
+    }else if(sprite&&loaded(sprite)&&k===6){
+      // Xiandong: a low cape with the Keelung lighthouse on its breakwater.
+      paintRidge(g,pts,rand,{sy:.8,dx:-14,tex:art.islet});
+      g.drawImage(sprite,85,23,371,230,0,-52,84,52);reflect=()=>ridge(g,pts,1,.8,-14);
+    }else if(k===5){
+      // Zhengbin harbor: the row of colorful houses on the quay.
+      paintRidge(g,pts,rand,{sy:.9,tex:art.islet});
+      const colors=['#e7a07b','#dca0a4','#e6c77c','#7fb0b6','#a5b393','#f2dcae','#c98f7a'];
+      for(let i=0;i<8;i++){
+        const x=-50+i*12.5,hh=12+((i*7)%5)*2.2,col=colors[i%colors.length];
+        g.fillStyle=col;g.fillRect(x,-hh,11.4,hh);
+        g.fillStyle='rgba(60,50,48,.55)';g.beginPath();g.moveTo(x-.6,-hh);g.lineTo(x+5.7,-hh-4.2);g.lineTo(x+12,-hh);g.fill();
+        g.fillStyle='rgba(255,250,225,.85)';
+        for(let r=0;r<2;r++)for(let q=0;q<2;q++)g.fillRect(x+2.2+q*4.6,-hh+3+r*4.6,2.2,2.4);
+      }
+      reflect=()=>{g.fillRect(-51,-18,101,18)};
+    }else{
+      paintRidge(g,pts,rand,{tex:art.islet});reflect=()=>ridge(g,pts,1,1.35,0);
+    }
+    // Soft reflection, a broken surf line and a band of sea mist seat the cape on the water.
+    g.save();g.scale(1,-.3);g.globalAlpha=.22;g.fillStyle='#2f6863';reflect();
+    if(k!==4&&k!==5)g.fill();g.restore();
+    g.beginPath();for(let x=-56;x<54;x+=5+rand()*4){g.moveTo(x,.6);g.quadraticCurveTo(x+2,-.9,x+4.2,.6)}
+    g.strokeStyle='rgba(248,255,240,.85)';g.lineWidth=1;g.stroke();
+    g.save();g.scale(1,.16);gr=g.createRadialGradient(0,-10,4,0,-10,78);
+    gr.addColorStop(0,'rgba(240,246,236,.6)');gr.addColorStop(1,'rgba(240,246,236,0)');
+    g.fillStyle=gr;g.fillRect(-80,-100,160,130);g.restore();
+    const item={canvas:c,ax:AX*scale,ay:AY*scale,w:BW*scale,h:BH*scale};
+    headlands.set(key,item);return item;
+  }
+  function headland(ctx,run,art,w,h,horizon){
     const next=run.checkpoint+1,rem=next*600-run.distance;
     const index=rem<=200?next:(run.checkpoint&&rem>500?run.checkpoint:0);
     if(!index)return;
-    const delta=index*600-run.distance,x=w*.31+delta*w*.0038;
-    const profile=routes[(index-1)%routes.length],y=horizon-h*.012;
-    ctx.save();ctx.translate(x,y);ctx.scale(Math.min(1.6,w/300),Math.min(1.6,w/300));
-    ctx.beginPath();profile.forEach(([xx,yy],i)=>i?ctx.lineTo(xx,yy):ctx.moveTo(xx,yy));
-    ctx.closePath();ctx.fillStyle='#356d70';ctx.fill();ctx.strokeStyle='#d3d9bc';ctx.lineWidth=.8;ctx.stroke();
-    if((index-1)%10===5){
-      ['#e39b76','#d8999b','#dfc175','#79aab0','#9eac8e'].forEach((co,i)=>{ctx.fillStyle=co;ctx.fillRect(-34+14*i,-10-(i%2)*4,12,9+(i%2)*4)});
-    }
-    line(ctx,[-40,2,10,2.5,35,1.5],'#d5e4c7',1.25);
-    ctx.restore();
+    const delta=index*600-run.distance,x=w*.31+delta*w*.0038,y=horizon+h*.006;
+    const item=headlandArt(index,art,ctx.getTransform().a||1,Math.min(1.9,w/250));
+    ctx.drawImage(item.canvas,x-item.ax,y-item.ay,item.w,item.h);
   }
 
-  function morning(ctx, art, w, h, run, clock) {
+  function morning(ctx, art, w, h, run, clock, camera) {
     const bg = art.harbor;
     let horizon = h * .485;
     if (loaded(bg)) {
       const scale = Math.max((w + 24) / bg.naturalWidth, (h + 12) / bg.naturalHeight);
       const dw = bg.naturalWidth * scale, dh = bg.naturalHeight * scale;
       const top = clamp(horizon - dh*.545, h-dh, 0);
-      scrollPaint(ctx,bg,w,(w-dw)/2-run.x*.02,top,dw,dh);
-      scrollPaint(ctx,waterfront(bg),w,(w-dw)/2-run.x*.06,top,dw,dh);
       horizon = top + dh*.545;
+      const m=ctx.getTransform(),dpr=m.a||1,sets=backdropFor(art,dw,dh,dpr);
+      // One 1,200 m stretch in morning light, the next at sunset, cross-fading over the last 120 m.
+      const u=run.distance/1200,i=Math.floor(u),f=clamp((u-i-.9)/.1,0,1),mix=f*f*(3-2*f);
+      const a=sets[i%2]||sets[0],b=sets[(i+1)%2]||sets[0];
+      const farX=m.e+((w-dw)/2-run.x*.02)*dpr,frontX=m.e+((w-dw)/2-run.x*.06)*dpr,topDev=m.f+top*dpr;
+      const under=m.f+Math.min(h,(camera.surfaceBottom??h)+4)*dpr;
+      ctx.save();ctx.setTransform(1,0,0,1,0,0);
+      blitLoop(ctx,a.far,farX,topDev+a.far.top,under,1);
+      if(mix>0&&b!==a)blitLoop(ctx,b.far,farX,topDev+b.far.top,under,mix);
+      blitLoop(ctx,a.edge,frontX,topDev+a.edge.top,under,1);
+      if(mix>0&&b!==a)blitLoop(ctx,b.edge,frontX,topDev+b.edge.top,under,mix);
+      blitLoop(ctx,a.front,frontX,topDev+a.front.top,under,1);
+      if(mix>0&&b!==a)blitLoop(ctx,b.front,frontX,topDev+b.front.top,under,mix);
+      ctx.restore();
     } else {
       const sky = ctx.createLinearGradient(0, 0, 0, h);
       sky.addColorStop(0, '#a6cdcf'); sky.addColorStop(.4, '#ffe4a2');
       sky.addColorStop(.52, '#85b6ac'); sky.addColorStop(1, '#1d736c');
       ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
-    }
-    const light=['transparent','#72c2da27','#e5a78245','#344f837a'][run.checkpoint%4];
-    ctx.fillStyle=light;ctx.fillRect(0,0,w,h);
-    headland(ctx,run,w,h,horizon);
-    if(run.x>0){
-      const bx=w-wrap(run.x*.25,w+150),by=horizon+10+Math.sin(clock*2)*1.4;
-      ctx.save();ctx.translate(bx,by);
-      ctx.fillStyle='#b95e41';ctx.beginPath();ctx.moveTo(-4,5);ctx.lineTo(-1,-3);ctx.lineTo(2,-3);ctx.lineTo(5,5);ctx.fill();
-      line(ctx,[0,0,0,-11],'#305d62',1.5);dot(ctx,0,-12,2,'#f6d291');
-      line(ctx,[-8,6,9,6],'#dbe6c6',1.3);ctx.restore();
     }
     if (loaded(art.islet)) {
       const iw = Math.min(127, w*.26), x = w - wrap(run.x*.017 + w*.08, w + iw);
@@ -482,16 +721,29 @@ const paintScene = (() => {
       ctx.drawImage(art.islet, 60, 35, 424, 204, x, horizon - iw*.34, iw, iw*.42);
       ctx.restore();
     }
+    headland(ctx,run,art,w,h,horizon);
+    if(run.x>0){
+      const bx=w-wrap(run.x*.25,w+150),by=horizon+10+Math.sin(clock*2)*1.4;
+      ctx.save();ctx.translate(bx,by);
+      ctx.fillStyle='#b95e41';ctx.beginPath();ctx.moveTo(-4,5);ctx.lineTo(-1,-3);ctx.lineTo(2,-3);ctx.lineTo(5,5);ctx.fill();
+      line(ctx,[0,0,0,-11],'#305d62',1.5);dot(ctx,0,-12,2,'#f6d291');
+      line(ctx,[-8,6,9,6],'#dbe6c6',1.3);ctx.restore();
+    }
     // Distant reflections stay low contrast so only the playable wave carries a white edge.
-    for (let i = 0; i < 16; i++) {
-      const x = wrap(i*93.75 - run.x*.055, w+58)-29;
-      const y = horizon + 5 + wrap(i*21.4, Math.max(18,h*.102));
-      const sparkle = .13 + .13*(.5+.5*Math.sin(clock*.9+i*1.6));
-      line(ctx,[x,y,x+3+(i%5)*2,y], 'rgba(255,247,204,'+sparkle+')', 1.3);
+    // R4: 16 strokes batched into 4 twinkle groups (each stroke call has a fixed cost on software canvases).
+    ctx.lineWidth=1.3;
+    for (let g = 0; g < 4; g++) {
+      ctx.beginPath();
+      for (let i = g; i < 16; i += 4) {
+        const x = wrap(i*93.75 - run.x*.055, w+58)-29, y = horizon + 5 + wrap(i*21.4, Math.max(18,h*.102));
+        ctx.moveTo(x,y);ctx.lineTo(x+3+(i%5)*2,y);
+      }
+      ctx.strokeStyle='rgba(255,247,204,'+(.13 + .13*(.5+.5*Math.sin(clock*.9+g*1.6)))+')';ctx.stroke();
     }
   }
 
-  function ocean(ctx, run, clock, camera, project, reduced) {
+  // Sample the swell once per frame, before the backdrop, so the backdrop can stop where the sea starts.
+  function surface(run, camera, project) {
     const {w,h,ax,sx} = camera;
     const left = run.x - ax / sx, spacing = w > 800 ? 6 : 4;
     const edge = [];
@@ -501,7 +753,11 @@ const paintScene = (() => {
       const wave = run.wave(world), point = project(world,wave.y);
       edge.push({x:px,y:point.y, world, wave}); top=Math.min(top,point.y);bottom=Math.max(bottom,point.y);
     }
-    camera.surfaceTop=top;camera.surfaceBottom=bottom;
+    camera.surfaceTop=top;camera.surfaceBottom=bottom;camera.spacing=spacing;
+    return edge;
+  }
+  function ocean(ctx, run, clock, camera, project, reduced, edge, guide) {
+    const {w,h,sx,spacing} = camera,top=camera.surfaceTop;
     const face = ctx.createLinearGradient(0, Math.min(top,h-1), 0, h);
     face.addColorStop(0, '#43bbaf'); face.addColorStop(.20, '#279c9e');
     face.addColorStop(.57, '#166d79'); face.addColorStop(1, '#104451');
@@ -509,7 +765,8 @@ const paintScene = (() => {
     for (let i=1; i<edge.length; i++) ctx.lineTo(edge[i].x,edge[i].y);
     ctx.lineTo(w+10,h+10); ctx.lineTo(-10,h+10); ctx.closePath();
     ctx.fillStyle = face; ctx.fill();
-    ctx.save(); ctx.clip();
+    // No clip: every layer below is drawn under the surface line at its own x (a clip cost a full-screen mask).
+    ctx.save();
 
     // The near face gets a translucent band following the exact terrain silhouette.
     ctx.beginPath(); ctx.moveTo(edge[0].x,edge[0].y);
@@ -519,6 +776,30 @@ const paintScene = (() => {
       ctx.lineTo(p.x,p.y+8+curl+Math.min(12,Math.abs(p.wave.slope)*13));
     }
     ctx.closePath(); ctx.fillStyle='rgba(171,247,218,.44)'; ctx.fill();
+    if(!reduced){
+      // Lower-sea depth: light shafts, deep swell stripes, a fish school (flat fills). R5: lite mode keeps the stripes
+      // (one thin stroke) and the fish, so the lower sea never turns into a flat slab; only the shafts drop out.
+      const lite=camera.lite;ctx.beginPath();
+      for(let i=0;i<(lite?0:3);i++){
+        const x=wrap(i*171-run.x*.05,w+160)-40,y=edge[clamp(Math.floor((x+6)/spacing),0,edge.length-1)].y+8,y2=Math.min(h,y+240);
+        ctx.moveTo(x,y);ctx.lineTo(x+18+i*6,y);ctx.lineTo(x-22+i*4,y2);ctx.lineTo(x-58,y2);ctx.closePath();
+      }
+      ctx.fillStyle='rgba(196,255,236,.075)';ctx.fill();
+      ctx.lineWidth=lite?6:12;
+      for(const [d,a] of lite?[[150,.065],[235,0]]:[[150,.07],[235,.05]]){
+        if(!lite||a)ctx.beginPath();
+        for(let i=0;i<edge.length;i+=lite?4:2){const p=edge[i],y=p.y+d+Math.sin(p.world*.012+clock*.3)*5;if(i)ctx.lineTo(p.x,y);else ctx.moveTo(p.x,y)}
+        if(!lite||!a){ctx.strokeStyle='rgba(160,240,220,'+(a||.065)+')';ctx.stroke()}
+      }
+      ctx.beginPath();
+      const deep=Math.max(camera.surfaceBottom+70,h*.8);
+      for(let i=0;i<8;i++){
+        const x=wrap(i*61+clock*13-run.x*.3,w+90)-45,y=deep+(i*37)%54+Math.sin(clock*.8+i)*4;
+        if(y>h-6)continue;
+        ctx.moveTo(x+7,y);ctx.ellipse(x,y,7,2.6,0,0,tau);ctx.moveTo(x-6,y);ctx.lineTo(x-11,y-3);ctx.lineTo(x-11,y+3);ctx.closePath();
+      }
+      ctx.fillStyle='rgba(9,50,60,.32)';ctx.fill();
+    }
 
     for (let band=0;band<(reduced?2:5);band++) {
       const depth=16+band*21;
@@ -533,12 +814,18 @@ const paintScene = (() => {
       ctx.setLineDash([17+band*3,32+band*6,5,22]);ctx.lineDashOffset=-run.x*sx*.28+band*15;ctx.stroke();
     }
     ctx.setLineDash([]);
-    for(let i=0;i<(reduced?14:32);i++){
-      const px=wrap(i*47.63-run.x*.12,w+50)-25;
-      const j=clamp(Math.floor((px+6)/spacing),0,edge.length-1), p=edge[j];
-      const y=p.y+16+wrap(i*37.5,Math.max(22,h-top-28));
-      if(y>h || y<p.y+11)continue;
-      line(ctx,[px,y,px+2,y-1.5,px+4+i%3,y-1],i%5===0?'#92d4b885':'#8fd6cd58',1.2);
+    ctx.lineWidth=1.2;
+    for(let pass=0;pass<2;pass++){
+      ctx.beginPath();
+      for(let i=0;i<(reduced?14:32);i++){
+        if((i%5===0)!==(pass===0))continue;
+        const px=wrap(i*47.63-run.x*.12,w+50)-25;
+        const j=clamp(Math.floor((px+6)/spacing),0,edge.length-1), p=edge[j];
+        const y=p.y+16+wrap(i*37.5,Math.max(22,h-top-28));
+        if(y>h || y<p.y+11)continue;
+        ctx.moveTo(px,y);ctx.lineTo(px+2,y-1.5);ctx.lineTo(px+4+i%3,y-1);
+      }
+      ctx.strokeStyle=pass===0?'#92d4b885':'#8fd6cd58';ctx.stroke();
     }
     ctx.restore();
 
@@ -547,17 +834,21 @@ const paintScene = (() => {
     for(const p of edge)ctx.lineTo(p.x,p.y);
     ctx.strokeStyle='#126e78';ctx.lineWidth=5;ctx.stroke();
     ctx.strokeStyle=run.fever>0?'#ffecaa':'#e4fff1';ctx.lineWidth=2.5;ctx.stroke();
+    const peaks=[];
     for(let i=1;i<edge.length;i++){
       const p=edge[i], previous=edge[i-1];
-      if (p.wave.index===previous.wave.index || previous.world<0) continue;
-      const peak=project(p.wave.start,0);
-      ctx.save();ctx.translate(peak.x,peak.y);
-      for(let k=0;k<4;k++) {
-        const phase=reduced ? k*.25 : wrap(clock*1.15+k*.251,1);
-        const x=phase*13-2, y=-Math.sin(phase*Math.PI)*6;
-        dot(ctx,x,y,1.65-phase*.85,'rgba(245,255,225,'+(.7-phase*.55)+')');
-      }
-      ctx.restore();
+      if (p.wave.index!==previous.wave.index && previous.world>=0) peaks.push(project(p.wave.start,0));
+    }
+    for(let k=0;k<4;k++) {
+      const phase=reduced ? k*.25 : wrap(clock*1.15+k*.251,1), x=phase*13-2, y=-Math.sin(phase*Math.PI)*6, r=1.65-phase*.85;
+      ctx.beginPath();for(const q of peaks){ctx.moveTo(q.x+x+r,q.y+y);ctx.arc(q.x+x,q.y+y,r,0,tau)}
+      ctx.fillStyle='rgba(245,255,225,'+(.7-phase*.55)+')';ctx.fill();
+    }
+    // R4 (F12): a foam ring stays on the water where each perfect launched, fading over 4 s.
+    for(const m of camera.marks||[]){
+      const age=camera.now-m.t,q=project(m.x,run.wave(m.x).y);
+      if(age>4||q.x<-40||q.x>w+40)continue;
+      ctx.beginPath();ctx.ellipse(q.x,q.y+3,14+age*7,3+age*1.2,0,0,tau);ctx.strokeStyle='rgba(240,255,236,'+(.55*(1-age/4))+')';ctx.lineWidth=1.6;ctx.stroke();
     }
     // A foamy shoulder is unique to the difficult wave types.
     ctx.beginPath();
@@ -568,32 +859,69 @@ const paintScene = (() => {
     }
     ctx.strokeStyle='#d6f6d9';ctx.lineWidth=1.9;ctx.stroke();
 
+    if(guide){
+      // Learning swell: the downhill to hold glows, and the two rules sit right on the water.
+      const here=run.wave(run.x),target=run.x<here.valleyX&&run.spent!==here.index?here:run.wave(here.end+.001);
+      const pulse=reduced?.8:.62+.38*Math.sin(clock*5.5);
+      ctx.beginPath();let started=false,mid=null;
+      for(const p of edge){
+        if(p.world<target.start||p.world>target.valleyX)continue;
+        if(!started){ctx.moveTo(p.x,p.y);started=true}else ctx.lineTo(p.x,p.y);
+        if(!mid&&p.world>=target.start+(target.valleyX-target.start)*.38)mid=p;
+      }
+      if(started){
+        ctx.strokeStyle='rgba(255,214,110,'+(.55+.4*pulse)+')';ctx.lineWidth=7;ctx.stroke();
+        ctx.strokeStyle='#fff6cf';ctx.lineWidth=2.2;ctx.stroke();
+      }
+      ctx.font='800 15px system-ui, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=4;ctx.strokeStyle='#123f48';
+      // R4: the hint box sits at 9% from the bottom while these labels show; a label that would still reach it
+      // moves above the water. The first game says 「按住不放」: "hold" is often read as "tap".
+      // R5: 「放手」 keeps the gold dot; 「按住」 moves (up, left, above the water) so it never hits it (nor, if it can, the bird).
+      const floor=h*.91-78,b=project(run.x,run.y),boxes=[{x:b.x,y:b.y-4,w:58,h:46}],low=y=>y+40>floor?y-22:y+30;
+      const fit=(t,cs)=>{const tw=ctx.measureText(t).width+6;let k=null;
+        for(const bs of [boxes,boxes.slice(1)])for(const c of cs)if(!k&&c[0]-tw/2>=4&&c[0]+tw/2<=w-4&&!bs.some(r=>Math.abs(r.x-c[0])<(r.w+tw)/2+4&&Math.abs(r.y-c[1])<(r.h+20)/2+2))k=c;
+        k=k||cs[0];const r={x:k[0],y:k[1],w:tw,h:20,t};boxes.push(r);return r};
+      const g=project(target.valleyX,target.height),rel=g.x>14&&g.x<w-14?fit('放手 ↗',[[g.x+8,low(g.y)]]):null;
+      let hold=null;
+      if(mid){const t=guide===2?'按住不放 ↓':'按住 ↓',x=mid.x+6,y=low(mid.y),tw=ctx.measureText(t).width+6;
+        hold=fit(t,rel?[[x,y],[x,Math.min(y,rel.y-24)],[rel.x-(rel.w+tw)/2-6,y],[x,mid.y-26]]:[[x,y]])}
+      for(const [r,c] of [[hold,'#ffe7a1'],[rel,'#fff6cf']])if(r){ctx.fillStyle=c;ctx.strokeText(r.t,r.x,r.y);ctx.fillText(r.t,r.x,r.y)}
+      camera.labels=[hold,rel].filter(Boolean);
+    }
     const vx=run.nextValley(run.x), v=project(vx,run.wave(vx).y);
     if(v.x > 8 && v.x < w-7){
       const pulse=reduced? .5 : .5+.5*Math.sin(clock*3);
       ctx.save();ctx.translate(v.x,v.y);
       ctx.beginPath();ctx.ellipse(0,2,10+pulse*2,3,0,0,tau);
       ctx.fillStyle='rgba(18,83,86,.52)';ctx.fill();
+      // R5: a near miss flashes the gold dot.
+      const f=camera.flash;if(f>=0&&f<.7){ctx.beginPath();ctx.arc(0,-4,12+f*40,0,tau);ctx.strokeStyle='rgba(255,224,120,'+(1-f/.7)+')';ctx.lineWidth=3;ctx.stroke()}
       ctx.strokeStyle='#fff0a8';ctx.lineWidth=1.25;ctx.stroke();
       ctx.beginPath();ctx.moveTo(0,-11);ctx.lineTo(3.7,-6.5);ctx.lineTo(0,-2);ctx.lineTo(-3.7,-6.5);ctx.closePath();
       ctx.fillStyle='#fff0a0';ctx.fill();ctx.strokeStyle='#79612d';ctx.lineWidth=1;ctx.stroke();ctx.restore();
     }
   }
 
+  let fishSprite=null;
   function creatures(ctx,run,art,project,w,h,clock) {
-    if(run.time>=10)for(const f of run.fish){
+    // R4: the tilted fish is baked once at device scale (a rotated, resampled draw per fish per frame was costly),
+    // and every fish's glint goes into one path.
+    const k=ctx.getTransform().a||1;
+    if(loaded(art.fish)&&(!fishSprite||fishSprite.k!==k)){
+      const c=document.createElement('canvas');c.width=Math.ceil(32*k);c.height=Math.ceil(26*k);const g=c.getContext('2d');
+      g.scale(k,k);g.translate(16,13);g.rotate(-.14);g.drawImage(art.fish,-13,-9,26,18);fishSprite={c,k};
+    }
+    ctx.beginPath();
+    if(run.time>=3)for(const f of run.fish){
       if(!f.active)continue;
       const p=project(f.x,f.y);
       if(p.x < -22 || p.x > w+22 || p.y < -18 || p.y > h+18)continue;
-      const width=26;
-      ctx.save();ctx.translate(p.x,p.y);ctx.rotate(-.14);
-      if(loaded(art.fish))ctx.drawImage(art.fish,-width/2,-9,width,18);
-      else {dot(ctx,0,0,5,'#ffd17c');line(ctx,[-7,1,-11,-3,-11,4,-7,1],'#fec275',2)}
-      ctx.restore();
+      if(fishSprite)ctx.drawImage(fishSprite.c,p.x-16,p.y-13,32,26);
+      else dot(ctx,p.x,p.y,5,'#ffd17c');
       const s=.5+.5*Math.sin(clock*3+f.id);
-      line(ctx,[p.x+10,p.y-9,p.x+10,p.y-14-s*3],'#fff0b4',1.6);
-      line(ctx,[p.x+7,p.y-11,p.x+13,p.y-11],'#fff0b4',1.2);
+      ctx.moveTo(p.x+10,p.y-9);ctx.lineTo(p.x+10,p.y-14-s*3);ctx.moveTo(p.x+7,p.y-11);ctx.lineTo(p.x+13,p.y-11);
     }
+    ctx.strokeStyle='#fff0b4';ctx.lineWidth=1.4;ctx.stroke();
     if(run.time>=120)for(const g of run.gulls) {
       if(!g.active)continue;
       const p=project(g.x,g.y);
@@ -608,14 +936,22 @@ const paintScene = (() => {
     }
   }
 
+  // The one-frame white flash uses a pre-whitened copy of the sheet; a canvas filter cost a full layer per frame.
+  const whites=new Map();
+  function whiteSheet(img){
+    if(whites.has(img))return whites.get(img);
+    const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;
+    const g=c.getContext('2d');g.drawImage(img,0,0);g.globalCompositeOperation='source-in';g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);
+    whites.set(img,c);return c;
+  }
   const glideBounds=[[51,46,150,128],[38,32,148,128],[31,45,181,128],[48,45,163,139]];
   const diveBounds=[[31,64,158,122],[49,43,170,128],[33,62,175,117],[38,12,155,136],[45,11,154,127],[27,44,169,125]];
-  function kite(ctx,run,art,project,clock,held,reduced,mode,feedback) {
+  function kite(ctx,run,art,project,clock,held,reduced,mode,feedback,ribbon) {
     const p=project(run.x,run.y), wave=run.wave(run.x), water=project(run.x,wave.y);
     if(run.ended&&loaded(art.face)){
       ctx.save();ctx.translate(p.x,p.y+1);ctx.rotate(.12);
-      ctx.drawImage(art.face,192,0,192,192,-35,-27,65,54);
-      for(let i=0;i<4;i++)line(ctx,[-13+i*7,-11+i%2*4,-15+i*7,-5+i%2*4],'#b8e5e8',1.4);
+      ctx.drawImage(art.face,192,0,192,192,-45,-36,85,70);
+      for(let i=0;i<4;i++)line(ctx,[-17+i*9,-15+i%2*5,-20+i*9,-7+i%2*5],'#b8e5e8',1.6);
       ctx.restore();return;
     }
     const down=held||run.held;
@@ -626,54 +962,77 @@ const paintScene = (() => {
     const pen=down?'#fff1b7':'#e0fff4';
     if(run.onWater) {
       ctx.save();ctx.translate(p.x,water.y);
-      const left=-12;
-      for(let i=0;i<(down?8:5);i++){
-        const u=wrap(t*(1.2+speed)+i*.177,1), x=left-u*(19+speed*18), y=-Math.sin(u*Math.PI)*(3+i%3*2.3);
-        dot(ctx,x,y,Math.max(.55,(1-u)*2.2),i%2?'#e9fff1b0':'#f5f1bcbb');
+      const left=-17;
+      for(let pass=0;pass<2;pass++){
+        ctx.beginPath();
+        for(let i=pass;i<(down?9:6);i+=2){
+          const u=wrap(t*(1.2+speed)+i*.177,1), x=left-u*(25+speed*22), y=-Math.sin(u*Math.PI)*(4+i%3*3), r=Math.max(.7,(1-u)*2.8);
+          ctx.moveTo(x+r,y);ctx.arc(x,y,r,0,tau);
+        }
+        ctx.fillStyle=pass?'#e9fff1b0':'#f5f1bcbb';ctx.fill();
       }
-      line(ctx,[-3,0,-14,1,-22,0],pen,1.5);ctx.restore();
+      line(ctx,[-4,0,-19,1.3,-30,0],pen,1.8);ctx.restore();
     }else{
+      // R4: the bird's shadow on the swell shows how high it flies.
+      const sw=clamp(1-(water.y-p.y)/320,.25,1);
+      ctx.beginPath();ctx.ellipse(p.x,water.y+3,4+16*sw,1+3*sw,0,0,tau);ctx.fillStyle='rgba(8,50,58,'+(.34*sw)+')';ctx.fill();
       for(let i=0;i<3;i++){
-        const tail=12+i*5, y=p.y-1+i*3, dy=clamp(run.vy/140,-3,3);
-        line(ctx,[p.x-tail-9-speed*13,y-dy,p.x-tail,y], i===0?'#e8ffffa8':'#e8ffff62',1.2);
+        const tail=18+i*6, y=p.y-2+i*4, dy=clamp(run.vy/140,-3,3);
+        line(ctx,[p.x-tail-11-speed*16,y-dy,p.x-tail,y], i===0?'#e8ffffa8':'#e8ffff62',1.3);
       }
     }
     if(run.fever>0){
       ctx.save();ctx.translate(p.x,p.y);
-      const length=76+speed*58;
+      const length=86+speed*62;
       for(let i=0;i<4;i++){
-        const yy=3.6*i-5;
-        ctx.beginPath();ctx.moveTo(-6,yy);ctx.quadraticCurveTo(-length*.47,yy-7,-length-i*2,yy+Math.sin(t*4+i)*4);
+        const yy=4.8*i-7;
+        ctx.beginPath();ctx.moveTo(-10,yy);ctx.quadraticCurveTo(-length*.47,yy-7,-length-i*2,yy+Math.sin(t*4+i)*4);
         ctx.strokeStyle=['#fff5bce8','#ffcf6ec9','#ff9d65a3','#e6fff0b5'][i];ctx.lineWidth=2.2-i*.28;ctx.stroke();
       }
       ctx.restore();
+    }
+    if(ribbon){
+      // R4 rank reward: a two-tone ribbon streaming from the bird.
+      // R5: wider, longer, dark-edged (R4's strands were hard to see).
+      const s1=Math.sin(t*7.5),s2=Math.sin(t*7.5+1.3),len=60+speed*24;
+      for(const [c,lw,dy,k] of [[ribbon[0],5.5,1,1],[ribbon[1],4,5,.84]]){
+        ctx.beginPath();ctx.moveTo(p.x-12,p.y+dy);ctx.quadraticCurveTo(p.x-12-len*.5*k,p.y+dy-6+s1*6,p.x-12-len*k,p.y+dy+3+s2*9);
+        ctx.strokeStyle='rgba(20,50,58,.35)';ctx.lineWidth=lw+2.5;ctx.stroke();ctx.strokeStyle=c;ctx.lineWidth=lw;ctx.stroke();
+      }
     }
     ctx.save();
     const ahead=project(run.x+1,run.y+(run.onWater?wave.slope:run.vy/run.vx));
     const tilt=clamp(Math.atan2(ahead.y-p.y,ahead.x-p.x)*.58,-.6,.7);
     ctx.translate(p.x,p.y+(mode==='intro'&&!reduced?Math.sin(t*2.1)*1.1:0));ctx.rotate(tilt);
     const age=feedback.clock-feedback.springAt;
-    if(!reduced&&age>=0&&age<.10){
-      const f=1-age/.10,back=2.70158*f*f*f-1.70158*f*f;
+    if(!reduced&&age>=0&&age<.12){
+      const f=1-age/.12,back=2.70158*f*f*f-1.70158*f*f;
       const launching=feedback.springKind==='launch';ctx.scale(1+(launching?.20:-.20)*back,1+(launching?-.15:.20)*back);
     }
     if(loaded(sprite)){
-      const sh=src[3]-src[1],sw=src[2]-src[0],scale=.326;
+      // R3: 1.45× (about 46 px across, was 32) so squash, flash and the face read on a phone.
+      // The 5 px lift keeps the larger belly resting on the water instead of sinking into it.
+      const sh=src[3]-src[1],sw=src[2]-src[0],scale=.47;
       // Use the original 192 px cells. A small common anchor keeps the beak steady through the flap.
-      if(!reduced&&feedback.springKind==='launch'&&age<1/60)ctx.filter='brightness(0) invert(1)';
-      ctx.drawImage(sprite,frame*192+src[0],src[1],sw,sh,(src[0]-104)*scale,(src[1]-88)*scale,sw*scale,sh*scale);
+      const sheet=!reduced&&feedback.springKind==='launch'&&age<.034?whiteSheet(sprite):sprite;
+      ctx.drawImage(sheet,frame*192+src[0],src[1],sw,sh,(src[0]-104)*scale,(src[1]-88)*scale-5,sw*scale,sh*scale);
     }else{
       ctx.fillStyle='#784731';ctx.beginPath();ctx.ellipse(0,0,13,9,-.2,0,tau);ctx.fill();
       dot(ctx,8,-4,6,'#b57a4a');dot(ctx,10,-5.5,1.5,'#172a2a');
       line(ctx,[13,-4,17,-3,13,-1],'#ffc458',2);line(ctx,[-8,-1,-18,-13,-13,2],'#633a30',3);
     }
     ctx.restore();
+    if(!reduced&&feedback.springKind==='launch'&&age>=0&&age<.3){
+      // The perfect lands on the bird: a gold ring bursts out of it.
+      const u=age/.3,r=22+u*62;
+      ctx.beginPath();ctx.arc(p.x,p.y-4,r,0,tau);ctx.strokeStyle='rgba(255,214,102,'+(1-u)*.95+')';ctx.lineWidth=4*(1-u)+1;ctx.stroke();
+      ctx.beginPath();ctx.arc(p.x,p.y-4,r*.72,0,tau);ctx.strokeStyle='rgba(255,255,236,'+(1-u)*.7+')';ctx.lineWidth=2;ctx.stroke();
+    }
   }
   function storm(ctx,run,w,h,t,reduced,deathAge){
     const level=clamp((10-run.rainGap)/10,0,1);
     const swallow=run.ended?clamp(deathAge/.4,0,1):0;
     const reach=w*(.078+.392*level+.53*swallow);
-    ctx.fillStyle='rgba(46,62,80,'+(.55*level+.21*swallow)+')';ctx.fillRect(0,0,w,h);
     const front=ctx.createLinearGradient(0,0,Math.max(1,reach),0);
     front.addColorStop(0,'rgba(27,49,71,'+(.64+.25*level)+')');
     front.addColorStop(.62,'rgba(50,79,94,'+(.44+.27*level)+')');front.addColorStop(1,'rgba(66,96,101,0)');
@@ -688,38 +1047,43 @@ const paintScene = (() => {
     ctx.strokeStyle='rgba(221,240,235,'+(.2+level*.25)+')';ctx.lineWidth=1.2;ctx.stroke();
   }
 
+  // One full-screen wash per frame: tailwind warmth and the rain's gray are merged into a single fill
+  // (R2 painted a day tint, a rain gray and a fever warmth as up to three separate full-screen layers).
+  function wash(ctx,run,w,h,deathAge){
+    // R4: the gray starts at a 6 s gap (the rain band itself shows from 10 s), so a pilot held at the 7 s cap keeps
+    // a clear picture; the tailwind's warmth is the composited CSS layer (#game.fever::after), not a canvas fill.
+    const level=clamp((6-run.rainGap)/6,0,1),swallow=run.ended?clamp(deathAge/.4,0,1):0;
+    const ag=Math.min(.95,.55*level+.21*swallow);
+    if(ag<.004)return;
+    ctx.fillStyle='rgba(46,62,80,'+ag.toFixed(3)+')';ctx.fillRect(0,0,w,h);
+  }
   function wind(ctx,run,w,h,t,reduced){
     const gust=run.time>=60&&Math.sin(run.time*.34)>.84;
     const pace=clamp((run.vx-600)/480,0,1);
-    if(!pace&&!run.fever&&!gust)return;
+    if(!pace&&!run.fever&&!gust||reduced)return;
+    // R4: the breathing gold frame is CSS (#game.fever::after, composited); the speed lines are two strokes, not twelve.
     const fever=run.fever>0;
-    if(fever){
-      ctx.fillStyle='rgba(255,191,53,.12)';ctx.fillRect(0,0,w,h);
-      const alpha=.68+(reduced?0:.18*Math.sin(t*tau*.6));
-      const depth=10;
-      for(let i=0;i<depth;i++){
-        ctx.strokeStyle='rgba(255,219,105,'+((1-i/depth)**2*alpha)+')';
-        ctx.lineWidth=1.25;ctx.strokeRect(i+.5,i+.5,w-2*i-1,h-2*i-1);
+    for(let pass=0;pass<2;pass++){
+      ctx.beginPath();
+      for(let i=0;i<(fever?12:gust?8:6);i++){
+        if((i%3===0)!==(pass===0))continue;
+        const x=w-wrap(run.x*.42+i*99,w+125), y=h*(.15+wrap(i*.143+.05, .8)), len=18+pace*40+(i%3)*7;
+        ctx.moveTo(x,y);ctx.lineTo(x+len,y-len*.075);
       }
-    }
-    if(reduced)return;
-    for(let i=0;i<(fever?12:gust?8:6);i++){
-      const x=w-wrap(run.x*.42+i*99,w+125);
-      const y=h*(.15+wrap(i*.143+.05, .8));
-      const len=18+pace*40+(i%3)*7;
-      line(ctx,[x,y,x+len,y-len*.075],fever?'rgba(255,239,173,.7)':'rgba(222,250,252,'+(.22+.22*pace)+')',i%3===0?2:1.25);
+      ctx.lineWidth=pass?1.25:2;ctx.strokeStyle=fever?'rgba(255,239,173,.7)':'rgba(222,250,252,'+(.22+.22*pace)+')';ctx.stroke();
     }
   }
-  return function(ctx,run,renderClock,mode,camera,project,bitmaps,held,reduced,feedback,deathAge) {
+  return function(ctx,run,renderClock,mode,camera,project,bitmaps,held,reduced,feedback,deathAge,guide) {
     ctx.save();
     ctx.lineCap='round';ctx.lineJoin='round';
     const {w,h}=camera,clock=reduced?0:renderClock;
-    morning(ctx,bitmaps,w,h,run,clock);
-    ocean(ctx,run,clock,camera,project,reduced);
+    const edge=surface(run,camera,project);
+    morning(ctx,bitmaps,w,h,run,clock,camera);
+    ocean(ctx,run,clock,camera,project,reduced,edge,mode==='play'?guide:0);
     if(mode!=='intro')wind(ctx,run,w,h,clock,reduced);
     creatures(ctx,run,bitmaps,project,w,h,clock);
-    if(mode!=='intro')storm(ctx,run,w,h,clock,reduced,deathAge);
-    kite(ctx,run,bitmaps,project,clock,held,reduced,mode,feedback);
+    if(mode!=='intro'){wash(ctx,run,w,h,deathAge);storm(ctx,run,w,h,clock,reduced,deathAge)}
+    kite(ctx,run,bitmaps,project,clock,held,reduced,mode,feedback,camera.ribbon);
     ctx.restore();
   };
 })();
@@ -738,6 +1102,8 @@ class SurfFeedback {
     gull:       { air: 2500, body: [784, 1046], tail: [1175, 988], level: 0.21 },
     comboBreak: { air: 1150, body: [311, 247], tail: [247, 196], level: 0.19 },
     crash:      { air: 1900, body: [208, 85], tail: [135, 78], level: 0.54, priority: 3 },
+    drag:       { air: 900, body: [196, 132], tail: [140, 104], level: 0.24 },
+    dive:       { air: 5200, body: [392, 587], tail: [784, 880], level: 0.30, priority: 2 },
     end:        { air: 1160, body: [152, 53], tail: [99, 49], level: 0.60, priority: 3 }
   };
 
@@ -748,7 +1114,7 @@ class SurfFeedback {
     this.voices = new Set();
     this.featherStamps = new Map();
     this.particles = Array.from({ length: 150 }, () => ({ life: 0 }));
-    this.popups = Array.from({ length: 5 }, () => ({ life: 0 }));
+    this.popups = Array.from({ length: 6 }, () => ({ life: 0 }));
     this.reset();
   }
 
@@ -761,7 +1127,7 @@ class SurfFeedback {
     this.springKind = '';
     this.perfects = 0;
     this.particleCursor = 0;
-    this.popupCursor = 0;
+    this.divePops = 0;
     this.lastSound = { down: -1, skim: -1, launch: -1 };
     this.particles.forEach(p => { p.life = 0; });
     this.popups.forEach(p => { p.life = 0; });
@@ -920,22 +1286,57 @@ class SurfFeedback {
   }
 
   popup(e, headline, color) {
-    const p = this.popups[this.popupCursor];
-    this.popupCursor = (this.popupCursor + 1) % this.popups.length;
+    // Reuse a free slot, else the one closest to fading out.
+    // A new perfect replaces the previous one instead of stacking on the bird.
+    if (e.type === 'perfect') this.popups.forEach(q => { if (q.major) q.life = 0; });
+    const p = this.popups.find(q => q.life <= 0) || this.popups.reduce((a, b) => (a.life < b.life ? a : b));
     p.x = e.x;
     p.y = e.y;
-    p.sx = null;
-    p.sy = null;
+    p.ax = null;
+    p.ay = null;
+    p.slot = 0;
     p.text = String(e.label || headline).slice(0, 24);
     const gain = Math.round(Number(e.value));
-    const scoreEvent = e.type === 'perfect' || e.type === 'fish' || e.type === 'skim';
+    const scoreEvent = e.type === 'perfect' || e.type === 'fish' || e.type === 'skim' || e.type === 'dive';
     p.detail = scoreEvent && gain > 0 ? '+' + gain : '';
-    if (e.type === 'fever' && gain > 0) p.detail = gain + ' 秒';
     p.color = color;
     p.major = e.type === 'perfect';
-    p.size = p.major ? Math.min(2,1+Math.max(0,this.perfects-1)*.10) : 1;
-    p.duration = 0.60;
+    p.size = p.major ? Math.min(1.6, 1 + Math.max(0, this.perfects - 1) * .08) : 1;
+    p.duration = p.major ? 0.70 : 0.75;
     p.life = p.duration;
+    p.born = this.clock;
+    p.img = null;
+  }
+
+  bake(p, ctx) {
+    // Each pop is rasterized once at its largest scale; frames only scale and fade the bitmap
+    // (stroking 34 px text every frame was one of the costlier draws on slow phones).
+    const titleFont = p.major ? '900 34px system-ui, sans-serif' : '800 17px system-ui, sans-serif';
+    const detailFont = p.major ? '800 22px system-ui, sans-serif' : '750 15px system-ui, sans-serif';
+    ctx.save();
+    ctx.font = titleFont; p.tw = ctx.measureText(p.text).width; p.dw = 0;
+    if (p.detail) { ctx.font = detailFont; p.dw = ctx.measureText(p.detail).width + 6; }
+    ctx.restore();
+    p.gw = p.tw + p.dw; p.imgW = p.gw + 14; p.imgH = p.major ? 48 : 28;
+    const k = (ctx.getTransform().a || 1) * 1.4 * p.size;
+    const c = p.canvas || (p.canvas = (ctx.canvas.ownerDocument || document).createElement('canvas'));
+    c.width = Math.ceil(p.imgW * k); c.height = Math.ceil(p.imgH * k);
+    const g = c.getContext('2d');
+    g.setTransform(k, 0, 0, k, k * p.imgW / 2, k * p.imgH / 2);
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    g.lineWidth = p.major ? 5 : 3.5; g.strokeStyle = p.major ? '#56390e' : '#17383a';
+    g.font = titleFont; g.fillStyle = p.color;
+    g.strokeText(p.text, -p.dw / 2, 0); g.fillText(p.text, -p.dw / 2, 0);
+    if (p.detail) {
+      g.font = detailFont; g.fillStyle = '#ffffff';
+      const dx = (p.tw + 6) / 2, dy = p.major ? 2 : 1;
+      g.strokeText(p.detail, dx, dy); g.fillText(p.detail, dx, dy);
+    }
+    p.img = c;
+  }
+
+  clearPopups() {
+    this.popups.forEach(p => { p.life = 0; });
   }
 
   event(e, run) {
@@ -957,17 +1358,27 @@ class SurfFeedback {
       case 'crash':
       case 'end':
         this.perfects = 0;
-        if (!this.reduced) {
-          this.trauma = Math.max(this.trauma, e.type === 'end' ? 1 : Math.sqrt(5 / 9));
+        if (!this.reduced && e.soft) {
+          // An unpowered downhill is a drag: a soft spray and a dull "pff", no shake.
+          globalThis.navigator?.vibrate?.(8);
+        } else if (!this.reduced) {
+          // Hits in the learning swell shake less, matching their halved cost.
+          const learn = e.type === 'end' ? 1 : (e.learn ?? 1);
+          this.trauma = Math.max(this.trauma, e.type === 'end' ? 1 : Math.sqrt(5 / 9) * (.72 + .28 * learn));
           this.impactAt = this.clock;
           this.impactDirection = e.type === 'end' ? 0 : Math.PI + 0.26;
           globalThis.navigator?.vibrate?.(e.type === 'end' ? [45, 65, 95] : 24);
         }
-        this.burst(x, y, e.type === 'end' ? 15 : 10, 'water');
+        this.burst(x, y, e.type === 'end' ? 15 : e.soft ? 6 : 10, 'water');
+        if (e.soft) { this.play('drag'); return; }
         break;
       case 'comboBreak':
+        // The HUD ring flashes instead; a text pop here only collided with the next reward.
         this.perfects = 0;
-        if (e.label) this.popup({ ...e, x, y }, '', '#ffd4ba');
+        break;
+      case 'dive':
+        this.burst(x, y, 9, 'water');
+        if (this.divePops++ < 3) this.popup({ ...e, x, y }, '俯衝落浪', '#c9f3ff');
         break;
       case 'fish':
         this.burst(x, y, 4, 'water');
@@ -988,8 +1399,10 @@ class SurfFeedback {
         this.burst(x,y,18,'feather');this.play('milestone');break;
       case 'landmark':
       case 'milestone':
+        // The banner names the place; a second canvas label only overlapped the fish pops.
+        break;
       case 'gull':
-        this.popup({ ...e, x, y }, e.type === 'gull' ? '避開海鷗' : '續航', '#d9faff');
+        this.popup({ ...e, x, y }, '避開海鷗', '#d9faff');
         break;
     }
     this.play(e.type);
@@ -1055,94 +1468,90 @@ class SurfFeedback {
     const height = camera.height || ctx.canvas.clientHeight || ctx.canvas.height;
     ctx.save();
     ctx.lineCap = 'round';
+    // R4: spray streaks are batched into one stroke per color and fade step (eight at most) instead of a
+    // save/rotate/fill/restore per particle; feathers keep their own transform (they are few).
+    const streaks = this.streaks || (this.streaks = Array.from({ length: 8 }, () => []));
+    streaks.forEach(b => { b.length = 0; });
     for (const p of this.particles) {
       if (p.life <= 0) continue;
       const anchor = project(p.x, p.y);
       const x = anchor.x + p.dx;
       const y = anchor.y + p.dy;
       if (x < -16 || x > width + 16 || y < -16 || y > height + 16) continue;
-      ctx.globalAlpha = Math.min(1, p.life / (p.duration * 0.4));
-      ctx.save();
-      ctx.translate(x, y);
+      const alpha = Math.min(1, p.life / (p.duration * 0.4));
       if (p.kind === 'feather') {
+        ctx.globalAlpha = alpha;
+        ctx.save();
+        ctx.translate(x, y);
         ctx.rotate(p.spin);
         const stamp = this.featherStamp(ctx.canvas, p.color);
         if (stamp) ctx.drawImage(stamp, -p.size, -p.size * 2/3, p.size * 2, p.size * 4/3);
-        else {
-          ctx.fillStyle = p.color;
-          ctx.fillRect(-p.size, -1, 2 * p.size, 2);
-        }
+        ctx.restore();
       } else {
-        ctx.fillStyle = p.color;
-        ctx.rotate(Math.atan2(p.vy, p.vx));
-        ctx.fillRect(-Math.max(2.5, Math.hypot(p.vx, p.vy) * 0.028), -p.size / 2, p.size * 2.5, p.size);
+        const speed = Math.hypot(p.vx, p.vy) || 1, ux = p.vx / speed, uy = p.vy / speed;
+        const back = Math.max(2.5, speed * 0.028), front = p.size * 2.5 - back;
+        streaks[(p.color === '#84edf1' ? 4 : 0) + Math.min(3, Math.floor(alpha * 4))].push(x - ux * back, y - uy * back, x + ux * front, y + uy * front);
       }
-      ctx.restore();
     }
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = 2.1;
+    streaks.forEach((b, i) => {
+      if (!b.length) return;
+      ctx.beginPath();
+      for (let j = 0; j < b.length; j += 4) { ctx.moveTo(b[j], b[j + 1]); ctx.lineTo(b[j + 2], b[j + 3]); }
+      ctx.strokeStyle = i < 4 ? '#f9fff5' : '#84edf1';
+      ctx.globalAlpha = ((i % 4) + 1) / 4;
+      ctx.stroke();
+    });
+    ctx.globalAlpha = 1;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
-    const shown = this.popups.filter(p => p.life > 0).sort((a, b) => (b.duration - b.life) - (a.duration - a.life));
+    // R3 layout: the perfect rides with the bird (above it, drifting up-right), small pops start where
+    // they were earned, and every pop takes the first free 1-line slot so no two ever overlap.
+    const bird = camera.bird || { x: width * 0.28, y: height * 0.6 };
+    // Pops stay under the HUD, and under the place/tailwind banner while it is showing.
+    const minTop = Math.max(146, height * 0.17, camera.reserveTop || 0), maxBottom = Math.min(height - 58, camera.floor || height);
+    const shown = this.popups.filter(p => p.life > 0).sort((a, b) => (b.major - a.major) || (a.born - b.born));
+    // The bird itself is the first obstacle: no word is ever drawn over it.
+    const placed = [{ x: bird.x, y: bird.y - 4, w: 58, h: 46, bird: true }];
     for (const p of shown) {
-      const age = p.duration - p.life;
-      ctx.font = p.major?'900 26px system-ui, sans-serif':'800 18px system-ui, sans-serif';
-      const titleWidth=ctx.measureText(p.text).width;
-      let detailWidth=0;
-      if(p.major&&p.detail){
-        ctx.font='800 18px system-ui, sans-serif';detailWidth=ctx.measureText(p.detail).width+5;
-        ctx.font='900 26px system-ui, sans-serif';
-      }
-      const groupWidth=titleWidth+detailWidth;
-      const halfWidth = Math.min(width * 0.47, (groupWidth / 2 + 4) * p.size * 1.4);
-      if (p.sx === null) {
-        const fallback = { x: width * 0.28, y: height * 0.54 };
-        const a = Number.isFinite(p.x) && Number.isFinite(p.y) ? project(p.x, p.y) : fallback;
-        const right = a.x < width / 2;
-        p.sx = Math.min(width - halfWidth - 10, Math.max(halfWidth + 10, a.x + (right ? 1 : -1) * (halfWidth + 32)));
-        p.sy = Math.max(102, Math.min(height - 84, a.y - 43));
-        for (const other of shown) {
-          if (other === p || other.sx === null) continue;
-          // Leave room for two lines of text at the largest combo pop scale.
-          if (Math.abs(p.sx - other.sx) < halfWidth + 44 && Math.abs(p.sy - other.sy) < 88) p.sy = other.sy - 88;
+      const age = p.duration - p.life, u = Math.min(1, age / p.duration), ease = 1 - (1 - u) * (1 - u);
+      if (!p.img) this.bake(p, ctx);
+      const groupWidth = p.gw;
+      const pop = this.reduced ? 1 : 1 + 0.4 * Math.max(0, 1 - age / 0.08);
+      const scale = Math.min((width - 24) / groupWidth, p.size * pop);
+      const boxW = groupWidth * scale + 10, boxH = (p.major ? 40 : 22) * scale + 4, step = (p.major ? 44 : 24) * p.size + 2;
+      let cx, cy;
+      if (p.major) {
+        const lift = this.reduced ? 0 : ease;
+        cx = bird.x - 18 + 40 * lift + boxW / 2;
+        cy = bird.y - 66 - 36 * lift;
+        // Flying high: no room above the bird, so the word drops just below it instead.
+        if (cy - boxH / 2 < minTop) cy = bird.y + 64 + 30 * lift;
+      } else {
+        if (p.ax === null) {
+          const a = Number.isFinite(p.x) && Number.isFinite(p.y) ? project(p.x, p.y) : bird;
+          p.ax = a.x + 14; p.ay = a.y - 40;
         }
-        if (p.sy < 85) p.sy = Math.min(height - 80, a.y + 64);
+        cx = p.ax;
+        cy = p.ay - (this.reduced ? 0 : 30 * ease);
       }
-      const lift = this.reduced ? 0 : 36 * Math.min(1, age / 0.60);
-      const scale = Math.min((width-22)/groupWidth,p.size * (this.reduced ? 1 : 1 + 0.4 * Math.max(0, 1 - age / 0.08)));
-      // Keep the entire upcoming wave readable. The ocean pass already sampled this frame's surface.
-      const capTop=(camera.surfaceTop??height*.50)-22;
-      const capBottom=(camera.surfaceBottom??height*.70)+15;
-      const padTop=(p.major?16:12)*scale+3,padBelow=(p.major?17:p.detail?31:12)*scale+3;
-      const minHeader=Math.max(95,height*.19+49),maxFloor=height-53;
-      const belowMin=capBottom+padTop,belowMax=maxFloor-padBelow;
-      const aboveMin=minHeader+padTop,aboveMax=capTop-padBelow;
-      let y;
-      if(p.major&&belowMin<=belowMax){
-        y=Math.max(belowMin,Math.min(belowMax,height*.885-lift));
-      }else if(aboveMin<=aboveMax){
-        y=Math.max(aboveMin,Math.min(aboveMax,Math.min(p.sy,aboveMax)-lift));
-      }else y=Math.max(belowMin,Math.min(belowMax,p.sy-lift));
-      const x=Math.max(groupWidth*.5*scale+8,Math.min(width-8-groupWidth*.5*scale,p.sx));
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.scale(scale, scale);
+      cx = Math.max(boxW / 2 + 6, Math.min(width - boxW / 2 - 6, cx));
+      // Lines to try, alternating above and below the spot where the pop was earned.
+      const lines = [0, 1, -1, 2, -2, 3, -3];
+      const at = slot => Math.max(minTop + boxH / 2, Math.min(maxBottom - boxH / 2, cy - lines[slot] * step));
+      let y = at(p.slot);
+      const hits = yy => placed.some(r => Math.abs(r.x - cx) < (r.w + boxW) / 2 + 2 && Math.abs(r.y - yy) < (r.h + boxH) / 2 + 2);
+      while (p.slot < lines.length - 1 && hits(y)) { p.slot++; y = at(p.slot); }
+      // Never overlap: a small pop with no free line waits (invisible) until one clears.
+      if (!p.major && hits(y)) continue;
+      placed.push({ x: cx, y, w: boxW, h: boxH, major: p.major });
       ctx.globalAlpha = Math.min(1, p.life / 0.22);
-      ctx.lineWidth = 3.5;
-      ctx.strokeStyle = p.major?'#56390e':'#17383a';
-      ctx.fillStyle = p.color;
-      const maxWidth = (width - 20) / scale;
-      const titleX=p.major?-detailWidth/2:0;
-      ctx.strokeText(p.text, titleX, 0, maxWidth);
-      ctx.fillText(p.text, titleX, 0, maxWidth);
-      if (p.detail) {
-        ctx.font = p.major?'800 18px system-ui, sans-serif':'750 15px system-ui, sans-serif';
-        ctx.fillStyle = '#ffffff';
-        const detailX=p.major?(titleWidth+5)/2:0,detailY=p.major?1:18;
-        ctx.strokeText(p.detail, detailX, detailY);
-        ctx.fillText(p.detail, detailX, detailY);
-      }
-      ctx.restore();
+      ctx.drawImage(p.img, cx - p.imgW * scale / 2, y - p.imgH * scale / 2, p.imgW * scale, p.imgH * scale);
+      ctx.globalAlpha = 1;
     }
+    this.layout = placed.filter(r => !r.bird);
     ctx.restore();
   }
 }
@@ -1155,11 +1564,14 @@ const canvas=$('sea'),ctx=canvas.getContext('2d',{alpha:false});
 const bitmaps={};
 const paths={
   harbor:'../travel/assets/wipe/harbor_morning.jpg',
+  sunset:'../travel/assets/wipe/harbor_sunset.jpg',
   islet:'../games/assets/stack/lm_islet.webp',
+  lighthouse:'../games/assets/stack/lm_lighthouse.webp',
   glide:'../games/pounce/assets/kite_glide.webp',
   pounce:'../games/pounce/assets/kite_pounce.webp',
   fish:'../photo/assets/fish_small_v2.webp',
-  face:'../games/pounce/assets/kite_hurt.webp'
+  face:'../games/pounce/assets/kite_hurt.webp',
+  cheer:'../games/pounce/assets/kite_face_cheer.webp'
 };
 for(const [key,src] of Object.entries(paths)){
   const img=new Image();bitmaps[key]=img;img.onload=()=>{if(ready)paint()};img.src=src;
@@ -1171,11 +1583,95 @@ function localRead(key,def){try{const v=localStorage.getItem(key);return v===nul
 function localWrite(key,v){try{localStorage.setItem(key,JSON.stringify(v))}catch{}}
 let day=today(),run=new SurfRun(day),mode='intro',paused=false,ready=false;
 let w=390,h=844,dpr=1,renderClock=0,deathAge=0,lastFrame=0,activePointer=null;
-let bannerUntil=0,noteUntil=0,note='',best=0,bestM=0,previousBest=0;
+let bannerUntil=0,noteUntil=0,note='',best=0,bestM=0,previousBest=0,bankNoted=false,lastCam=null,hudAt=-1;
+// R5 auto quality: median work per frame (update + render) in 2 s windows, not the frame interval (a steady 30 Hz
+// with light frames is fine). 2 slow windows (> 14 ms) step 1.5 → 1.25 → 1; 5 easy windows (< 5 ms at ~60 fps) step
+// back up; a climb that falls back within 60 s doubles that wait (up to 3 min), so a borderline phone does not flap.
+let dprCap=1.5,qT=0,qW=[],qG=[],qSlow=0,qGood=0,qNeed=5,qUp=-99;const fixedQ=new URLSearchParams(location.search).has('hq');
+function quality(gap,work){
+  if(fixedQ||mode!=='play'||!(gap>0))return;
+  qT+=gap;qW.push(work);qG.push(gap);if(qT<2000)return;
+  const md=a=>a.sort((x,y)=>x-y)[a.length>>1],steady=qG.filter(g=>g>30&&g<36.7).length/qG.length,mw=md(qW),mg=md(qG);
+  const slow=mw>14||mg>28&&steady<.5,good=mw<5&&mg<20;qT=0;qW=[];qG=[];
+  qSlow=slow?qSlow+1:0;qGood=good?qGood+1:0;
+  if(qSlow>=2&&dprCap>1){qSlow=0;if(renderClock-qUp<60)qNeed=Math.min(90,qNeed*2);dprCap=dprCap>1.25?1.25:1;refreshSize()}
+  else if(qGood>=qNeed&&dprCap<1.5){qGood=0;qUp=renderClock;dprCap=dprCap<1.25?1.25:1.5;refreshSize()}
+}
 let flagM=0,recordPassed=false,weatherUntil=0;
+// R3 coaching state: one plain-language reason per failure, a lit downhill while learning, and an air-dive tip.
+let noteTeach=false,taught=new Set(),plays=0,ringBrokeUntil=0,nearHints=0,flashAt=-9;
+let totalDives=Math.max(0,Number(localRead('surf.dives.v1',0))||0),naturalFevers=0;
+let stamps=localRead('surf.stamps.v1',{}),freshStamps=[];
+if(!stamps||typeof stamps!=='object'||Array.isArray(stamps))stamps={};
+const TEACH={
+  '下坡沒按住':['下坡沒按住，被浪拖慢','下坡沒按住，被浪拖慢了\n下坡就按住，到金點放手'],
+  '壓過浪谷':['按太久，撞上浪頭','按太久，撞上下一道浪頭\n過了金點就要放手'],
+  '連續撞浪，放手！':['連續撞浪，放手！','一直按著會連續撞浪\n放手，讓小鳶飛起來'],
+  '撞浪':['空中按著，撞進上坡','空中按住會往下衝，撞進上坡了\n俯衝要對準下坡'],
+  '撞上碎浪':['碎浪要放手滑過','白色碎浪不能壓\n經過碎浪時要放手']
+};
+// R4 long-term goals: a one-line Keelung fact per landmark stamp, gold stamps, a Tiny Wings-style rank with three
+// missions per level (one level per run at most), ribbon colors unlocked by rank, an all-time record and a day streak.
+const FACTS={
+  '八斗子':'原本是座離島，日治時期為了蓋火力發電廠填平海溝，才和本島相連。',
+  '潮境':'潮境公園原本是垃圾掩埋場，1992 年封場後整治成海邊公園。',
+  '望海巷':'2021 年啟用的跨海景觀橋，從八斗子車站走過去就到潮境公園。',
+  '和平島':'1626 年西班牙人登陸基隆，在和平島蓋了聖薩爾瓦多城。',
+  '基隆嶼':'海底火山噴發形成的小島，最高 182 公尺，島上有黑白燈塔。',
+  '正濱漁港':'北台灣第一座現代化漁港；岸邊彩色屋在 2018 年完成上色。',
+  '仙洞':'仙洞巖的牆和天花板都是天然海蝕洞，有「基隆小敦煌」之稱。',
+  '外木山':'外木山海岸是基隆市僅存最長的天然海岸。',
+  '大武崙':'大武崙砲台現在的樣子在日治時期完成，站上去能遠眺基隆嶼。',
+  '湖海灣':'在外木山海岸的盡頭，旁邊的海景步道可以一路走到新北市。'
+};
+const RANKS=['見習小鳶','港口雛鳥','浪尖學徒','八斗子飛手','潮境巡浪員','望海巷常客','和平島飛手','基隆嶼巡航員','雨都飛行士','北海岸浪人','東北角風神','雞籠傳說'];
+const MISSIONS=[
+  [['perf',5],['reach',1],['fish',15]],[['combo',3],['fever',1],['dist',1000]],[['perf',15],['time',90],['dive',1]],
+  [['reach',2],['combo',5],['fish',50]],[['fever',3],['dist',2000],['gold',1]],[['perf',40],['dive',5],['time',150]],
+  [['reach',4],['combo',8],['fever',5]],[['dist',3500],['gold',3],['fish',150]],[['perf',80],['dive',20],['combo',12]],
+  [['reach',7],['fever',12],['time',240]],[['dist',6000],['gold',4],['combo',18]],[['reach',11],['perf',160],['dive',60]]
+];
+const RIBBONS=[['無',null],['晨光橘',['#ffb36b','#ffe2ad']],['漁港彩虹',['#e7a07b','#7fb0b6']],['雨都藍',['#7fd3ff','#e3f7ff']],['追風金',['#ffd75e','#fff3b8']]];
+function rankName(lv){return lv<=12?RANKS[lv-1]:'雨都追風王 ★'+(lv-12)}
+function missionsFor(lv){if(lv<=12)return MISSIONS[lv-1];const k=lv-12;return [['dist',6000+500*k],['perf',150+10*k],['combo',18+k]]}
+function placeName(i){const p=run.landmarkAt(i);return p.name+(p.lap>1?'（第 '+p.lap+' 圈）':'')}
+function missionText([type,n]){return {perf:'一局完美 '+n+' 次',combo:'連續完美 '+n+' 次',fever:'一局順風 '+n+' 次',fish:'一局吃到 '+n+' 尾飛魚',
+  dive:'一局俯衝落浪 '+n+' 次',dist:'一局飛到 '+fmt(n)+' m',time:'一局撐過 '+n+' 秒',reach:'抵達'+placeName(n),gold:'零失誤抵達地標 '+n+' 次'}[type]}
+function missionValue(type){return {perf:run.perfects-run.demoPerfects,combo:run.maxCombo,fever:runFevers,fish:run.fishCount,dive:run.dives,
+  dist:Math.floor(run.distance),time:Math.floor(run.realTime),reach:run.checkpoint,gold:runGold}[type]}
+let rank=localRead('surf.rank.v1',{lv:1,done:[0,0,0]});
+if(!rank||!(rank.lv>=1)||!Array.isArray(rank.done))rank={lv:1,done:[0,0,0]};
+let gold=localRead('surf.gold.v1',{});if(!gold||typeof gold!=='object'||Array.isArray(gold))gold={};
+let ribbon=Math.max(0,Number(localRead('surf.ribbon.v1',0))||0);
+let marks=[],runFevers=0,runGold=0,missionQueue=[],doneThisRun=[],weatherPrio=0,noteAt=0,lastDragNote=-20,tapTeach=0,lastTapTeach=-20,finger=false;
+function ribbonsOpen(){return RIBBONS.filter((r,i)=>i===0||rank.lv>=i*3).length}
+function checkMissions(){
+  if(mode!=='play')return;
+  missionsFor(rank.lv).forEach((m,i)=>{
+    if(rank.done[i]||missionValue(m[0])<m[1])return;
+    rank.done[i]=1;doneThisRun.push(i);localWrite('surf.rank.v1',rank);missionQueue.push('任務完成！　'+missionText(m));
+  });
+  if(missionQueue.length&&bannerUntil<=renderClock)announce(missionQueue.shift(),1.6,true,true);
+}
+function weather(text,seconds,prio=1){
+  // Priority: a record beats "tailwind over", so the best moment of the run is never overwritten.
+  if(weatherUntil>renderClock&&weatherPrio>prio)return;
+  put('weatherNote','text',text);weatherUntil=renderClock+seconds;weatherPrio=prio;
+}
+function say(text,seconds,teach=false){note=text;noteUntil=renderClock+seconds;noteTeach=teach;noteAt=renderClock}
+function teaching(){return noteTeach&&noteUntil>renderClock}
+function guideOn(){return mode==='play'&&run.time<40&&run.perfects<3}
+const hudCache=new Map();
+function put(id,key,value){
+  // Write the HUD only when a value changes; rewriting identical text every frame forced a relayout.
+  const k=id+key;if(hudCache.get(k)===value)return;hudCache.set(k,value);
+  const el=$(id);
+  if(key==='text')el.textContent=value;else if(key==='hidden')el.hidden=value;
+  else if(key[0]==='-')el.style.setProperty(key,value);else if(key[0]==='.')el.classList.toggle(key.slice(1),value);
+  else el.style[key]=value;
+}
 let sound=localRead('surf.audio.v1',true)!==false;
 let reduced=localRead('surf.reduced.v1',matchMedia('(prefers-reduced-motion: reduce)').matches)===true;
-const debug=new URLSearchParams(location.search).has('debug');
 const clamp=(value,lo,hi)=>Math.max(lo,Math.min(hi,value));
 function camera(){
   return run.viewGeometry(w,h);
@@ -1185,7 +1681,7 @@ function project(x,y,c=camera()){
   return {x:c.ax+dx,y:c.base+y*c.sy-dx*c.tilt};
 }
 function refreshSize(){
-  const r=canvas.getBoundingClientRect();w=r.width||390;h=r.height||844;dpr=Math.min(1.5,window.devicePixelRatio||1);
+  const r=canvas.getBoundingClientRect();w=r.width||390;h=r.height||844;dpr=Math.min(dprCap,window.devicePixelRatio||1);
   canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
   if(ready)paint();
 }
@@ -1206,79 +1702,82 @@ function visibility(){
   $('intro').hidden=mode!=='intro';$('result').hidden=mode!=='result';
   $('top').hidden=mode==='intro'||mode==='result';$('scorefoot').hidden=mode!=='play'||paused;
   $('pause').hidden=mode!=='play'||paused;$('pauseLayer').hidden=!paused;
-  if(mode!=='play'||paused){$('hint').hidden=true;$('landmark').hidden=true}
+  if(mode!=='play'||paused){put('hint','hidden',true);put('landmark','hidden',true)}
 }
 function flag(c){
   if(!flagM||mode!=='play')return;
   const x=flagM*SURF.pxPerM;
   if(Math.abs(x-run.x)>1300)return;
   const p=project(x,run.wave(x).y,c);
-  if(p.x<4||p.x>w-4||Math.abs(p.x-c.ax)<24)return;
+  if(p.x<4||p.x>w-4||Math.abs(p.x-c.ax)<44)return;
   ctx.save();ctx.lineWidth=2;ctx.strokeStyle='#294852';ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x,p.y-37);ctx.stroke();
   ctx.fillStyle='#ffd47c';ctx.fillRect(p.x,p.y-37,36,16);
   ctx.fillStyle='#193c43';ctx.font='bold 10px system-ui';ctx.fillText('最佳',p.x+6,p.y-25);ctx.restore();
 }
 function freshHint(){
-  if(mode!=='play'||paused||run.time>11)return '';
-  if(run.perfects>0&&run.time>5)return '';
+  if(mode!=='play'||paused||!guideOn())return '';
   const ww=run.wave(run.x),t=(ww.valleyX-run.x)/Math.max(1,run.vx);
-  if(run.held&&t<.25&&t>-.12)return '現在放手　↗';
-  if(run.held)return '到亮點放手　↗';
-  return run.onWater?'下坡按住　↓':'放手滑翔';
+  if(run.held&&t<.25&&t>-.14)return '現在放手　↗';
+  if(run.held)return '到金點放手　↗';
+  if(!run.onWater&&!run.skimming)return '放手滑翔';
+  return run.x<ww.valleyX?'下坡按住　↓':'等下一個下坡再按';
+}
+function diveGuide(c,p){
+  // R5 air-dive lesson: arrow from the bird to where a press now lands, until touchdown.
+  const q=run.cue;if(!q||mode!=='play')return;
+  const to=p(q.x,run.wave(q.x).y),from=p(run.x,run.y),mx=(from.x+to.x)/2,ty=to.y-10,tw=run.wave(q.x);
+  ctx.save();ctx.beginPath();
+  for(let x=q.x;x<=tw.valleyX;x+=10){const s=p(x,run.wave(x).y);if(x===q.x)ctx.moveTo(s.x,s.y);else ctx.lineTo(s.x,s.y)}
+  ctx.lineCap='round';ctx.strokeStyle='rgba(255,214,110,.75)';ctx.lineWidth=7;ctx.stroke();ctx.strokeStyle='#fff6cf';ctx.lineWidth=2.2;ctx.stroke();
+  ctx.setLineDash([7,6]);ctx.lineDashOffset=-renderClock*40;ctx.lineWidth=3;ctx.strokeStyle='rgba(255,236,160,.95)';
+  ctx.beginPath();ctx.moveTo(from.x+10,from.y+8);ctx.quadraticCurveTo(mx,from.y+8,to.x,ty);ctx.stroke();ctx.setLineDash([]);
+  ctx.font='800 15px system-ui, sans-serif';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='#123f48';ctx.fillStyle='#ffe7a1';
+  const t=run.held?'俯衝！':'按住 ↓';ctx.strokeText(t,to.x,to.y+24);ctx.fillText(t,to.x,to.y+24);
+  ctx.translate(to.x,ty);ctx.rotate(Math.atan2(ty-from.y-8,to.x-mx));ctx.beginPath();ctx.moveTo(5,0);ctx.lineTo(-9,-7);ctx.lineTo(-9,7);ctx.closePath();ctx.fill();
+  ctx.restore();
 }
 function hud(){
-  $('distance').textContent=fmt(run.distance);$('best').textContent=fmt(Math.max(bestM,run.distance));$('score').textContent=fmt(run.score);
-  $('bestbox').classList.toggle('near',flagM>0&&run.distance>=.9*flagM);
-  $('rainvalue').textContent=(run.rainGap>10?Math.floor(run.rainGap):run.rainGap.toFixed(1))+' 秒';
+  // R4: running numbers (distance, score, rain gap, ring) refresh at 10 Hz. Rewriting them every frame cost a
+  // style, layout and paint pass per frame; state changes (hint, banners, tailwind) still apply at once.
+  const tick=renderClock-hudAt>=.1||renderClock<hudAt;
+  if(tick){hudAt=renderClock;
+  put('distance','text',fmt(run.distance));put('best','text',bestM>0?fmt(Math.max(bestM,run.distance)):'—');put('bestbox','.none',!(bestM>0));put('score','text',fmt(run.score));
+  put('rainvalue','text',(run.rainGap>10?Math.floor(run.rainGap):run.rainGap.toFixed(1))+' 秒');
+  put('rainfill','width',clamp(Math.round(run.rainGap*10),0,100)+'%');
+  put('ring','--p',String(Math.round(clamp((run.fever>0?run.fever/6:run.comboRatio)||0,0,1)*60)/60));}
+  put('bestbox','.near',flagM>0&&run.distance>=.9*flagM);
   const margin=run.vx-run.stormSpeed();
-  $('raintrend').textContent=margin< -12?'雨距縮短 ↘':margin>20?'雨距拉開 ↗':'雨距';
-  $('rainfill').style.width=clamp(run.rainGap*10,0,100)+'%';
-  $('rainfill').style.background=run.rainGap<2.5?'#ff9878':'#a4e4d4';
-  const ratio=run.fever>0?run.fever/6:run.comboRatio;
-  $('ring').style.setProperty('--p',String(clamp(ratio||0,0,1)));
-  $('mult').textContent='×'+run.multiplier();
-  $('game').classList.toggle('fever',mode==='play'&&run.fever>0);
-  $('combotext').textContent=run.fever>0?'順風 '+Math.ceil(run.fever)+'s':(run.combo?'連續 '+run.combo:'連續完美');
+  // R4: past 30 s the front is held at 7 s; flying faster than it is banked as score.
+  put('raintrend','text',run.banking?'甩開雨幕 +分':margin< -12?'雨距縮短 ↘':margin>20?'雨距拉開 ↗':'雨距');
+  put('rainrow','.bank',run.banking);
+  put('rainfill','background',run.rainGap<2.5?'#ff9878':'#a4e4d4');
+  put('ring','.broke',ringBrokeUntil>renderClock);
+  put('mult','text',run.fever>0?'風':'×'+run.multiplier());
+  put('game','.fever',mode==='play'&&run.fever>0);
+  put('combotext','text',run.fever>0?'順風 '+Math.ceil(run.fever)+'s':(run.combo?'連續 '+run.combo:'連續完美'));
   const tip=noteUntil>renderClock?note:freshHint();
-  $('hint').hidden=!tip||mode!=='play'||paused;$('hint').textContent=tip;
-  $('landmark').hidden=bannerUntil<=renderClock||mode!=='play'||paused;
+  put('hint','hidden',!tip||mode!=='play'||paused);put('hint','text',tip);put('hint','.teach',teaching());put('hint','.low',guideOn());
+  checkMissions();
+  put('landmark','hidden',bannerUntil<=renderClock||mode!=='play'||paused);
   const gust=run.time>=60&&Math.sin(run.time*.34)>.84;
-  if(weatherUntil<=renderClock&&gust)$('weatherNote').textContent='海上陣風　↗';
-  $('weatherNote').hidden=(!gust&&weatherUntil<=renderClock)||mode!=='play'||paused;
-}
-function drawContactGuides(c,p){
-  if(!debug||mode!=='play')return;
-  ctx.save();ctx.lineWidth=1.5;ctx.setLineDash([4,3]);
-  for(const [kind,targets] of [['fish',run.time>=10?run.fish:[]],['gull',run.time>=120?run.gulls:[]]]){
-    const shape=run.contactShape(kind);ctx.strokeStyle=kind==='fish'?'#ffef93':'#ff8d6f';
-    for(const target of targets){
-      const center=p(target.x,target.y);
-      if(!target.active||center.x< -60||center.x>c.w+60)continue;
-      ctx.beginPath();
-      for(let i=0;i<=40;i++){
-        const angle=i*Math.PI/20,dx=shape.rx*Math.cos(angle),dy=shape.ry*Math.sin(angle);
-        const q=p(target.x+dx/shape.sx,target.y+(dy+dx*shape.tilt)/shape.sy);
-        if(!i)ctx.moveTo(q.x,q.y);else ctx.lineTo(q.x,q.y);
-      }
-      ctx.stroke();
-      if(kind==='fish'&&run.fever&&shape.magnetWorld){
-        ctx.beginPath();
-        for(let i=0;i<=40;i++){
-          const a=i*Math.PI/20,q=p(target.x+Math.cos(a)*shape.magnetWorld,target.y+Math.sin(a)*shape.magnetWorld);
-          if(!i)ctx.moveTo(q.x,q.y);else ctx.lineTo(q.x,q.y);
-        }
-        ctx.stroke();
-      }
-    }
-  }
-  const bird=p(run.x,run.y);ctx.fillStyle='#ffec92';ctx.beginPath();ctx.arc(bird.x,bird.y,2.5,0,2*Math.PI);ctx.fill();ctx.restore();
+  if(weatherUntil<=renderClock&&gust)put('weatherNote','text','海上陣風　↗');
+  if(run.banking&&!bankNoted){bankNoted=true;weather('雨幕追上來了：甩開的雨距換成分數',2.2,1)}
+  put('weatherNote','hidden',(!gust&&weatherUntil<=renderClock)||mode!=='play'||paused);
 }
 function paint(){
   const c=camera(),move=feedback.shake(),p=(x,y)=>project(x,y,c);
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.save();
   if(mode!=='intro')ctx.translate(move.x,move.y);
-  paintScene(ctx,run,renderClock,mode,c,p,bitmaps,run.held,reduced,feedback,deathAge);
-  drawContactGuides(c,p);
+  c.ribbon=RIBBONS[ribbon%ribbonsOpen()][1];c.marks=marks;c.now=renderClock;c.lite=dprCap<1.5;c.flash=renderClock-flashAt;lastCam=c;
+  paintScene(ctx,run,renderClock,mode,c,p,bitmaps,run.held,reduced,feedback,deathAge,guideOn()?(plays<=1?2:1):0);
+  diveGuide(c,p);
+  if(mode==='play'&&run.demoWave>=0){
+    // R4 demonstration hold: a pulsing "finger" ring on the bird while it keeps the dive to the gold dot.
+    const b=p(run.x,run.y),u=(renderClock*2.2)%1;
+    ctx.save();ctx.beginPath();ctx.arc(b.x,b.y-2,26+u*16,0,Math.PI*2);ctx.strokeStyle='rgba(255,226,140,'+(1-u)*.9+')';ctx.lineWidth=3;ctx.stroke();
+    ctx.font='800 14px system-ui, sans-serif';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='#123f48';ctx.fillStyle='#ffe7a1';
+    ctx.strokeText('按住中…',b.x+4,b.y-40);ctx.fillText('按住中…',b.x+4,b.y-40);ctx.restore();
+  }
   if(mode==='dying'&&!reduced){
     const phase=deathAge%0.20;
     if(phase<.10){
@@ -1286,65 +1785,165 @@ function paint(){
       ctx.strokeStyle='rgba(235,250,255,'+(1-phase*9)+')';ctx.lineWidth=2.5;ctx.stroke();
     }
   }
-  flag(c);feedback.draw(ctx,p,c);ctx.restore();
+  // R4: pops also stay above the hint box (a long mission banner or a low hint box used to be overlapped).
+  c.floor=mode==='play'&&(noteUntil>renderClock||freshHint())?h*(guideOn()?.91:.81)-(teaching()?70:40):h;
+  c.bird=p(run.x,run.y);c.reserveTop=mode==='play'&&bannerUntil>renderClock?bannerBottom+6:0;flag(c);feedback.draw(ctx,p,c);ctx.restore();
 }
-function announce(msg,seconds=1.5,tailwind=false){$('landmark').textContent=msg;$('landmark').classList.toggle('tailwind',tailwind);bannerUntil=renderClock+seconds}
+let bannerBottom=0;
+// R4 (F21): the big moments show the bird's cheering face in the banner.
+function announce(msg,seconds=1.5,tailwind=false,cheer=false){put('landmark','text',msg);put('landmark','.tailwind',tailwind);put('landmark','.cheer',cheer);bannerUntil=renderClock+seconds;put('landmark','hidden',false);bannerBottom=h*.19+$('landmark').offsetHeight}
+function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
+function fillStamps(box,factBox,onlyNew){
+  box.replaceChildren();factBox.replaceChildren();
+  for(let i=1;i<=10;i++){
+    const name=run.landmarkAt(i).name,has=!!stamps[name],isGold=!!gold[name];
+    box.append(el('span',!has?'missing':freshStamps.includes(name)?'new':isGold?'gold':'',has?(isGold?'★':'')+name:'？？？'));
+    if(has&&(!onlyNew||freshStamps.includes(name))){const f=el('span','fact');f.append(el('b','',name+'　'),FACTS[name]||'');factBox.append(f)}
+  }
+  if(!Object.keys(stamps).length)box.append(el('br'),'600 m 抵達八斗子，取得第一枚地標章。');
+  else if(!onlyNew)box.append(el('br'),'★ 金章：抵達前 600 m 沒撞浪、沒被拖慢');
+}
+function stampCount(){return '地標圖鑑 '+Object.keys(stamps).length+'／10　・　金章 '+Object.keys(gold).length+'／10'}
 function finish(){
   if(mode==='dying'||mode==='result')return;
-  mode='dying';deathAge=0;activePointer=null;visibility();
+  checkMissions();missionQueue=[];
+  mode='dying';deathAge=0;activePointer=null;finger=false;visibility();feedback.clearPopups();noteUntil=0;
+  totalDives+=run.dives;localWrite('surf.dives.v1',Math.min(99,totalDives));
   records();previousBest=best;best=Math.max(best,run.score);bestM=Math.max(bestM,Math.floor(run.distance));
   localWrite('surf.best.v2.'+day,{score:best,distance:bestM});
+  const all=localRead('surf.alltime.v1',{}),allBefore=Math.max(0,Number(all?.m)||0),allM=Math.max(allBefore,Math.floor(run.distance));
+  localWrite('surf.alltime.v1',{m:allM,score:Math.max(Number(all?.score)||0,run.score)});
   $('stamp').textContent='叁肆行・'+day.slice(5).replace('-','／')+' 航行紀錄';$('finalscore').textContent=fmt(run.score);
   $('survived').textContent=run.realTime.toFixed(1);$('flown').textContent=fmt(run.distance);$('caught').textContent=run.fishCount;
-  $('perfectcount').textContent=run.perfects;$('record').textContent='今日最佳 '+fmt(best)+' 分'+(run.score>previousBest?'　・　刷新紀錄':'');
+  // R4: one unit per line (the HUD says "today's furthest" in m, so the card leads with m too).
+  $('perfectcount').textContent=run.perfects-run.demoPerfects;$('record').textContent='今日最遠 '+fmt(bestM)+' m　・　最高 '+fmt(best)+' 分'+(run.score>previousBest?'\n刷新今日紀錄':'');
   $('record').classList.toggle('fresh',run.score>previousBest);
-  const point=run.checkpoint?run.landmarkAt(run.checkpoint):null;
-  $('furthest').textContent=point?'最遠到 '+point.name+'　・　第 '+point.lap+' 圈':'這次從叁肆行啟航';
-  const count=Math.min(10,Math.floor(bestM/600));$('route').open=false;$('stamps').replaceChildren();
-  if(!count)$('stamps').textContent='600 m 抵達八斗子，取得第一枚地標章。';
-  for(let i=1;i<=count;i++){const tag=document.createElement('span');tag.textContent=run.landmarkAt(i).name;$('stamps').append(tag)}
-  $('advice').textContent=run.perfects<3?'下次瞄準浪谷金點放手。':'下一站　'+run.landmarkAt(run.checkpoint+1).name+'　・　再飛 '+Math.ceil((run.checkpoint+1)*600-run.distance)+' m';
+  $('reach').textContent=(run.checkpoint?'最遠到 '+placeName(run.checkpoint):'這次從叁肆行啟航')+'　・　歷史最遠 '+fmt(allM)+' m'+(allBefore&&allM>allBefore?'（新）':'');
+  // Missions: shown after every run with this run's progress; finishing all three moves up one rank (one per run).
+  const lv=rank.lv,ms=missionsFor(lv),log=$('log');log.replaceChildren(el('b','','航海任務　Lv '+lv+'　'+rankName(lv)));
+  ms.forEach((m,i)=>{const done=rank.done[i],now=doneThisRun.includes(i);
+    log.append(el('br'),el('span',done?'ok':'todo',(done?'✓ ':'○ ')+missionText(m)+(done?(now?'　本局完成':''):'　本局 '+fmt(Math.min(missionValue(m[0]),m[1]))+'／'+fmt(m[1]))))});
+  if(rank.done.every(Boolean)){
+    const openBefore=ribbonsOpen();rank={lv:lv+1,done:[0,0,0]};localWrite('surf.rank.v1',rank);
+    log.append(el('br'),el('span','up','升級！　Lv '+rank.lv+'　'+rankName(rank.lv)));
+    if(ribbonsOpen()>openBefore){ribbon=ribbonsOpen()-1;localWrite('surf.ribbon.v1',ribbon);log.append(el('br'),el('span','up','解鎖小鳶尾帶「'+RIBBONS[ribbon][0]+'」'))}
+    log.append(el('br'),el('span','todo','下一組：'+missionsFor(rank.lv).map(missionText).join('、')));
+  }
+  $('furthest').textContent=stampCount();$('route').open=freshStamps.length>0;fillStamps($('stamps'),$('facts'),true);
+  $('newfact').replaceChildren(...$('facts').childNodes);$('newfact').hidden=!freshStamps.length;
+  const nextStop=run.landmarkAt(run.checkpoint+1);
+  $('advice').textContent=run.perfects-run.demoPerfects<3?'亮起的下坡按住，到浪谷金點放手。':'下一站　'+nextStop.name+(nextStop.lap>1?'（第 '+nextStop.lap+' 圈）':'')+'　・　再飛 '+Math.ceil((run.checkpoint+1)*600-run.distance)+' m';
+}
+function openBook(show){
+  $('book').hidden=!show;$('tools').hidden=show;if(!show)return;
+  const lv=rank.lv,log=$('booklog');$('bookrank').textContent='Lv '+lv+'　'+rankName(lv);
+  log.replaceChildren(el('b','','本級任務：三個都完成就升級'));
+  missionsFor(lv).forEach((m,i)=>log.append(el('br'),el('span',rank.done[i]?'ok':'todo',(rank.done[i]?'✓ ':'○ ')+missionText(m))));
+  const d=localRead('surf.days.v1',{}),all=localRead('surf.alltime.v1',{});
+  $('bookstreak').textContent='連續出航 '+Math.max(1,Number(d?.streak)||1)+' 天　・　歷史最遠 '+fmt(Number(all?.m)||0)+' m';
+  $('bookcount').textContent=stampCount();fillStamps($('bookstamps'),$('bookfacts'),false);
+  const n=ribbonsOpen(),btn=el('button','tool',n>1?'小鳶尾帶：'+RIBBONS[ribbon%n][0]+'　換一條':'小鳶尾帶：Lv 3 解鎖第一條');
+  btn.style.cssText='color:#153f49;background:#f6e6bd;border-color:#c9a86a';btn.onclick=()=>{ribbon=(ribbon+1)%Math.max(1,ribbonsOpen());localWrite('surf.ribbon.v1',ribbon);openBook(true)};
+  $('bookribbon').replaceChildren(btn);
 }
 function events(){
   for(const e of run.events.splice(0)){
     feedback.event(e,run);
-    if(e.type==='release'&&run.time<20){note=e.label;noteUntil=renderClock+.55}
-    if(e.type==='crash'){
-      note=e.label.includes('沒蓄力')?'下坡按住，再到谷底放手':e.label.includes('放手')?e.label:'放手！　'+e.label;
-      noteUntil=renderClock+1.05;
+    if(e.type==='release'){
+      // R4: a short tap far above the gold dot is the "tap instead of hold" misreading: say so plainly (max 3 per run).
+      if(e.tap&&e.delta<-.3&&plays<=5&&tapTeach<3&&renderClock-lastTapTeach>=8){
+        tapTeach++;lastTapTeach=renderClock;say('要一直按著，不是點一下\n按住到金點才放手　↗',2.2,true);
+      }else if(e.near&&plays<=5&&nearHints<3&&run.time<30&&!teaching()){
+        // R5 (GPT P1-1): which way to adjust.
+        nearHints++;flashAt=renderClock;say(e.delta<0?'放早了・再晚一點':'放晚了・再早一點',.9);
+      }else if(run.time<20&&!teaching())say(e.label,.55);
     }
-    if(e.type==='fever')announce('順風！　6 秒',1.35,true);
-    if(e.type==='feverEnd'){$('weatherNote').textContent='順風結束　飛越 '+fmt(e.value)+' m';weatherUntil=renderClock+1.3}
-    if(e.type==='landmark')announce(e.label+(e.reward==='badge'?'　金章 +300':'　雨距 +4 秒'),1.7);
+    if(e.type==='demo'){tapTeach++;lastTapTeach=renderClock;say('要一直按著，不是點一下\n小鳶示範：按住到金點才放手　↗',2.6,true)}
+    if(e.type==='crash'){
+      // Every failure names its cause and the fix; the first of each kind gets the full sentence.
+      const key=e.repeat&&e.label==='壓過浪谷'?'repeat':e.label;
+      const lines=key==='repeat'?['按太久，連續撞浪頭','按太久，連續撞浪頭\n下坡按住，過了金點就放手']:TEACH[e.label]||[e.label,e.label];
+      const teach=!taught.has(key)&&(plays<=3||run.time<45);
+      taught.add(key);
+      if(e.soft&&!teach&&renderClock-lastDragNote<10){
+        // R4: after the lesson, a drag is a splash, a dull "pff" and a small label, not a sentence every few seconds.
+        feedback.popup({...e,x:e.x,y:e.y,value:0,label:'拖慢'},'拖慢','#cfe6e3');
+      }else{say(teach?lines[1]:lines[0],teach?2.4:1.05,teach);if(e.soft)lastDragNote=renderClock}
+    }
+    if(e.type==='perfect'){
+      marks.push({x:e.x,t:renderClock});if(marks.length>8)marks.shift();
+      // R4: a lesson still on screen gives way to the reward (it has been read for 1.2 s).
+      if(teaching()&&renderClock-noteAt>=1.2)noteUntil=Math.min(noteUntil,renderClock+.3);
+      if(e.demo)say('就是這樣！\n一直按著，到金點才放手',2.0,true);
+    }
+    if(e.type==='comboBreak')ringBrokeUntil=renderClock+.5;
+    if(e.type==='milestone')announce('出港！　前往八斗子　雨距 +1 秒',1.6);
+    if(e.type==='cue')say('空中按住，往下衝！\n貼著下坡落水　↓',3,true);
+    if(e.type==='cueMiss')say(run.diveTeach>0?'差一點！下一個下坡再試一次':'',run.diveTeach>0?1.2:0);
+    if(e.type==='dive'&&run.dives===1&&totalDives<3)say('俯衝落浪！\n貼著下坡落水，再到金點放手',1.8,true);
+    if(e.type==='fever'){
+      runFevers++;announce('順風！　6 秒',1.35,true,true);
+      if(e.natural){naturalFevers=Math.min(99,naturalFevers+1);localWrite('surf.fevers.v1',naturalFevers)}
+    }
+    if(e.type==='feverEnd')weather('順風結束　飛越 '+fmt(e.value)+' m',1.3,1);
+    if(e.type==='landmark'){
+      const place=run.landmarkAt(e.value),isGold=e.reward==='badge',reward=isGold?'零失誤金章 +300':'雨距 +4 秒';
+      if(isGold)runGold++;
+      const newGold=isGold&&!gold[place.name];if(newGold){gold[place.name]=day;localWrite('surf.gold.v1',gold)}
+      if(!stamps[place.name]){
+        stamps[place.name]=day;freshStamps.push(place.name);localWrite('surf.stamps.v1',stamps);
+        announce('新地標章！　'+place.name+'\n圖鑑 '+Object.keys(stamps).length+'／10　・　'+reward,2.2,true,true);
+        feedback.event({type:'record',x:run.x,y:run.y},run);
+      }else if(newGold){
+        freshStamps.push(place.name);announce('新金章！　'+place.name+'\n這 600 m 零失誤　・　+300',2.0,true,true);
+        feedback.event({type:'record',x:run.x,y:run.y},run);
+      }else announce(e.label+'　'+reward,1.7);
+    }
     if(e.type==='perfect'&&[5,10,20].includes(run.combo)&&run.fever<=0)announce('連續 '+run.combo+' 次完美',1.0);
     if(e.type==='end')finish();
   }
   if(mode==='play'&&flagM>0&&!recordPassed&&run.distance>flagM){
     recordPassed=true;feedback.event({type:'record',x:run.x,y:run.y},run);
-    $('weatherNote').textContent='超越今日最遠　'+fmt(flagM)+' m';weatherUntil=renderClock+1.35;
+    // R4: the record gets the big banner when it is free, and always outranks "tailwind over" in the small line.
+    if(bannerUntil<=renderClock)announce('超越今日最遠！　'+fmt(flagM)+' m',1.5,true,true);
+    weather('超越今日最遠　'+fmt(flagM)+' m',1.6,2);
   }
 }
 function frame(now){
-  const dt=lastFrame?clamp((now-lastFrame)/1000,0,.1):0;lastFrame=now;
+  const t0=performance.now(),gap=lastFrame?now-lastFrame:0,dt=clamp(gap/1000,0,.1);lastFrame=now;
   if(!paused&&!document.hidden){
     renderClock+=dt;feedback.tick(dt);
     if(mode==='play'){run.update(dt);events();if(run.ended)finish()}
     else if(mode==='dying'){deathAge+=dt;if(deathAge>=.40){mode='result';visibility()}}
     if(mode!=='result'){paint();if(mode!=='intro')hud()}
+    quality(gap,performance.now()-t0);
   }
   requestAnimationFrame(frame);
 }
 function unlock(){try{feedback.unlock()}catch{}}
 function start(){
-  unlock();day=today();records();flagM=bestM;recordPassed=false;weatherUntil=0;
+  unlock();day=today();records();flagM=bestM;recordPassed=false;weatherUntil=0;weatherPrio=0;openBook(false);
+  plays=Math.max(0,Number(localRead('surf.plays.v1',0))||0)+1;localWrite('surf.plays.v1',Math.min(999,plays));
   const launches=Math.max(0,Number(localRead('surf.starts.v2',0))||0);
-  run=new SurfRun(day,launches<2);localWrite('surf.starts.v2',Math.min(2,launches+1));feedback.reset();toggleLabels();
+  naturalFevers=Math.max(0,Number(localRead('surf.fevers.v1',0))||0);
+  // R4: the tailwind gift (on the 3rd perfect of a run) lasts the first 10 games, and after that until the pilot
+  // has earned 3 tailwinds on their own. A "tap" gets a demonstration hold: 2 per run in games 1–3, 1 in games 4–10
+  // (a pilot who holds never triggers one).
+  // R5: 2 air-dive lessons a run until 3 dives (games 1–10), or while a mission asks for one.
+  run=new SurfRun(day,launches<10||naturalFevers<3,{demo:plays<=3?2:plays<=10?1:0,
+    diveTeach:totalDives<3&&plays<=10||missionsFor(rank.lv).some((m,i)=>m[0]==='dive'&&!rank.done[i])?2:0});localWrite('surf.starts.v2',Math.min(99,launches+1));
+  feedback.reset();toggleLabels();
+  const days=localRead('surf.days.v1',{}),yesterday=new Date(Date.parse(day+'T12:00:00Z')-864e5).toISOString().slice(0,10);
+  if(days?.last!==day)localWrite('surf.days.v1',{last:day,streak:days?.last===yesterday?(Number(days.streak)||0)+1:1});
+  taught=new Set();nearHints=0;flashAt=-9;ringBrokeUntil=0;noteTeach=false;freshStamps=[];
+  marks=[];runFevers=0;runGold=0;missionQueue=[];hudAt=-1;qT=0;qW=[];qG=[];qSlow=qGood=0;doneThisRun=[];lastDragNote=-20;tapTeach=0;lastTapTeach=-20;finger=false;bankNoted=false;
   activePointer=null;paused=false;mode='play';noteUntil=0;bannerUntil=0;deathAge=0;lastFrame=0;
   visibility();hud();paint();canvas.focus({preventScroll:true});
 }
 function setInput(down){
-  if(mode!=='play'||paused||run.held===down)return;
-  run.input(down);
+  // R4: the finger's state, not the bird's: during a demonstration hold the bird dives while the finger is up.
+  if(mode!=='play'||paused||finger===down)return;
+  finger=down;run.input(down);
   if(down)feedback.event({type:'down',x:run.x,y:run.y,value:0,label:'',time:run.time},run);
   events();hud();paint();
 }
@@ -1360,13 +1959,14 @@ function release(e){if(e.pointerId!==activePointer)return;activePointer=null;set
 canvas.addEventListener('pointerup',release);canvas.addEventListener('pointercancel',release);
 canvas.addEventListener('lostpointercapture',release);
 document.addEventListener('keydown',e=>{
+  if(e.code==='Escape'&&!$('book').hidden){openBook(false);return}
   if(e.code==='Escape'&&mode==='play'){setPause(!paused);return}
   if(e.code==='Space'&&mode==='play'&&!paused&&(document.activeElement===canvas||document.activeElement===document.body)){
     e.preventDefault();if(!e.repeat){unlock();setInput(true)}
   }
 });
-document.addEventListener('keyup',e=>{if(e.code==='Space'&&run.held){e.preventDefault();setInput(false)}});
-$('start').onclick=start;$('retry').onclick=start;$('pause').onclick=()=>setPause(true);
+document.addEventListener('keyup',e=>{if(e.code==='Space'&&finger){e.preventDefault();setInput(false)}});
+$('start').onclick=start;$('retry').onclick=start;$('bookbtn').onclick=()=>openBook(true);$('bookclose').onclick=()=>openBook(false);$('book').onclick=e=>{if(e.target===e.currentTarget)openBook(false)};$('pause').onclick=()=>setPause(true);
 $('resume').onclick=()=>{setPause(false);canvas.focus({preventScroll:true})};
 $('sound').onclick=()=>{sound=!sound;localWrite('surf.audio.v1',sound);toggleLabels();if(sound)unlock()};
 $('motion').onclick=()=>{reduced=!reduced;localWrite('surf.reduced.v1',reduced);toggleLabels()};
