@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#103d42">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<title>小鳶借尾流｜基隆港</title>
+</head>
+<body>
+<main id="stage" data-view="title">
+  <canvas id="sea" aria-label="基隆港漁船與尾流，亦可使用下方左右船鍵操作"></canvas>
+  <button id="sound" class="sound" type="button" aria-label="關閉音效" aria-pressed="true">♪</button>
+  <section id="intro" class="overlay intro" aria-labelledby="title">
+    <div class="mast">
+      <p class="location"><i></i>基隆港・叁肆行</p>
+      <h1 id="title">小鳶<span>借尾流</span></h1>
+    </div>
+    <div class="boarding">
+      <p>點有魚的船尾，小鳶就出爪。<br><em>白浪交會時</em>，換船再撈一口。</p>
+      <button id="start" class="action" type="button">開始掠魚 <b aria-hidden="true">↗</b></button>
+      <div id="previous" class="record"></div>
+    </div>
+  </section>
+  <section id="hud" hidden aria-label="遊戲狀態">
+    <div class="scoreblock"><span>漁獲分</span><strong id="score">0</strong></div>
+    <div class="energyblock"><span>翼力</span><div id="gauge" role="meter" aria-label="翼力" aria-valuemin="0" aria-valuemax="100"><i></i></div><small id="time">0 秒</small></div>
+  </section>
+  <aside id="burst" aria-hidden="true" hidden><strong></strong><span></span></aside>
+  <div id="deck" hidden>
+    <p id="signal" role="status"></p>
+    <div class="keys" role="group" aria-label="選擇漁船">
+      <button type="button" id="port" aria-keyshortcuts="ArrowLeft"><span aria-hidden="true">↖</span> 左船</button>
+      <button type="button" id="starboard" aria-keyshortcuts="ArrowRight">右船 <span aria-hidden="true">↗</span></button>
+    </div>
+  </div>
+  <section id="summary" class="overlay summary" hidden aria-labelledby="resultHeading">
+    <div class="ticket"><div class="location"><i></i>叁肆行・回港漁獲單</div>
+      <h2 id="resultHeading">小鳶收翅了</h2>
+      <p id="cause"></p>
+      <div class="total"><strong id="finalScore">0</strong><span>分</span></div>
+      <dl class="tally"><div><dt>掠過港面</dt><dd id="finalTime"></dd></div><div><dt>收魚</dt><dd id="finalFish"></dd></div><div><dt>換流雙撈</dt><dd id="finalDouble"></dd></div><div><dt>本機最佳</dt><dd id="best"></dd></div></dl>
+      <button id="again" class="action" type="button">再掠一回 <b aria-hidden="true">↗</b></button>
+    </div>
+  </section>
+</main>
+<script src="game.js"></script>
+<script src="harbor.js"></script>
+<script src="ui.js"></script>
+</body></html>
