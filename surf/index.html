@@ -75,8 +75,11 @@ h2{font-family:Georgia,"PMingLiU",serif;font-size:clamp(28px,8vw,40px);line-heig
 #route span.fact,#bookroute span.fact{display:block;margin:5px 0 0;padding:0;background:none;border:0;font-size:12px;color:#3d5a5e}.fact b{color:#153f49}
 #route span.gold,#bookroute span.gold{background:#ffe08a;border-color:#b98a22}
 #landmark.cheer:before{content:'';display:inline-block;width:38px;height:30px;margin:-6px 7px -6px -4px;vertical-align:middle;background:url(../games/pounce/assets/kite_face_cheer.webp) center/contain no-repeat}
-#book{background:#102d38d9;pointer-events:auto}#book .resultcard{max-height:76%;top:7%}
-#book .close{margin-top:12px;min-height:46px;font-size:16px}
+/* R5 P0: the card body scrolls; the close button stays at its foot. */
+#book{background:#102d38d9;pointer-events:auto}#book .resultcard{top:max(10px,4%);max-height:calc(100% - max(20px,8%));display:flex;flex-direction:column}
+#book .bookbody{overflow-y:auto;overscroll-behavior:contain;min-height:0;flex:1 1 auto}
+#book .close{flex:none;margin-top:10px;min-height:46px;font-size:16px}
+#landmark,#log,#booklog{word-break:keep-all}#newfact{font-size:12px;margin:8px 0 0;color:#3d5a5e}#newfact span{display:block;margin-top:3px}
 </style>
 </head>
 <body><main id="game">
@@ -91,10 +94,10 @@ h2{font-family:Georgia,"PMingLiU",serif;font-size:clamp(28px,8vw,40px);line-heig
 <section class="overlay" id="intro"><div class="titleblock"><div class="location">叁肆行・基隆港</div><h1>小鳶乘浪</h1><div class="subtitle">雨都追風</div></div>
  <div class="dock"><p>按住下坡，浪谷放手。飛得越順，雨幕越遠。</p><button class="cta" id="start">開始追風　→</button></div></section>
 <section class="overlay" id="result" hidden><div class="resultcard"><div class="location" id="stamp">基隆港・航行紀錄</div>
- <h2>被雨幕追上了</h2><div class="summaryscore"><strong id="finalscore">0</strong>分</div>
+ <h2>被雨幕追上了</h2><div class="summaryscore"><strong id="finalscore">0</strong>分<p id="newfact" hidden></p></div>
  <div class="stats"><span>撐了 <b id="survived">0</b> 秒</span><span>飛了 <b id="flown">0</b> m</span><span>完美放手 <b id="perfectcount">0</b> 次</span><span>吃到飛魚 <b id="caught">0</b> 尾</span></div>
  <p id="record"></p><p id="reach"></p><div id="log"></div><details id="route"><summary id="furthest"></summary><div id="stamps"></div><div id="facts"></div></details></div><div class="dock"><p id="advice"></p><button class="cta" id="retry">再追一次　↻</button></div></section>
-<section class="overlay" id="book" hidden><div class="resultcard"><div class="location">叁肆行・航海手冊</div><h2 id="bookrank"></h2><div id="booklog" style="font-size:13px;line-height:1.6"></div><p id="bookstreak"></p><details id="bookroute" open><summary id="bookcount"></summary><div id="bookstamps"></div><div id="bookfacts"></div></details><p id="bookribbon"></p><button class="cta close" id="bookclose">收起手冊</button></div></section>
+<section class="overlay" id="book" hidden><div class="resultcard"><div class="bookbody"><div class="location">叁肆行・航海手冊</div><h2 id="bookrank"></h2><div id="booklog" style="font-size:13px;line-height:1.6"></div><p id="bookstreak"></p><details id="bookroute" open><summary id="bookcount"></summary><div id="bookstamps"></div><div id="bookfacts"></div></details><p id="bookribbon"></p></div><button class="cta close" id="bookclose">收起手冊</button></div></section>
 <section class="overlay" id="pauseLayer" hidden><div class="pauseinner"><b>雨停在這一刻</b><div id="pauseOptions" class="options"></div><button class="cta" id="resume">繼續追風</button></div></section>
 <nav id="tools" class="tools" aria-label="遊戲設定"><div id="homeOptions"><button class="tool" id="sound" aria-pressed="true">音效 開</button> <button class="tool" id="motion" aria-pressed="true">特效 開</button> <button class="tool" id="bookbtn">航海手冊</button></div><button class="tool" id="pause" hidden>暫停</button></nav>
 </main>
@@ -114,6 +117,9 @@ class SurfRun {
     // R4: demo = how many "tap" misreadings this run may answer with a demonstration hold (first games only).
     this.demo=Math.max(0,opts.demo|0);this.demoWave=-1;this.demoArmed=false;this.lastDemo=-20;
     this.lastHard=-20;this.banking=false;this.banked=0;
+    // R5: demo perfects kept apart; segMiss = hits in this 600 m (gold if 0); diveTeach = air-dive lessons left.
+    this.demoPerfects=0;this.chainDemo=0;this.segMiss=0;this.diveTeach=Math.max(0,opts.diveTeach|0);this.cue=null;
+    this.lastCue=-9;this.near=0;this.grace=-1;this.cueHold=0;
     this.x=0;this.y=0;this.vx=243;this.vy=0;this.time=0;this.realTime=0;
     this.held=false;this.onWater=true;this.skimming=false;this.ended=false;this.fever=0;this.score=0;
     this.combo=0;this.comboRatio=0;this.comboDeadline=0;this.perfects=0;this.fishCount=0;this.distance=0;
@@ -209,7 +215,21 @@ class SurfRun {
   }
   breakCombo(reason){
     if(this.combo)this.emit('comboBreak',this.combo,'連擊中斷');
-    this.combo=0;this.comboRatio=0;this.lastMiss=reason;
+    this.combo=0;this.comboRatio=0;this.lastMiss=reason;this.chainDemo=0;
+  }
+  // R5: where the bird would touch the water if the pilot pressed (g = dive gravity) or kept gliding.
+  touchdown(g){
+    let x=this.x,y=this.y,vx=this.vx,vy=this.vy;const d=1/120;
+    for(let i=0;i<300;i++){
+      vx-=(vx-180)*(.055+.22*vx/SURF.maxV)*.6*d;vy+=g*d;x+=vx*d;y+=vy*d;
+      const w=this.wave(x);if(y>=w.y-SURF.radius)return {w,x};
+    }
+    return null;
+  }
+  // A lesson target: a pressed dive from here lands on a real downhill (not a crest, not white water).
+  diveSpot(k){
+    const p=this.touchdown(SURF.diveGravity);
+    return p&&p.x<p.w.valleyX&&p.w.slope>k&&!(this.time>=30&&p.w.foam&&p.w.slope<.32)?p:null;
   }
   input(down){
     if(this.ended)return;
@@ -218,9 +238,11 @@ class SurfRun {
       if(down){this.demoWave=-1;this.emit('demoTake',0,'')}
       return;
     }
+    // R5: a press during an air-dive lesson commits the dive to touchdown, so a short tap still lands it.
+    if(this.cueHold){this.cueHold=down?1:2;return}
     if(this.held===down)return;
     this.held=down;
-    if(down){this.holdAge=0;this.heldImpacts=0;this.armed=-1;this.skimming=false;return}
+    if(down){this.holdAge=0;this.heldImpacts=0;this.armed=-1;this.skimming=false;if(this.cue)this.cueHold=1;return}
     this.release();
   }
   release(){
@@ -240,27 +262,32 @@ class SurfRun {
       return;
     }else if(this.onWater&&this.holdAge>=.09 && this.spent!==w.index){
       this.lastMiss=delta<0?'放早了':'放晚了';
-      if(charged && this.pushWave!==w.index && Math.abs(delta)<.38){
+      const near=charged&&Math.abs(delta)<.38;
+      if(near && this.pushWave!==w.index){
         // A decent release keeps some downhill momentum, even if it misses the perfect window.
         this.vx=Math.min(SURF.maxV,this.vx+48*(1-Math.abs(delta)/.48));
         this.pushWave=w.index;
       }
+      // R5 (GPT P1-1): the first two near misses while learning are not followed by a drag warning.
+      if(near&&this.near<2&&this.learned()<1){this.near++;this.grace=this.time+1.5}
       if(w.slope<-.1){this.onWater=false;this.vy=this.vx*w.slope-105}
       if(this.combo && w.index===this.targetWave && this.powered===w.index)this.breakCombo(this.lastMiss);
       this.emit('release',0,this.lastMiss);
-      const e=this.events[this.events.length-1];e.tap=tap;e.delta=delta;
+      const e=this.events[this.events.length-1];e.tap=tap;e.delta=delta;e.near=near;
     }
     this.holdAge=0;
   }
   launch(w){
+    const demo=this.demoArmed;this.demoArmed=false;
     this.spent=w.index;this.armed=-1;this.perfects++;this.combo++;
-    this.maxCombo=Math.max(this.maxCombo,this.combo);
+    if(demo){this.demoPerfects++;this.chainDemo++}
+    this.maxCombo=Math.max(this.maxCombo,this.combo-this.chainDemo);
     this.aimAfter(this.x);
     this.flightFromPerfect=true;this.lastPerfectWave=w.index;
     if(this.rainGap<6)this.rainGap+=.55;
     const points=Math.round(100*this.multiplier()*this.factor());this.addScore(points);
     this.emit('perfect',points,'完美！');this.hitStop(this.combo>=3?.07:.05);
-    if(this.demoArmed){this.events[this.events.length-1].demo=true;this.demoArmed=false}
+    if(demo)this.events[this.events.length-1].demo=true;
     this.emit('launch',0,'彈射');
     const assisted=this.assistFever && this.perfects===3;
     if((assisted || this.combo>=3 && this.combo%3===0) && this.fever<=0){
@@ -276,7 +303,8 @@ class SurfRun {
   crash(w,text){
     if(this.spent===w.index||this.time-this.lastImpact<.35)return;
     if(w.index===this.protectedWave && (text==='壓過浪谷'||text==='下坡沒按住'))return;
-    this.spent=w.index;this.armed=-1;this.lastImpact=this.time;
+    if(text==='下坡沒按住'&&this.time<this.grace){this.spent=w.index;return}
+    this.spent=w.index;this.armed=-1;this.lastImpact=this.time;this.segMiss++;
     // Learning swell: a hit costs half for the first 30 s and reaches full price at 45 s.
     // An unpowered downhill is a drag, never a hit: it slows the bird without shake or a crash sound,
     // so the frequent beat of the run stays the perfect release rather than a punishment.
@@ -332,7 +360,7 @@ class SurfRun {
       g.y=g.baseY+22*Math.sin(this.time*2+g.phase);
       if(!g.active||this.time<120)continue;
       if(!this.touches(gullZone,g.x,g.y))continue;
-      g.active=false;this.vx=Math.max(SURF.minV,this.vx*.86);this.emit('gull',0,'海鷗搶風');
+      g.active=false;this.vx=Math.max(SURF.minV,this.vx*.86);this.segMiss++;this.emit('gull',0,'海鷗搶風');
     }
     this.fish=this.fish.filter(f=>f.x>this.x-100);
     this.gulls=this.gulls.filter(g=>g.x>this.x-100);
@@ -391,10 +419,19 @@ class SurfRun {
         this.crash(after,'下坡沒按住');
       }
     }else{
+      if(!this.held&&(this.cue||this.diveTeach>0&&!this.dives&&this.demoWave<0&&this.time-this.lastCue>=2&&(this.time>=15&&this.perfects>=3||this.time>=35))){
+        // R5 air-dive lesson: only while a dive pressed now lands on a real downhill; 0.35× time until the press.
+        // (A running lesson keeps going on a looser slope and ends only after 4 bad steps, so it never flickers.)
+        const p=this.diveSpot(this.cue?.02:.08),n=!this.cue&&p&&this.touchdown(SURF.gravity);
+        if(this.cue){if(p){this.cue.wave=p.w.index;this.cue.x=p.x;this.cue.bad=0}else if(++this.cue.bad>3){this.cue=null;this.lastCue=this.time;this.emit('cueMiss',0,'')}}
+        else if(n&&n.x-this.x>this.vx*.15&&p.w.valleyX-p.x>this.vx*.05&&after.y-this.y>SURF.radius+8){this.cue={wave:p.w.index,x:p.x,bad:0};this.diveTeach--;this.emit('cue',0,'')}
+      }
       this.vy+=gravity*dt;this.y+=this.vy*dt;
       if(this.y>=floor){
         const angle=Math.abs(Math.atan2(this.vy,this.vx)-Math.atan(after.slope));
         this.onWater=true;this.lastWet=this.time;this.y=floor;
+        const cue=this.cue,teach=!!cue&&this.held&&this.x<after.valleyX&&after.slope>.02;
+        if(cue){this.cue=null;this.lastCue=this.time;if(!teach)this.emit('cueMiss',0,'')}
         if(this.flightFromPerfect){
           // The previous jump may carry us across the whole next downhill.
           // Give the next complete descent to the pilot if there was <250ms to react.
@@ -409,15 +446,18 @@ class SurfRun {
           this.emit('land',0,'落浪');
         }
         this.flightFromPerfect=false;
-        if(this.held && (angle>50*Math.PI/180 || (this.time>=30&&after.foam&&Math.abs(after.slope)<.32))){
+        if(this.held && !teach && (angle>50*Math.PI/180 || (this.time>=30&&after.foam&&Math.abs(after.slope)<.32))){
           this.crash(after,after.foam?'撞上碎浪':'撞浪');
-        }else if(angle<25*Math.PI/180){
+        }else if(angle<25*Math.PI/180||teach){
           this.vx=Math.min(this.fever?SURF.feverV:SURF.maxV,this.vx*1.018);
-          if(this.held && this.x<after.valleyX && after.slope>.12 && this.spent!==after.index){
+          if(this.held && this.x<after.valleyX && (after.slope>.12||teach) && this.spent!==after.index){
             // An air dive that lands flush on a downhill is the advanced technique: make it visible.
+            // (A lesson dive the pilot pressed in time counts even if the angle is steeper.)
             this.dives++;const points=Math.round(15*this.factor());this.addScore(points);this.emit('dive',points,'俯衝落浪');
+            this.events[this.events.length-1].teach=teach;
           }
         }
+        if(this.cueHold){if(this.cueHold>1){this.held=false;this.holdAge=0}this.cueHold=0}
         this.vy=this.vx*after.slope;
       }
     }
@@ -453,9 +493,9 @@ class SurfRun {
     const check=Math.floor(this.distance/SURF.checkM);
     if(check>this.checkpoint){
       this.checkpoint=check;
-      // R4: with the 7 s cap a "gold" arrival means the front is still at least 6 s behind.
-      const reward=this.rainGap>=6?'badge':'rain';
-      if(reward==='badge')this.addScore(300);else this.rainGap+=4;
+      // R5: gold = no hit, drag or gull in this 600 m (R4's "rain ≥ 6 s" was near-certain under the 7 s cap).
+      const reward=this.segMiss?'rain':'badge';this.segMiss=0;this.rainGap+=4;
+      if(reward==='badge')this.addScore(300);
       const place=this.landmarkAt(check);
       this.emit('landmark',check,place.name+(place.lap>1?'・第'+place.lap+'圈':''));
       this.events[this.events.length-1].reward=reward;
@@ -474,7 +514,7 @@ class SurfRun {
       const slowed=this.slow>1e-9;
       const slowDt=slowed?Math.min(this.slow,worldStep):0;
       this.slow-=slowDt;
-      this.physics(worldStep-.65*slowDt);
+      this.physics((worldStep-.65*slowDt)*(this.cue&&!this.held?.35:1));
     }
   }
 }
@@ -737,21 +777,19 @@ const paintScene = (() => {
     }
     ctx.closePath(); ctx.fillStyle='rgba(171,247,218,.44)'; ctx.fill();
     if(!reduced){
-      // R4 depth for the lower sea: drifting light shafts, soft deep swell stripes and a far fish school.
-      // Flat fills, no gradients (cheap on software canvases); shafts and stripes drop out once auto quality steps down.
-      if(!camera.lite){
-        ctx.beginPath();
-        for(let i=0;i<3;i++){
-          const x=wrap(i*171-run.x*.05,w+160)-40,y=edge[clamp(Math.floor((x+6)/spacing),0,edge.length-1)].y+8,y2=Math.min(h,y+240);
-          ctx.moveTo(x,y);ctx.lineTo(x+18+i*6,y);ctx.lineTo(x-22+i*4,y2);ctx.lineTo(x-58,y2);ctx.closePath();
-        }
-        ctx.fillStyle='rgba(196,255,236,.075)';ctx.fill();
+      // Lower-sea depth: light shafts, deep swell stripes, a fish school (flat fills). R5: lite mode keeps the stripes
+      // (one thin stroke) and the fish, so the lower sea never turns into a flat slab; only the shafts drop out.
+      const lite=camera.lite;ctx.beginPath();
+      for(let i=0;i<(lite?0:3);i++){
+        const x=wrap(i*171-run.x*.05,w+160)-40,y=edge[clamp(Math.floor((x+6)/spacing),0,edge.length-1)].y+8,y2=Math.min(h,y+240);
+        ctx.moveTo(x,y);ctx.lineTo(x+18+i*6,y);ctx.lineTo(x-22+i*4,y2);ctx.lineTo(x-58,y2);ctx.closePath();
       }
-      ctx.lineWidth=12;
-      if(!camera.lite)for(const [d,a] of [[150,.07],[235,.05]]){
-        ctx.beginPath();
-        for(let i=0;i<edge.length;i+=2){const p=edge[i],y=p.y+d+Math.sin(p.world*.012+clock*.3)*5;if(i)ctx.lineTo(p.x,y);else ctx.moveTo(p.x,y)}
-        ctx.strokeStyle='rgba(160,240,220,'+a+')';ctx.stroke();
+      ctx.fillStyle='rgba(196,255,236,.075)';ctx.fill();
+      ctx.lineWidth=lite?6:12;
+      for(const [d,a] of lite?[[150,.065],[235,0]]:[[150,.07],[235,.05]]){
+        if(!lite||a)ctx.beginPath();
+        for(let i=0;i<edge.length;i+=lite?4:2){const p=edge[i],y=p.y+d+Math.sin(p.world*.012+clock*.3)*5;if(i)ctx.lineTo(p.x,y);else ctx.moveTo(p.x,y)}
+        if(!lite||!a){ctx.strokeStyle='rgba(160,240,220,'+(a||.065)+')';ctx.stroke()}
       }
       ctx.beginPath();
       const deep=Math.max(camera.surfaceBottom+70,h*.8);
@@ -838,11 +876,17 @@ const paintScene = (() => {
       ctx.font='800 15px system-ui, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=4;ctx.strokeStyle='#123f48';
       // R4: the hint box sits at 9% from the bottom while these labels show; a label that would still reach it
       // moves above the water. The first game says 「按住不放」: "hold" is often read as "tap".
-      const floor=h*.91-78,labels=camera.labels=[];
-      const label=(text,x,y,color)=>{const yy=y+40>floor?y-22:y+30;ctx.fillStyle=color;ctx.strokeText(text,x,yy);ctx.fillText(text,x,yy);labels.push({x,y:yy,w:text.length*15+6,h:20})};
-      if(mid)label(guide===2?'按住不放 ↓':'按住 ↓',mid.x+6,mid.y,'#ffe7a1');
-      const g=project(target.valleyX,target.height);
-      if(g.x>14&&g.x<w-14)label('放手 ↗',g.x+8,g.y,'#fff6cf');
+      // R5: 「放手」 keeps the gold dot; 「按住」 moves (up, left, above the water) so it never hits it (nor, if it can, the bird).
+      const floor=h*.91-78,b=project(run.x,run.y),boxes=[{x:b.x,y:b.y-4,w:58,h:46}],low=y=>y+40>floor?y-22:y+30;
+      const fit=(t,cs)=>{const tw=ctx.measureText(t).width+6;let k=null;
+        for(const bs of [boxes,boxes.slice(1)])for(const c of cs)if(!k&&c[0]-tw/2>=4&&c[0]+tw/2<=w-4&&!bs.some(r=>Math.abs(r.x-c[0])<(r.w+tw)/2+4&&Math.abs(r.y-c[1])<(r.h+20)/2+2))k=c;
+        k=k||cs[0];const r={x:k[0],y:k[1],w:tw,h:20,t};boxes.push(r);return r};
+      const g=project(target.valleyX,target.height),rel=g.x>14&&g.x<w-14?fit('放手 ↗',[[g.x+8,low(g.y)]]):null;
+      let hold=null;
+      if(mid){const t=guide===2?'按住不放 ↓':'按住 ↓',x=mid.x+6,y=low(mid.y),tw=ctx.measureText(t).width+6;
+        hold=fit(t,rel?[[x,y],[x,Math.min(y,rel.y-24)],[rel.x-(rel.w+tw)/2-6,y],[x,mid.y-26]]:[[x,y]])}
+      for(const [r,c] of [[hold,'#ffe7a1'],[rel,'#fff6cf']])if(r){ctx.fillStyle=c;ctx.strokeText(r.t,r.x,r.y);ctx.fillText(r.t,r.x,r.y)}
+      camera.labels=[hold,rel].filter(Boolean);
     }
     const vx=run.nextValley(run.x), v=project(vx,run.wave(vx).y);
     if(v.x > 8 && v.x < w-7){
@@ -850,6 +894,8 @@ const paintScene = (() => {
       ctx.save();ctx.translate(v.x,v.y);
       ctx.beginPath();ctx.ellipse(0,2,10+pulse*2,3,0,0,tau);
       ctx.fillStyle='rgba(18,83,86,.52)';ctx.fill();
+      // R5: a near miss flashes the gold dot.
+      const f=camera.flash;if(f>=0&&f<.7){ctx.beginPath();ctx.arc(0,-4,12+f*40,0,tau);ctx.strokeStyle='rgba(255,224,120,'+(1-f/.7)+')';ctx.lineWidth=3;ctx.stroke()}
       ctx.strokeStyle='#fff0a8';ctx.lineWidth=1.25;ctx.stroke();
       ctx.beginPath();ctx.moveTo(0,-11);ctx.lineTo(3.7,-6.5);ctx.lineTo(0,-2);ctx.lineTo(-3.7,-6.5);ctx.closePath();
       ctx.fillStyle='#fff0a0';ctx.fill();ctx.strokeStyle='#79612d';ctx.lineWidth=1;ctx.stroke();ctx.restore();
@@ -947,11 +993,12 @@ const paintScene = (() => {
     }
     if(ribbon){
       // R4 rank reward: a two-tone ribbon streaming from the bird.
-      const s1=Math.sin(t*7.5),s2=Math.sin(t*7.5+1.3),len=34+speed*20;
-      ctx.beginPath();ctx.moveTo(p.x-12,p.y+1);ctx.quadraticCurveTo(p.x-12-len*.5,p.y-5+s1*5,p.x-12-len,p.y+2+s2*7);
-      ctx.strokeStyle=ribbon[0];ctx.lineWidth=3.2;ctx.stroke();
-      ctx.beginPath();ctx.moveTo(p.x-12,p.y+4);ctx.quadraticCurveTo(p.x-10-len*.42,p.y+1+s2*4,p.x-10-len*.82,p.y+9+s1*6);
-      ctx.strokeStyle=ribbon[1];ctx.lineWidth=2.4;ctx.stroke();
+      // R5: wider, longer, dark-edged (R4's strands were hard to see).
+      const s1=Math.sin(t*7.5),s2=Math.sin(t*7.5+1.3),len=60+speed*24;
+      for(const [c,lw,dy,k] of [[ribbon[0],5.5,1,1],[ribbon[1],4,5,.84]]){
+        ctx.beginPath();ctx.moveTo(p.x-12,p.y+dy);ctx.quadraticCurveTo(p.x-12-len*.5*k,p.y+dy-6+s1*6,p.x-12-len*k,p.y+dy+3+s2*9);
+        ctx.strokeStyle='rgba(20,50,58,.35)';ctx.lineWidth=lw+2.5;ctx.stroke();ctx.strokeStyle=c;ctx.lineWidth=lw;ctx.stroke();
+      }
     }
     ctx.save();
     const ahead=project(run.x+1,run.y+(run.onWater?wave.slope:run.vy/run.vx));
@@ -1537,18 +1584,22 @@ function localWrite(key,v){try{localStorage.setItem(key,JSON.stringify(v))}catch
 let day=today(),run=new SurfRun(day),mode='intro',paused=false,ready=false;
 let w=390,h=844,dpr=1,renderClock=0,deathAge=0,lastFrame=0,activePointer=null;
 let bannerUntil=0,noteUntil=0,note='',best=0,bestM=0,previousBest=0,bankNoted=false,lastCam=null,hudAt=-1;
-// R4 auto quality: if play runs under ~42 fps for two 2 s windows in a row, render at a lower pixel ratio
-// (1.5 → 1.25 → 1). ?hq keeps full resolution (for measuring).
-let dprCap=1.5,slowWindows=0,qWin=0,qFrames=0;const fixedQ=new URLSearchParams(location.search).has('hq');
-function quality(dt){
-  if(fixedQ||mode!=='play'||dprCap<=1)return;
-  qWin+=dt;qFrames++;if(qWin<2)return;
-  slowWindows=qWin/qFrames>.024?slowWindows+1:0;qWin=0;qFrames=0;
-  if(slowWindows>=2){slowWindows=0;dprCap=dprCap>1.25?1.25:1;refreshSize()}
+// R5 auto quality: median work per frame (update + render) in 2 s windows, not the frame interval (a steady 30 Hz
+// with light frames is fine). 2 slow windows (> 14 ms) step 1.5 → 1.25 → 1; 5 easy windows (< 5 ms at ~60 fps) step
+// back up; a climb that falls back within 60 s doubles that wait (up to 3 min), so a borderline phone does not flap.
+let dprCap=1.5,qT=0,qW=[],qG=[],qSlow=0,qGood=0,qNeed=5,qUp=-99;const fixedQ=new URLSearchParams(location.search).has('hq');
+function quality(gap,work){
+  if(fixedQ||mode!=='play'||!(gap>0))return;
+  qT+=gap;qW.push(work);qG.push(gap);if(qT<2000)return;
+  const md=a=>a.sort((x,y)=>x-y)[a.length>>1],steady=qG.filter(g=>g>30&&g<36.7).length/qG.length,mw=md(qW),mg=md(qG);
+  const slow=mw>14||mg>28&&steady<.5,good=mw<5&&mg<20;qT=0;qW=[];qG=[];
+  qSlow=slow?qSlow+1:0;qGood=good?qGood+1:0;
+  if(qSlow>=2&&dprCap>1){qSlow=0;if(renderClock-qUp<60)qNeed=Math.min(90,qNeed*2);dprCap=dprCap>1.25?1.25:1;refreshSize()}
+  else if(qGood>=qNeed&&dprCap<1.5){qGood=0;qUp=renderClock;dprCap=dprCap<1.25?1.25:1.5;refreshSize()}
 }
 let flagM=0,recordPassed=false,weatherUntil=0;
 // R3 coaching state: one plain-language reason per failure, a lit downhill while learning, and an air-dive tip.
-let noteTeach=false,taught=new Set(),plays=0,diveHinted=false,diveHintUntil=0,ringBrokeUntil=0;
+let noteTeach=false,taught=new Set(),plays=0,ringBrokeUntil=0,nearHints=0,flashAt=-9;
 let totalDives=Math.max(0,Number(localRead('surf.dives.v1',0))||0),naturalFevers=0;
 let stamps=localRead('surf.stamps.v1',{}),freshStamps=[];
 if(!stamps||typeof stamps!=='object'||Array.isArray(stamps))stamps={};
@@ -1578,15 +1629,15 @@ const MISSIONS=[
   [['perf',5],['reach',1],['fish',15]],[['combo',3],['fever',1],['dist',1000]],[['perf',15],['time',90],['dive',1]],
   [['reach',2],['combo',5],['fish',50]],[['fever',3],['dist',2000],['gold',1]],[['perf',40],['dive',5],['time',150]],
   [['reach',4],['combo',8],['fever',5]],[['dist',3500],['gold',3],['fish',150]],[['perf',80],['dive',20],['combo',12]],
-  [['reach',7],['fever',12],['time',240]],[['dist',6000],['gold',6],['combo',18]],[['reach',11],['perf',160],['dive',60]]
+  [['reach',7],['fever',12],['time',240]],[['dist',6000],['gold',4],['combo',18]],[['reach',11],['perf',160],['dive',60]]
 ];
 const RIBBONS=[['無',null],['晨光橘',['#ffb36b','#ffe2ad']],['漁港彩虹',['#e7a07b','#7fb0b6']],['雨都藍',['#7fd3ff','#e3f7ff']],['追風金',['#ffd75e','#fff3b8']]];
 function rankName(lv){return lv<=12?RANKS[lv-1]:'雨都追風王 ★'+(lv-12)}
 function missionsFor(lv){if(lv<=12)return MISSIONS[lv-1];const k=lv-12;return [['dist',6000+500*k],['perf',150+10*k],['combo',18+k]]}
 function placeName(i){const p=run.landmarkAt(i);return p.name+(p.lap>1?'（第 '+p.lap+' 圈）':'')}
 function missionText([type,n]){return {perf:'一局完美 '+n+' 次',combo:'連續完美 '+n+' 次',fever:'一局順風 '+n+' 次',fish:'一局吃到 '+n+' 尾飛魚',
-  dive:'一局俯衝落浪 '+n+' 次',dist:'一局飛到 '+fmt(n)+' m',time:'一局撐過 '+n+' 秒',reach:'抵達'+placeName(n),gold:'一局拿到 '+n+' 枚金章'}[type]}
-function missionValue(type){return {perf:run.perfects,combo:run.maxCombo,fever:runFevers,fish:run.fishCount,dive:run.dives,
+  dive:'一局俯衝落浪 '+n+' 次',dist:'一局飛到 '+fmt(n)+' m',time:'一局撐過 '+n+' 秒',reach:'抵達'+placeName(n),gold:'零失誤抵達地標 '+n+' 次'}[type]}
+function missionValue(type){return {perf:run.perfects-run.demoPerfects,combo:run.maxCombo,fever:runFevers,fish:run.fishCount,dive:run.dives,
   dist:Math.floor(run.distance),time:Math.floor(run.realTime),reach:run.checkpoint,gold:runGold}[type]}
 let rank=localRead('surf.rank.v1',{lv:1,done:[0,0,0]});
 if(!rank||!(rank.lv>=1)||!Array.isArray(rank.done))rank={lv:1,done:[0,0,0]};
@@ -1621,7 +1672,6 @@ function put(id,key,value){
 }
 let sound=localRead('surf.audio.v1',true)!==false;
 let reduced=localRead('surf.reduced.v1',matchMedia('(prefers-reduced-motion: reduce)').matches)===true;
-const debug=new URLSearchParams(location.search).has('debug');
 const clamp=(value,lo,hi)=>Math.max(lo,Math.min(hi,value));
 function camera(){
   return run.viewGeometry(w,h);
@@ -1672,28 +1722,21 @@ function freshHint(){
   if(!run.onWater&&!run.skimming)return '放手滑翔';
   return run.x<ww.valleyX?'下坡按住　↓':'等下一個下坡再按';
 }
-function coach(){
-  // Air dive is how strong pilots beat the late rain. Teach it at the first high flight, or by about 60 s.
-  if(mode!=='play'||paused||diveHinted||totalDives+run.dives>=3||teaching())return;
-  const air=!run.onWater&&!run.skimming,alt=run.wave(run.x).y-run.y-SURF.radius;
-  if(air&&(run.time>=12&&alt>=95||run.time>=58&&alt>=30)){
-    diveHinted=true;diveHintUntil=renderClock+2.6;say('空中也可以按住！\n按住提早俯衝，貼著下坡落水　↓',2.6,true);
-  }
-}
 function diveGuide(c,p){
-  if(diveHintUntil<=renderClock||mode!=='play'||run.onWater)return;
-  let tgt=run.wave(run.x),tx=tgt.start+(tgt.valleyX-tgt.start)*.4;
-  if(tx<run.x+60){tgt=run.wave(tgt.end+.001);tx=tgt.start+(tgt.valleyX-tgt.start)*.4}
-  const to=p(tx,run.wave(tx).y),from=p(run.x,run.y);
-  if(to.x<from.x+20||to.x>c.w-6)return;
-  ctx.save();ctx.setLineDash([7,6]);ctx.lineDashOffset=-renderClock*40;ctx.lineWidth=3;ctx.strokeStyle='rgba(255,236,160,.92)';
-  const mx=(from.x+to.x)/2,my=Math.min(from.y,to.y)-10;
-  ctx.beginPath();ctx.moveTo(from.x+10,from.y+12);ctx.quadraticCurveTo(mx+10,my+30,to.x,to.y-8);ctx.stroke();ctx.setLineDash([]);
-  ctx.fillStyle='rgba(255,236,160,.95)';ctx.beginPath();ctx.moveTo(to.x-7,to.y-15);ctx.lineTo(to.x+7,to.y-15);ctx.lineTo(to.x,to.y-3);ctx.closePath();ctx.fill();
+  // R5 air-dive lesson: arrow from the bird to where a press now lands, until touchdown.
+  const q=run.cue;if(!q||mode!=='play')return;
+  const to=p(q.x,run.wave(q.x).y),from=p(run.x,run.y),mx=(from.x+to.x)/2,ty=to.y-10,tw=run.wave(q.x);
+  ctx.save();ctx.beginPath();
+  for(let x=q.x;x<=tw.valleyX;x+=10){const s=p(x,run.wave(x).y);if(x===q.x)ctx.moveTo(s.x,s.y);else ctx.lineTo(s.x,s.y)}
+  ctx.lineCap='round';ctx.strokeStyle='rgba(255,214,110,.75)';ctx.lineWidth=7;ctx.stroke();ctx.strokeStyle='#fff6cf';ctx.lineWidth=2.2;ctx.stroke();
+  ctx.setLineDash([7,6]);ctx.lineDashOffset=-renderClock*40;ctx.lineWidth=3;ctx.strokeStyle='rgba(255,236,160,.95)';
+  ctx.beginPath();ctx.moveTo(from.x+10,from.y+8);ctx.quadraticCurveTo(mx,from.y+8,to.x,ty);ctx.stroke();ctx.setLineDash([]);
+  ctx.font='800 15px system-ui, sans-serif';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='#123f48';ctx.fillStyle='#ffe7a1';
+  const t=run.held?'俯衝！':'按住 ↓';ctx.strokeText(t,to.x,to.y+24);ctx.fillText(t,to.x,to.y+24);
+  ctx.translate(to.x,ty);ctx.rotate(Math.atan2(ty-from.y-8,to.x-mx));ctx.beginPath();ctx.moveTo(5,0);ctx.lineTo(-9,-7);ctx.lineTo(-9,7);ctx.closePath();ctx.fill();
   ctx.restore();
 }
 function hud(){
-  coach();
   // R4: running numbers (distance, score, rain gap, ring) refresh at 10 Hz. Rewriting them every frame cost a
   // style, layout and paint pass per frame; state changes (hint, banners, tailwind) still apply at once.
   const tick=renderClock-hudAt>=.1||renderClock<hudAt;
@@ -1721,40 +1764,13 @@ function hud(){
   if(run.banking&&!bankNoted){bankNoted=true;weather('雨幕追上來了：甩開的雨距換成分數',2.2,1)}
   put('weatherNote','hidden',(!gust&&weatherUntil<=renderClock)||mode!=='play'||paused);
 }
-function drawContactGuides(c,p){
-  if(!debug||mode!=='play')return;
-  ctx.save();ctx.lineWidth=1.5;ctx.setLineDash([4,3]);
-  for(const [kind,targets] of [['fish',run.time>=3?run.fish:[]],['gull',run.time>=120?run.gulls:[]]]){
-    const shape=run.contactShape(kind);ctx.strokeStyle=kind==='fish'?'#ffef93':'#ff8d6f';
-    for(const target of targets){
-      const center=p(target.x,target.y);
-      if(!target.active||center.x< -60||center.x>c.w+60)continue;
-      ctx.beginPath();
-      for(let i=0;i<=40;i++){
-        const angle=i*Math.PI/20,dx=shape.rx*Math.cos(angle),dy=shape.ry*Math.sin(angle);
-        const q=p(target.x+dx/shape.sx,target.y+(dy+dx*shape.tilt)/shape.sy);
-        if(!i)ctx.moveTo(q.x,q.y);else ctx.lineTo(q.x,q.y);
-      }
-      ctx.stroke();
-      if(kind==='fish'&&run.fever&&shape.magnetWorld){
-        ctx.beginPath();
-        for(let i=0;i<=40;i++){
-          const a=i*Math.PI/20,q=p(target.x+Math.cos(a)*shape.magnetWorld,target.y+Math.sin(a)*shape.magnetWorld);
-          if(!i)ctx.moveTo(q.x,q.y);else ctx.lineTo(q.x,q.y);
-        }
-        ctx.stroke();
-      }
-    }
-  }
-  const bird=p(run.x,run.y);ctx.fillStyle='#ffec92';ctx.beginPath();ctx.arc(bird.x,bird.y,2.5,0,2*Math.PI);ctx.fill();ctx.restore();
-}
 function paint(){
   const c=camera(),move=feedback.shake(),p=(x,y)=>project(x,y,c);
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.save();
   if(mode!=='intro')ctx.translate(move.x,move.y);
-  c.ribbon=RIBBONS[ribbon%ribbonsOpen()][1];c.marks=marks;c.now=renderClock;c.lite=dprCap<1.5;lastCam=c;
+  c.ribbon=RIBBONS[ribbon%ribbonsOpen()][1];c.marks=marks;c.now=renderClock;c.lite=dprCap<1.5;c.flash=renderClock-flashAt;lastCam=c;
   paintScene(ctx,run,renderClock,mode,c,p,bitmaps,run.held,reduced,feedback,deathAge,guideOn()?(plays<=1?2:1):0);
-  drawContactGuides(c,p);diveGuide(c,p);
+  diveGuide(c,p);
   if(mode==='play'&&run.demoWave>=0){
     // R4 demonstration hold: a pulsing "finger" ring on the bird while it keeps the dive to the gold dot.
     const b=p(run.x,run.y),u=(renderClock*2.2)%1;
@@ -1785,12 +1801,13 @@ function fillStamps(box,factBox,onlyNew){
     if(has&&(!onlyNew||freshStamps.includes(name))){const f=el('span','fact');f.append(el('b','',name+'　'),FACTS[name]||'');factBox.append(f)}
   }
   if(!Object.keys(stamps).length)box.append(el('br'),'600 m 抵達八斗子，取得第一枚地標章。');
+  else if(!onlyNew)box.append(el('br'),'★ 金章：抵達前 600 m 沒撞浪、沒被拖慢');
 }
 function stampCount(){return '地標圖鑑 '+Object.keys(stamps).length+'／10　・　金章 '+Object.keys(gold).length+'／10'}
 function finish(){
   if(mode==='dying'||mode==='result')return;
   checkMissions();missionQueue=[];
-  mode='dying';deathAge=0;activePointer=null;finger=false;visibility();feedback.clearPopups();noteUntil=0;diveHintUntil=0;
+  mode='dying';deathAge=0;activePointer=null;finger=false;visibility();feedback.clearPopups();noteUntil=0;
   totalDives+=run.dives;localWrite('surf.dives.v1',Math.min(99,totalDives));
   records();previousBest=best;best=Math.max(best,run.score);bestM=Math.max(bestM,Math.floor(run.distance));
   localWrite('surf.best.v2.'+day,{score:best,distance:bestM});
@@ -1799,7 +1816,7 @@ function finish(){
   $('stamp').textContent='叁肆行・'+day.slice(5).replace('-','／')+' 航行紀錄';$('finalscore').textContent=fmt(run.score);
   $('survived').textContent=run.realTime.toFixed(1);$('flown').textContent=fmt(run.distance);$('caught').textContent=run.fishCount;
   // R4: one unit per line (the HUD says "today's furthest" in m, so the card leads with m too).
-  $('perfectcount').textContent=run.perfects;$('record').textContent='今日最遠 '+fmt(bestM)+' m　・　最高 '+fmt(best)+' 分'+(run.score>previousBest?'\n刷新今日紀錄':'');
+  $('perfectcount').textContent=run.perfects-run.demoPerfects;$('record').textContent='今日最遠 '+fmt(bestM)+' m　・　最高 '+fmt(best)+' 分'+(run.score>previousBest?'\n刷新今日紀錄':'');
   $('record').classList.toggle('fresh',run.score>previousBest);
   $('reach').textContent=(run.checkpoint?'最遠到 '+placeName(run.checkpoint):'這次從叁肆行啟航')+'　・　歷史最遠 '+fmt(allM)+' m'+(allBefore&&allM>allBefore?'（新）':'');
   // Missions: shown after every run with this run's progress; finishing all three moves up one rank (one per run).
@@ -1813,13 +1830,14 @@ function finish(){
     log.append(el('br'),el('span','todo','下一組：'+missionsFor(rank.lv).map(missionText).join('、')));
   }
   $('furthest').textContent=stampCount();$('route').open=freshStamps.length>0;fillStamps($('stamps'),$('facts'),true);
+  $('newfact').replaceChildren(...$('facts').childNodes);$('newfact').hidden=!freshStamps.length;
   const nextStop=run.landmarkAt(run.checkpoint+1);
-  $('advice').textContent=run.perfects<3?'亮起的下坡按住，到浪谷金點放手。':'下一站　'+nextStop.name+(nextStop.lap>1?'（第 '+nextStop.lap+' 圈）':'')+'　・　再飛 '+Math.ceil((run.checkpoint+1)*600-run.distance)+' m';
+  $('advice').textContent=run.perfects-run.demoPerfects<3?'亮起的下坡按住，到浪谷金點放手。':'下一站　'+nextStop.name+(nextStop.lap>1?'（第 '+nextStop.lap+' 圈）':'')+'　・　再飛 '+Math.ceil((run.checkpoint+1)*600-run.distance)+' m';
 }
 function openBook(show){
-  $('book').hidden=!show;if(!show)return;
+  $('book').hidden=!show;$('tools').hidden=show;if(!show)return;
   const lv=rank.lv,log=$('booklog');$('bookrank').textContent='Lv '+lv+'　'+rankName(lv);
-  log.replaceChildren(el('b','','這一級的三個任務（一局內完成，全部完成就升級）'));
+  log.replaceChildren(el('b','','本級任務：三個都完成就升級'));
   missionsFor(lv).forEach((m,i)=>log.append(el('br'),el('span',rank.done[i]?'ok':'todo',(rank.done[i]?'✓ ':'○ ')+missionText(m))));
   const d=localRead('surf.days.v1',{}),all=localRead('surf.alltime.v1',{});
   $('bookstreak').textContent='連續出航 '+Math.max(1,Number(d?.streak)||1)+' 天　・　歷史最遠 '+fmt(Number(all?.m)||0)+' m';
@@ -1835,6 +1853,9 @@ function events(){
       // R4: a short tap far above the gold dot is the "tap instead of hold" misreading: say so plainly (max 3 per run).
       if(e.tap&&e.delta<-.3&&plays<=5&&tapTeach<3&&renderClock-lastTapTeach>=8){
         tapTeach++;lastTapTeach=renderClock;say('要一直按著，不是點一下\n按住到金點才放手　↗',2.2,true);
+      }else if(e.near&&plays<=5&&nearHints<3&&run.time<30&&!teaching()){
+        // R5 (GPT P1-1): which way to adjust.
+        nearHints++;flashAt=renderClock;say(e.delta<0?'放早了・再晚一點':'放晚了・再早一點',.9);
       }else if(run.time<20&&!teaching())say(e.label,.55);
     }
     if(e.type==='demo'){tapTeach++;lastTapTeach=renderClock;say('要一直按著，不是點一下\n小鳶示範：按住到金點才放手　↗',2.6,true)}
@@ -1857,6 +1878,8 @@ function events(){
     }
     if(e.type==='comboBreak')ringBrokeUntil=renderClock+.5;
     if(e.type==='milestone')announce('出港！　前往八斗子　雨距 +1 秒',1.6);
+    if(e.type==='cue')say('空中按住，往下衝！\n貼著下坡落水　↓',3,true);
+    if(e.type==='cueMiss')say(run.diveTeach>0?'差一點！下一個下坡再試一次':'',run.diveTeach>0?1.2:0);
     if(e.type==='dive'&&run.dives===1&&totalDives<3)say('俯衝落浪！\n貼著下坡落水，再到金點放手',1.8,true);
     if(e.type==='fever'){
       runFevers++;announce('順風！　6 秒',1.35,true,true);
@@ -1864,7 +1887,7 @@ function events(){
     }
     if(e.type==='feverEnd')weather('順風結束　飛越 '+fmt(e.value)+' m',1.3,1);
     if(e.type==='landmark'){
-      const place=run.landmarkAt(e.value),isGold=e.reward==='badge',reward=isGold?'金章 +300':'雨距 +4 秒';
+      const place=run.landmarkAt(e.value),isGold=e.reward==='badge',reward=isGold?'零失誤金章 +300':'雨距 +4 秒';
       if(isGold)runGold++;
       const newGold=isGold&&!gold[place.name];if(newGold){gold[place.name]=day;localWrite('surf.gold.v1',gold)}
       if(!stamps[place.name]){
@@ -1872,7 +1895,7 @@ function events(){
         announce('新地標章！　'+place.name+'\n圖鑑 '+Object.keys(stamps).length+'／10　・　'+reward,2.2,true,true);
         feedback.event({type:'record',x:run.x,y:run.y},run);
       }else if(newGold){
-        freshStamps.push(place.name);announce('新金章！　'+place.name+'\n雨距 6 秒以上抵達　・　+300',2.0,true,true);
+        freshStamps.push(place.name);announce('新金章！　'+place.name+'\n這 600 m 零失誤　・　+300',2.0,true,true);
         feedback.event({type:'record',x:run.x,y:run.y},run);
       }else announce(e.label+'　'+reward,1.7);
     }
@@ -1887,12 +1910,13 @@ function events(){
   }
 }
 function frame(now){
-  const dt=lastFrame?clamp((now-lastFrame)/1000,0,.1):0;lastFrame=now;
+  const t0=performance.now(),gap=lastFrame?now-lastFrame:0,dt=clamp(gap/1000,0,.1);lastFrame=now;
   if(!paused&&!document.hidden){
     renderClock+=dt;feedback.tick(dt);
-    if(mode==='play'){run.update(dt);events();quality(dt);if(run.ended)finish()}
+    if(mode==='play'){run.update(dt);events();if(run.ended)finish()}
     else if(mode==='dying'){deathAge+=dt;if(deathAge>=.40){mode='result';visibility()}}
     if(mode!=='result'){paint();if(mode!=='intro')hud()}
+    quality(gap,performance.now()-t0);
   }
   requestAnimationFrame(frame);
 }
@@ -1905,12 +1929,14 @@ function start(){
   // R4: the tailwind gift (on the 3rd perfect of a run) lasts the first 10 games, and after that until the pilot
   // has earned 3 tailwinds on their own. A "tap" gets a demonstration hold: 2 per run in games 1–3, 1 in games 4–10
   // (a pilot who holds never triggers one).
-  run=new SurfRun(day,launches<10||naturalFevers<3,{demo:plays<=3?2:plays<=10?1:0});localWrite('surf.starts.v2',Math.min(99,launches+1));
+  // R5: 2 air-dive lessons a run until 3 dives (games 1–10), or while a mission asks for one.
+  run=new SurfRun(day,launches<10||naturalFevers<3,{demo:plays<=3?2:plays<=10?1:0,
+    diveTeach:totalDives<3&&plays<=10||missionsFor(rank.lv).some((m,i)=>m[0]==='dive'&&!rank.done[i])?2:0});localWrite('surf.starts.v2',Math.min(99,launches+1));
   feedback.reset();toggleLabels();
   const days=localRead('surf.days.v1',{}),yesterday=new Date(Date.parse(day+'T12:00:00Z')-864e5).toISOString().slice(0,10);
   if(days?.last!==day)localWrite('surf.days.v1',{last:day,streak:days?.last===yesterday?(Number(days.streak)||0)+1:1});
-  taught=new Set();diveHinted=false;diveHintUntil=0;ringBrokeUntil=0;noteTeach=false;freshStamps=[];
-  marks=[];runFevers=0;runGold=0;missionQueue=[];hudAt=-1;qWin=0;qFrames=0;doneThisRun=[];lastDragNote=-20;tapTeach=0;lastTapTeach=-20;finger=false;bankNoted=false;
+  taught=new Set();nearHints=0;flashAt=-9;ringBrokeUntil=0;noteTeach=false;freshStamps=[];
+  marks=[];runFevers=0;runGold=0;missionQueue=[];hudAt=-1;qT=0;qW=[];qG=[];qSlow=qGood=0;doneThisRun=[];lastDragNote=-20;tapTeach=0;lastTapTeach=-20;finger=false;bankNoted=false;
   activePointer=null;paused=false;mode='play';noteUntil=0;bannerUntil=0;deathAge=0;lastFrame=0;
   visibility();hud();paint();canvas.focus({preventScroll:true});
 }
@@ -1933,13 +1959,14 @@ function release(e){if(e.pointerId!==activePointer)return;activePointer=null;set
 canvas.addEventListener('pointerup',release);canvas.addEventListener('pointercancel',release);
 canvas.addEventListener('lostpointercapture',release);
 document.addEventListener('keydown',e=>{
+  if(e.code==='Escape'&&!$('book').hidden){openBook(false);return}
   if(e.code==='Escape'&&mode==='play'){setPause(!paused);return}
   if(e.code==='Space'&&mode==='play'&&!paused&&(document.activeElement===canvas||document.activeElement===document.body)){
     e.preventDefault();if(!e.repeat){unlock();setInput(true)}
   }
 });
 document.addEventListener('keyup',e=>{if(e.code==='Space'&&finger){e.preventDefault();setInput(false)}});
-$('start').onclick=start;$('retry').onclick=start;$('bookbtn').onclick=()=>openBook(true);$('bookclose').onclick=()=>openBook(false);$('pause').onclick=()=>setPause(true);
+$('start').onclick=start;$('retry').onclick=start;$('bookbtn').onclick=()=>openBook(true);$('bookclose').onclick=()=>openBook(false);$('book').onclick=e=>{if(e.target===e.currentTarget)openBook(false)};$('pause').onclick=()=>setPause(true);
 $('resume').onclick=()=>{setPause(false);canvas.focus({preventScroll:true})};
 $('sound').onclick=()=>{sound=!sound;localWrite('surf.audio.v1',sound);toggleLabels();if(sound)unlock()};
 $('motion').onclick=()=>{reduced=!reduced;localWrite('surf.reduced.v1',reduced);toggleLabels()};
