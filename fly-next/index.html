@@ -252,9 +252,9 @@ body:not(.qa) #ask, body:not(.qa) #copyBtn{display:none!important}
       <details class="more"><summary>怎麼玩・怎麼算分</summary>
       <ul class="how">
         <li class="dly"><b>怎麼玩</b><span>滑動躲危險，自動射羽毛，能量滿了按大招！</span></li>
-        <li class="dly"><b>分數</b><span>清掉一個 10 分、救朋友 50 分，最後剩幾顆愛心再各加 50 分。只記這支手機的今日最佳，不計點數與星星</span></li>
+        <li class="dly"><b>分數</b><span>清掉一個 10 分、救朋友 50 分，剩餘體力每心 50 分，最多算 5 心（250 分）。只記這支手機的今日最佳，不計點數與星星</span></li>
         <li><b>滑動</b><span>手指在畫面上滑，小鳶跟著走，風之羽自動發射</span></li>
-        <li><b>分數</b><span>清掉一個 10 分、救朋友 50 分、打倒魔王 300 分，最後剩幾顆愛心再各加 50 分</span></li>
+        <li><b>分數</b><span>清掉一個 10 分、救朋友 50 分、打倒魔王 300 分，剩餘體力每心 50 分，最多算 5 心（250 分）</span></li>
         <li><b>要閃的</b><span id="howDodge">漂流木打不掉；看到紅色區域就整隻離開</span></li>
         <li><b id="howBarrelK">油桶</b><span id="howBarrel">打爆會炸掉旁邊的垃圾，自己別靠太近</span></li>
         <li id="howFriend"><b>救朋友</b><span id="howFriendT">清掉纏住牠們的垃圾。小卷會來幫忙，海龜送你護盾</span></li>
@@ -798,6 +798,7 @@ function buildScript() {
     add(30.2, 'log', 180, { w: 80 });
     add(38.6, 'log', 180, { w: 80 });
     add(45.5, 'log', 178, { w: 84 });
+    add(51.3, 'log', 180, { w: 70, takeLane: true });
     const firstChaser = E.find(e => e.type === 'chaser' && e.t < 40);
     if (firstChaser) firstChaser.t = 40.5;
     for (const e of E.slice()) {
@@ -973,6 +974,7 @@ function spawn(e) {
     return;
   }
   if (e.type === 'woodTell' || e.type === 'chaseTell') {
+    if (e.obstacle.takeLane) e.obstacle.x = Math.max(40, Math.min(W - 40, kite.x));
     lessonTells.push(e.obstacle);
     if (e.type === 'chaseTell' && !stats.toldChaser) {
       stats.toldChaser = true; say('後面有東西！', kite.x, kite.y - 48, '#FFF', false, '#801E26');
@@ -1222,7 +1224,7 @@ const CANF = (() => { try { const c = document.createElement('canvas').getContex
 const BOSS_MIN_T = 52;
 function bossTotal(f) { return f.phased && f.poolMax ? Object.values(f.poolMax).reduce((a, v) => a + (v > 0 ? v : 0), 0) : (f.maxHp || 1); }
 function bossTake(f, n) {
-  const tot = bossTotal(f), rate = tot / (harborLesson() ? 14 : BOSS_MIN_T), mx = tot * 0.15;
+  const tot = bossTotal(f), rate = tot / (harborLesson() ? 6 : BOSS_MIN_T), mx = tot * 0.15;
   if (f.capT === undefined) { f.capT = t; f.capB = tot * 0.08; }      /* 用遊戲時間 t（慢動作、停頓時不補額度） */
   f.capB = Math.min(mx, f.capB + Math.max(0, t - f.capT) * rate); f.capT = t;
   if (kite.power < 2 || (f.born !== undefined && t - f.born > BTIME() * 0.6)) return n;      /* 基本火力不限；魔王待超過六成時間也不限，保證打得完 */
@@ -1262,7 +1264,7 @@ function fillUp(dt) {
 }
 function teamHit(f) {      /* D382：同一隊每隻都被羽毛／爆炸／鯨鯊打掉（沒有漏掉、沒有撞到小鳶）才亮一次 PERFECT */
   const tm = f.team; tm.hit++; if (tm.hit !== tm.n || tm.done) return; tm.done = true; stats.perfect = (stats.perfect || 0) + 1;
-  if (tm.startX !== undefined && Math.abs(kite.x - tm.startX) >= 28) recordHand('team');
+  if (tm.aimed) recordHand('team');
   const py = Math.max(170, Math.min(H - 170, f.y));      /* 不壓在上方分數列、下方鯨鯊圈 */
   say('整隊清光！', f.x, py - 34, '#FFE08A', true, '#1F3A4D'); burst(f.x, py, 14, '#FFE08A', 150); rings.push({ x: f.x, y: py, r: 8, max: 64, life: 1, color: '255,224,138' }); jingle([784, 988, 1175], 70);
 }
@@ -1667,6 +1669,34 @@ function drawNewBossBits(f) {      // G84 魔王圖還沒交：在原本的大�
   if (th === 'beam') { for (const p of [[-56, 24], [56, 20], [-30, 50]]) { rrect(p[0] - 10, p[1] - 12, 20, 24, 6, '#3E7FB0', PAL.line, 1.5); ctx.fillStyle = '#F4F0E6'; ctx.fillRect(p[0] - 10, p[1] - 3, 20, 5); } ctx.font = '700 12px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#FFE08A'; ctx.fillText('第 ' + (f.bph || 1) + ' 段', 0, -64 + wob); }
   ctx.restore();
 }
+// 檢查小鳶實際飛過的線段。每次拖動各算一次，沿彎路飛過去時不會切過彎心。
+function crossesBox(x, y, dx, dy, halfW, halfH) {
+  if ((!dx && Math.abs(x) > halfW) || (!dy && Math.abs(y) > halfH)) return false;
+  const x1 = dx ? (-halfW - x) / dx : -Infinity, x2 = dx ? (halfW - x) / dx : Infinity;
+  const y1 = dy ? (-halfH - y) / dy : -Infinity, y2 = dy ? (halfH - y) / dy : Infinity;
+  return Math.max(0, Math.min(x1, x2), Math.min(y1, y2)) < Math.min(1, Math.max(x1, x2), Math.max(y1, y2));
+}
+function traceFlightMove(x0, y0) {
+  const dx = kite.x - x0, dy = kite.y - y0, length2 = dx * dx + dy * dy;
+  if (!length2 || !harborLesson() || mode !== 'play' || kite.safe > 0 || kite.hearts <= 0 || ult || cut || cine > 0 || hitStop > 0 || endTimer > 0) return;
+  const radius = CONFIG.kite.r;
+  function passesCircle(x, y, r) {
+    const u = Math.max(0, Math.min(1, -(x * dx + y * dy) / length2));
+    return (x + u * dx) ** 2 + (y + u * dy) ** 2 < r * r;
+  }
+  for (const f of foes) {
+    if (f.hp <= 0 || f.fill || f.hidden || f.ghost || f.gone || f.leaving || T[f.type].rescue) continue;
+    const x = x0 - f.x, y = y0 - f.y, wood = T[f.type].solid;
+    const hw = wood ? f.w / 2 : f.r, hh = wood ? 11 : f.r;
+    if (Math.min(x, x + dx) > hw + radius || Math.max(x, x + dx) < -hw - radius ||
+        Math.min(y, y + dy) > hh + radius || Math.max(y, y + dy) < -hh - radius) continue;
+    // 木頭仍用原來的長方形加圓角碰撞圈，其他敵人則是兩個圓的半徑和。
+    const hit = wood ? crossesBox(x, y, dx, dy, hw + radius, hh) || crossesBox(x, y, dx, dy, hw, hh + radius) ||
+      passesCircle(x - hw, y - hh, radius) || passesCircle(x + hw, y - hh, radius) ||
+      passesCircle(x - hw, y + hh, radius) || passesCircle(x + hw, y + hh, radius) : passesCircle(x, y, hw + radius);
+    if (hit) f.crossedFlight = true;
+  }
+}
 function update(dt) {
   const real = dt; if (ult && ult.t < 0.5) dt *= 0.25;
   if (fests.length || festTxt) festTick(real);
@@ -1674,6 +1704,13 @@ function update(dt) {
   if (boss && boss.arcFx) { boss.arcFx.a += real; if (boss.arcFx.a >= ARC_T || boss.hidden || boss.dying !== undefined) boss.arcFx = null; }      /* D456 */
   if (cine > 0) cine -= real; if (slowmo > 0) { slowmo -= real; dt *= 0.3; }      // 演出字卡；最後一擊的慢動作      // 鯨鯊登場的前半秒是慢動作
   t += dt; if (daily) dailyTick(dt);
+  // 先結算時限，再處理這一幀的羽毛、追撞與大招。已取得的最後一擊可以播完。
+  if (harborLesson() && boss && boss.dying === undefined && t - boss.born >= BTIME() && kite.hearts > 0) {
+    boss.leaving = true;
+    foes = foes.filter(f => f !== boss && f.type !== 'minib');
+    boss = null; warns = [];
+    return finish();
+  }
   while (si < script.length && script[si].t <= t) spawn(script[si++]);
   if (lessonTells.length) lessonTells = lessonTells.filter(e => e.t > t);
   pgStep(dt);      /* D509 */
@@ -1683,13 +1720,14 @@ function update(dt) {
   if (bossWarnT > 0) bossWarnT -= real; for (const k of sparks) k.life -= real; if (sparks.length) sparks = sparks.filter((k) => k.life > 0); for (const k of pings) k.life -= real; if (pings.length) pings = pings.filter((k) => k.life > 0); if (frag) { frag.life -= real; if (frag.life <= 0) frag = null; }
   if (boss && !toldDot && cine <= 0 && boss.dying === undefined && t > CONFIG.boss.at + 1) { toldDot = true; say('看著小鳶中心的白點，帶牠躲開子彈！', W / 2, Math.max(150, kite.y - 70), '#FFFFFF', false, '#1F3A4D'); }      /* D348：GPT 2020 A 首次提示 */
   // 小鳶移動
-  const K = CONFIG.kite; let mx = 0, my = 0;
+  const K = CONFIG.kite, fromX = kite.x, fromY = kite.y; let mx = 0, my = 0;
   if (keys.ArrowLeft) mx -= 1; if (keys.ArrowRight) mx += 1; if (keys.ArrowUp) my -= 1; if (keys.ArrowDown) my += 1;
   const slow = kite.slowT > 0 ? CONFIG.pierFriends.netSlow : 1;
   if (mx || my) { kite.x += mx * 260 * slow * real; kite.y += my * 260 * slow * real; kite.tx = kite.x; kite.ty = kite.y; firstMove = true; }
   if (control === 'follow' && kite.drag) { const k = Math.min(1, K.followSpeed * slow * real); kite.x += (kite.tx - kite.x) * k; kite.y += (kite.ty - kite.y) * k; }
   kite.x = Math.max(22, Math.min(W - 22, kite.x)); kite.y = Math.max(K.minY, Math.min(K.maxY, kite.y));
   if (firstMove && (mx || my || kite.drag) && Math.hypot(kite.x - (kite.prevX ?? kite.x), kite.y - (kite.prevY ?? kite.y)) > 0.1) kite.handMotionAt = t;
+  traceFlightMove(fromX, fromY);
   kite.prevX = kite.x; kite.prevY = kite.y;
   if (daily && daily.fork) forkClamp();      /* D421 */
   focusTick(dt);      /* D502 */
@@ -1799,7 +1837,7 @@ function update(dt) {
     if (RM() && f.rail && f.noCount && (f.type === 'can' || f.type === 'butt')) continue;      // D112：刺蝟列車是鐵軌危險，不是目標，羽毛直接穿過（不再出現「打了沒反應」）
     if (f.bar) { if (f.hp > 0 && Math.hypot(s.x - f.x, s.y - f.y) < f.r + CONFIG.feather.r) { f.hp = 0; part('star', s.x, s.y, { size: 3, fade: 4, color: '#fff' }); } continue; }      // D112：暴走連射的子彈一碰就散，羽毛繼續往前飛（不然子彈會變成魔王的盾）
     if (f === boss && f.parts && partShot(f, s)) continue;      /* D367：先看有沒有打到魔王零件 */
-    if (Math.hypot(s.x - f.x, s.y - f.y) < f.r + CONFIG.feather.r) { s.dead = true; if (f === boss && f.phased) { if (!bossShot(f, s)) s.dead = false; continue; } if (f.type === 'midb' && f.shield > 0) { blockPing(f, s.x, s.y); continue; } if (RM() && railBlocks(f)) { blockPing(f, s.x, s.y); if (!stats.toldBlock && !newHold()) { stats.toldBlock = true; say(f.type === 'tire' ? '灰盾＝躲殼打不動，等綠圈' : f.type === 'battery' ? '灰盾＝大叫打不動，等綠圈' : '灰盾＝縮成球打不動，等綠圈', f.x, f.y - 34, '#FFFFFF', false, '#1F3A4D'); } continue; } const x2 = f === boss && f.atk === 'devour' && f.mouth >= 1, bk = TH() === 'beam' ? beamK(f, s) : NEWT() && f === boss ? shellK(f, s) : 1; if (bk < 0) continue; const damage = f.type === 'minib' && harborLesson() && Math.abs(s.x - f.x) < 22 ? 3 : (x2 ? 2 : 1) * bk; f.hp -= f.type === 'boss' ? bossTake(f, damage) : damage; if (x2 && !stats.toldX2) { stats.toldX2 = true; say('打嘴巴 傷害 ×2', f.x, f.y + 84, '#FFE08A'); } f.hitT = 0.08; hitAt = [s.x, s.y]; if (f.ss) ssHit(f, s);      /* D512 */ if (f.sk) skHit(f, s);      /* D515 */ if (f.sk2) sk2Hit(f, s);      /* D518 */ if (s.wind && f.wb) { stats.wbN = (stats.wbN || 0) + 1; if (!stats.wbHit) { stats.wbHit = true; say('借風打到了！', f.x, Math.max(WB.sayY, f.y - 30), '#FFFFFF', false, '#1F3A4D'); jingle([523, 784], 80); } } if (f.eb && f.hp <= 0 && f.eb.st > 0 && !stats.ebbHit) { stats.ebbHit = f.eb.st; say(f.eb.st === 1 ? '搶先清掉了！' : '攔到了！', f.x, Math.max(EBB.sayY, f.y - 30), '#FFFFFF', false, '#1F3A4D'); jingle([523, 784], 80); }      /* D494 */ if (f.ln && f.ln.w > 0 && f.hp <= 0 && !stats.lnHit) { stats.lnHit = 1; say('趁慢清掉了！', Math.max(70, Math.min(W - 70, f.x)), Math.max(LN.sayY, f.y - 30), '#FFFFFF', false, '#1F3A4D'); jingle([523, 784], 80); }      /* D496 */ if (s.tpSkip && s.tpSkip !== f && !stats.tpHit && f !== boss && t - s.tpT < TP.win) { stats.tpHit = 1; say('穿過去打到了！', Math.max(84, Math.min(W - 84, f.x)), Math.max(TP.sayY, f.y - 30), '#FFFFFF', false, '#1F3A4D'); jingle([523, 784], 80); } tpPierce(f, s);      /* D497 */ if (f.oc && f.oc.st === 1 && f.hp > 0 && !s.ink && !s.lit) ocCut(f);      /* D505 */ hitFx(f, (x2 ? 2 : 1) * bk); if (f.type !== 'boss' && f.type !== 'minib' && f.hp > 0) f.y -= 2.5; if (f.hp > 0 && !s.ink && !s.lit) { tireRoll(f); foamPop(f); } part('star', s.x, s.y, { size: 3, fade: 4, color: s.ink ? '#C9B6F2' : '#fff' }); if (f.hp > 0 && rings.length < 40) rings.push({ x: s.x, y: s.y, r: 2, max: W * 0.025, life: 1, color: s.ink ? '201,182,242' : s.lit ? '255,255,255' : s.pw === 2 ? '150,235,250' : s.pw === 3 ? '255,214,130' : '255,255,255', clr: 0.12, age: 0, lw: s.pw > 1 && !s.lit ? 2.6 : 2 }); }      /* D343：受擊只出小亮點（直徑約 0.05W），跟清掉的大圈分得出來 */
+    if (Math.hypot(s.x - f.x, s.y - f.y) < f.r + CONFIG.feather.r) { s.dead = true; if (f === boss && f.phased) { if (!bossShot(f, s)) s.dead = false; continue; } if (f.type === 'midb' && f.shield > 0) { blockPing(f, s.x, s.y); continue; } if (RM() && railBlocks(f)) { blockPing(f, s.x, s.y); if (!stats.toldBlock && !newHold()) { stats.toldBlock = true; say(f.type === 'tire' ? '灰盾＝躲殼打不動，等綠圈' : f.type === 'battery' ? '灰盾＝大叫打不動，等綠圈' : '灰盾＝縮成球打不動，等綠圈', f.x, f.y - 34, '#FFFFFF', false, '#1F3A4D'); } continue; } const x2 = f === boss && f.atk === 'devour' && f.mouth >= 1, bk = TH() === 'beam' ? beamK(f, s) : NEWT() && f === boss ? shellK(f, s) : 1; if (bk < 0) continue; if (f.team && f.team.startX !== undefined && !s.ink && Math.abs(s.x - f.team.startX) >= 28) f.team.aimed = true; const damage = f.type === 'minib' && harborLesson() ? (s.fc ? 10 : Math.abs(s.x - f.x) < 7 ? 4 : 0.35) : (x2 ? 2 : 1) * bk; f.hp -= f.type === 'boss' ? bossTake(f, damage) : damage; if (x2 && !stats.toldX2) { stats.toldX2 = true; say('打嘴巴 傷害 ×2', f.x, f.y + 84, '#FFE08A'); } f.hitT = 0.08; hitAt = [s.x, s.y]; if (f.ss) ssHit(f, s);      /* D512 */ if (f.sk) skHit(f, s);      /* D515 */ if (f.sk2) sk2Hit(f, s);      /* D518 */ if (s.wind && f.wb) { stats.wbN = (stats.wbN || 0) + 1; if (!stats.wbHit) { stats.wbHit = true; say('借風打到了！', f.x, Math.max(WB.sayY, f.y - 30), '#FFFFFF', false, '#1F3A4D'); jingle([523, 784], 80); } } if (f.eb && f.hp <= 0 && f.eb.st > 0 && !stats.ebbHit) { stats.ebbHit = f.eb.st; say(f.eb.st === 1 ? '搶先清掉了！' : '攔到了！', f.x, Math.max(EBB.sayY, f.y - 30), '#FFFFFF', false, '#1F3A4D'); jingle([523, 784], 80); }      /* D494 */ if (f.ln && f.ln.w > 0 && f.hp <= 0 && !stats.lnHit) { stats.lnHit = 1; say('趁慢清掉了！', Math.max(70, Math.min(W - 70, f.x)), Math.max(LN.sayY, f.y - 30), '#FFFFFF', false, '#1F3A4D'); jingle([523, 784], 80); }      /* D496 */ if (s.tpSkip && s.tpSkip !== f && !stats.tpHit && f !== boss && t - s.tpT < TP.win) { stats.tpHit = 1; say('穿過去打到了！', Math.max(84, Math.min(W - 84, f.x)), Math.max(TP.sayY, f.y - 30), '#FFFFFF', false, '#1F3A4D'); jingle([523, 784], 80); } tpPierce(f, s);      /* D497 */ if (f.oc && f.oc.st === 1 && f.hp > 0 && !s.ink && !s.lit) ocCut(f);      /* D505 */ hitFx(f, (x2 ? 2 : 1) * bk); if (f.type !== 'boss' && f.type !== 'minib' && f.hp > 0) f.y -= 2.5; if (f.hp > 0 && !s.ink && !s.lit) { tireRoll(f); foamPop(f); } part('star', s.x, s.y, { size: 3, fade: 4, color: s.ink ? '#C9B6F2' : '#fff' }); if (f.hp > 0 && rings.length < 40) rings.push({ x: s.x, y: s.y, r: 2, max: W * 0.025, life: 1, color: s.ink ? '201,182,242' : s.lit ? '255,255,255' : s.pw === 2 ? '150,235,250' : s.pw === 3 ? '255,214,130' : '255,255,255', clr: 0.12, age: 0, lw: s.pw > 1 && !s.lit ? 2.6 : 2 }); }      /* D343：受擊只出小亮點（直徑約 0.05W），跟清掉的大圈分得出來 */
   }
   shots = shots.filter((s) => !s.dead && s.y > -20 && s.x > -20 && s.x < W + 20);
   updateRing(dt); bossFinalCheck(real);
@@ -1807,9 +1845,11 @@ function update(dt) {
   // 撞到小鳶、漂出畫面
   for (const f of foes.slice()) {
     if (foes.indexOf(f) < 0 || ((f.hidden || f.ghost) && !f.gone)) continue;      // D112：藏起來的魔王（第 1 關裂成小團時）時間到要能真的離場，不然會卡住
-    const dT = T[f.type], gap = (dT.solid ? Math.hypot(Math.max(Math.abs(kite.x - f.x) - f.w / 2, 0), Math.max(Math.abs(kite.y - f.y) - 11, 0)) : Math.hypot(f.x - kite.x, f.y - kite.y) - f.r) - K.r, touch = gap < 0;
+    const dT = T[f.type], gap = (dT.solid ? Math.hypot(Math.max(Math.abs(kite.x - f.x) - f.w / 2, 0), Math.max(Math.abs(kite.y - f.y) - 11, 0)) : Math.hypot(f.x - kite.x, f.y - kite.y) - f.r) - K.r, touch = gap < 0 || !!f.crossedFlight;
+    f.crossedFlight = false;
     if (!daily && !dT.rescue && !f.fill && !f.nmDone && f.hp > 0 && kite.hearts > 0 && !won) {
-      if (touch || kite.safe > 0 || ult || cine > 0) f.nmHits = undefined;
+      if (touch) { f.nmDone = true; f.nmHits = undefined; }
+      else if (kite.safe > 0 || ult || cine > 0) f.nmHits = undefined;
       else if (gap >= 6 && gap <= 12) f.nmHits = stats.hits;
       else if (gap > 12 && f.nmHits !== undefined) {
         f.nmDone = true;
@@ -3061,7 +3101,7 @@ const RAIL_X = () => W / 2;      // 第 4 關鐵軌在畫面中間（底圖 45.7
 const BFX = () => CONFIG.bossFx;
 function startCine(sec, text, sub) { cine = cineMax = sec; cineText = text; cineSub = sub || ''; }
 function bossIntro(f) {      // 登場：畫面震動、名字大字卡；演出期間不扣血、魔王不出招
-  startCine(BFX().intro, T.boss.name, PHASED() ? '' : '');
+  startCine(BFX().intro, T.boss.name, harborLesson() ? '對準正中剝殼，停穩聚羽打得更快' : '');
   shake = Math.max(shake, 0.7); flash = Math.max(flash, 0.35); jingle([196, 262, 196, 147], 150); beep(70, 1.2, 'sawtooth', 0.07, -20);
   if (RM()) for (let i = 0; i < 26; i++) part('drop', rand(0, W), rand(-20, 140), { vx: rand(-60, 60), vy: rand(60, 220), size: rand(3, 7), color: i % 2 ? '#6E5E52' : '#8C7F73', fade: 0.7 });      // 山壁崩開的碎石
   if (PHASED()) phasedInit(f);
@@ -3097,23 +3137,24 @@ function weakPoints0(f) {
     if (f.phase === 2) return [['head', 0, -6, 17]];
     return [['core', 0, 16, 19]];
   }
-  if (f.phase === 2) return [['core', 0, 4, 17]];
+  if (f.phase === 2) return [['core', 0, 4, harborLesson() ? 23 : 17]];
   return [];
 }
 function bossShot(f, s) {      // 羽毛打到分階段魔王：打弱點 ×3，打其他部位只有少量傷害並出現「打在殼上」的火花
   const W_ = weakPoints(f), C = BFX();
   for (const w of W_) {      // 羽毛對準弱點那一直線時會穿過身體，打到弱點才算（回傳 false：羽毛繼續飛）
     const wx = f.x + w[1], wy = f.y + w[2], rr = w[3] + CONFIG.feather.r;
-    if (Math.hypot(s.x - wx, s.y - wy) < rr) { hitAt = [s.x, s.y]; bossDamage(f, C.weak, w[0]); part('star', s.x, s.y, { size: 5, fade: 3, color: '#FFE08A' }); if (!f.toldWeak) { f.toldWeak = true; say('打中弱點 ×3！', wx, wy + 40, '#FFE08A'); } return true; }
+    if (Math.hypot(s.x - wx, s.y - wy) < rr) { hitAt = [s.x, s.y]; const weak = harborLesson() ? (s.fc || Math.abs(s.x - wx) < 13 ? 9 : 2) : C.weak; bossDamage(f, weak, w[0]); part('star', s.x, s.y, { size: 5, fade: 3, color: '#FFE08A' }); if (!f.toldWeak) { f.toldWeak = true; say('打中弱點 ×' + weak + '！', wx, wy + 40, '#FFE08A'); } return true; }
     if (Math.abs(s.x - wx) < rr && s.y > wy) return false;
   }
-  if (!RM() && f.phase === 1) { hitAt = [s.x, s.y]; bossDamage(f, harborLesson() && Math.abs(s.x - f.x) < 36 ? 3 : 1, 'shell'); part('star', s.x, s.y, { size: 3, fade: 4, color: '#fff' }); return true; }      // 大垃圾團的外殼：打哪裡都算
+  if (!RM() && f.phase === 1) { hitAt = [s.x, s.y]; bossDamage(f, harborLesson() && Math.abs(s.x - f.x) < 30 && (s.fc || Math.abs(s.x - f.x) < 15) ? 7 : 1, 'shell'); part('star', s.x, s.y, { size: 3, fade: 4, color: '#fff' }); return true; }      // 大垃圾團的外殼：打哪裡都算
   bossDamage(f, C.armor, null); clank(s.x, s.y);
   if (!f.toldArmor && W_.length) { f.toldArmor = true; say('打在殼上，找發光的弱點', f.x, f.y + 84, '#DCE6EC'); }
   return true;
 }
 function clank(x, y) { for (let i = 0; i < 3; i++) part('star', x, y, { vx: rand(-60, 60), vy: rand(20, 80), size: 2, fade: 4, color: '#B9C2C8' }); }
 function bossDamage(f, n, key) {      // 打到哪一個血池；沒指定時打這一階段最前面的那一個
+  if (harborLesson() && (f.leaving || f !== boss || t - f.born >= BTIME())) return;
   if (!f.phased || f.dying !== undefined || f.hidden || cine > 0) { if (!f.phased) f.hp -= bossTake(f, n); return; }
   f.hitT = 0.08; hitFx(f, n); n = bossTake(f, n);
   if (!key) key = RM() ? (f.phase === 1 ? (f.pools.armL > 0 && (f.pools.armR <= 0 || kite.x < f.x) ? 'armL' : 'armR') : f.phase === 2 ? 'head' : 'core') : (f.phase === 1 ? 'shell' : 'core');
@@ -3133,7 +3174,7 @@ function poolDone(f, key) {
     } else if (key === 'head') phaseUp(f, '巨岩怪的胸口裂開了！', '深海光隧・礦砂星火暴：留在光環裡，打胸口的煤核');
     else if (key === 'core') { f.hp = 0; }
   } else {
-    if (key === 'shell') phaseUp(f, '外殼剝光了！', '它要把垃圾吸回身上：先清掉飛過去的垃圾，再打發光的核心');
+    if (key === 'shell') phaseUp(f, '外殼剝光了！', '先清掉被吸走的垃圾，再瞄準金色核心');
     else if (key === 'core') splitBlob(f);
   }
 }
@@ -3144,7 +3185,7 @@ function phaseUp(f, text, sub) {
   for (const o of foes.slice()) if (o.aimed || o.suck) { foes.splice(foes.indexOf(o), 1); }      // 換階段時把飛在半空的子彈與被吸的垃圾清掉，重新開始
 }
 function splitBlob(f) {      // 大垃圾團第 3 階段：裂成三小團分頭衝
-  f.phase = 3; f.hidden = true; f.ropeA = 0; f.atk = ''; startCine(BFX().phase, '大垃圾團裂成三團了！', '追著小團打！閃開紅色直條'); flash = Math.max(flash, 0.4); jingle([392, 330, 262, 392], 100);
+  f.phase = 3; f.hidden = true; f.ropeA = 0; f.atk = ''; startCine(BFX().phase, '大垃圾團裂成三團了！', '追著小團打！對準金箭頭，閃紅直條'); flash = Math.max(flash, 0.4); jingle([392, 330, 262, 392], 100);
   const hp = Math.max(6, Math.round(f.maxHp * 0.1));
   for (let i = 0; i < 3; i++) { const o = mk('minib', f.x + (i - 1) * 60, f.y, { noCount: true, vy: 0, vx: 0, hp, maxHp: hp, slot: i, dash: '', dashAcc: 1.2 + i * 1.3 }); o.hp = hp; }
   for (const o of foes.slice()) if (o.aimed || o.suck) foes.splice(foes.indexOf(o), 1);
@@ -4822,7 +4863,7 @@ const pos = (e) => { const b = cv.getBoundingClientRect(); return [(e.clientX - 
 cv.addEventListener('pointerdown', (e) => { if (mode !== 'play') return; e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (err) {} const [x, y] = pos(e); kite.drag = true; kite.lx = x; kite.ly = y; kite.tx = x; kite.ty = y - CONFIG.kite.followLift; firstMove = true; });
 cv.addEventListener('pointermove', (e) => {
   if (mode !== 'play' || !kite.drag) return; const [x, y] = pos(e);
-  if (control === 'relative') { const sl = kite.slowT > 0 ? CONFIG.pierFriends.netSlow : 1; kite.x += (x - kite.lx) * sl; kite.y += (y - kite.ly) * sl; }      // 滑動帶著走：手指移動多少，小鳶就移動多少
+  if (control === 'relative') { const sl = kite.slowT > 0 ? CONFIG.pierFriends.netSlow : 1; const px = kite.x, py = kite.y; kite.x = Math.max(22, Math.min(W - 22, px + (x - kite.lx) * sl)); kite.y = Math.max(CONFIG.kite.minY, Math.min(CONFIG.kite.maxY, py + (y - kite.ly) * sl)); traceFlightMove(px, py); if (Math.hypot(kite.x - px, kite.y - py) > 0.1) kite.handMotionAt = t; }      // 滑動帶著走：手指移動多少，小鳶就移動多少
   else { kite.tx = x; kite.ty = y - CONFIG.kite.followLift; }                          // 跟著手指：小鳶飛到手指上方一點的位置
   stats.dragPx += Math.hypot(x - kite.lx, y - kite.ly); kite.lx = x; kite.ly = y;
 });
