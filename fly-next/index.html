@@ -1262,6 +1262,16 @@ const CANF = (() => { try { const c = document.createElement('canvas').getContex
 /* D368（Dari 11/06 16:49：魔王還是太弱，頂多十秒內就 KO）：魔王掉血速度上限——不管火力多強，整隻魔王至少要打約 BOSS_MIN_T 秒（漏桶：每秒補 總血量/BOSS_MIN_T 的額度，最多存 15%；大招也走這裡）。基本火力本來就打不到這個速度，幾乎不受影響 */
 const BOSS_MIN_T = 52;
 function bossTotal(f) { return f.phased && f.poolMax ? Object.values(f.poolMax).reduce((a, v) => a + (v > 0 ? v : 0), 0) : (f.maxHp || 1); }
+function releaseHarborCargo(f, kind, pool, allotment) {
+  if (!harborLesson()) return true;
+  const released = f.releasedCargo || (f.releasedCargo = {});
+  const damage = Math.max(0, 1 - f.pools[pool] / f.poolMax[pool]);
+  // A scored throw needs both an opening in the attack and a damaged layer.
+  const available = Math.min(allotment, Math.floor(damage * allotment) + 1);
+  if ((released[kind] || 0) >= available) return false;
+  released[kind] = (released[kind] || 0) + 1;
+  return true;
+}
 function bossTake(f, n) {
   const lesson = harborLesson();
   const tot = bossTotal(f), rate = tot / (lesson ? 20 : BOSS_MIN_T), mx = tot * 0.15;
@@ -1847,9 +1857,9 @@ function update(dt) {
         const B = CONFIG.boss; f.x += ((W / 2 + Math.sin((t - f.born) * 1.1) * 120) - f.x) * Math.min(1, 4 * dt);
         const bd = dt * LVF('bossRate') * rageK(f); if (NEWT()) newBoss(f, bd, dt); else if (!ult) f.slamAcc = (f.slamAcc || 0) + bd; if (!NEWT() && f.slamAcc >= B.slamEvery && !ult) { f.slamAcc = 0; f.slam = 'warn'; f.slamT = 0; f.slamX = kite.x; beep(300, 0.12, 'square', 0.05); banner('廢物重壓・雙拍落錨！'); say('一、二，壓！離開紅區', kite.x, 232, '#FFD0C4'); }      // 鯨鯊大招期間不開始衝撞，提示也不會和大招結算疊在一起
         if (!NEWT()) f.sideAcc = (f.sideAcc || 0) + bd; if (f.sideAcc >= B.sideEvery) { f.sideAcc = 0; warns.push({ y: Math.max(150, Math.min(590, kite.y)), fromLeft: rnd() < 0.5, n: 3, t: LV().warn }); }
-        f.dropAcc += bd; if (f.dropAcc >= B.dropEvery) { f.dropAcc = 0; const ty = rnd() < 0.55 ? 'bottle' : rnd() < 0.5 ? 'can' : 'goo'; const o = mk(ty, f.x, f.y + 30); o.vx = Math.max(-70, Math.min(70, (kite.x - f.x) * 0.45)); }      // 朝小鳶的方向丟
-        f.ringAcc += f.sig ? 0 : bd; if (f.ringAcc >= B.ringEvery) { f.ringAcc = 0; say('甩！', f.x, f.y + 66, '#FFD0C4'); const cans = harborLesson() ? 3 : 9; for (let i = 0; i < cans; i++) { const a = 0.35 + i / (cans - 1) * 2.44; const o = mk('can', f.x, f.y + 20); o.vx = Math.cos(a) * 120; o.vy = Math.sin(a) * 120; } }      // 甩出一圈鐵罐
-        f.barrelAcc += bd; if (f.barrelAcc >= B.barrelEvery) { f.barrelAcc = 0; const o = mk('barrel', f.x + (rnd() < 0.5 ? -44 : 44), f.y + 20); o.vy = 26; }      // 身邊掉出油桶：打爆它可以炸到大垃圾團
+        f.dropAcc += bd; if (f.dropAcc >= B.dropEvery && releaseHarborCargo(f, 'single', 'shell', 5)) { f.dropAcc = 0; const ty = rnd() < 0.55 ? 'bottle' : rnd() < 0.5 ? 'can' : 'goo'; const o = mk(ty, f.x, f.y + 30); o.vx = Math.max(-70, Math.min(70, (kite.x - f.x) * 0.45)); }      // 朝小鳶的方向丟
+        f.ringAcc += f.sig ? 0 : bd; if (f.ringAcc >= B.ringEvery && releaseHarborCargo(f, 'fan', 'shell', 1)) { f.ringAcc = 0; say('甩！', f.x, f.y + 66, '#FFD0C4'); const cans = harborLesson() ? 3 : 9; for (let i = 0; i < cans; i++) { const a = 0.35 + i / (cans - 1) * 2.44; const o = mk('can', f.x, f.y + 20); o.vx = Math.cos(a) * 120; o.vy = Math.sin(a) * 120; } }      // 甩出一圈鐵罐
+        f.barrelAcc += bd; if (f.barrelAcc >= B.barrelEvery && releaseHarborCargo(f, 'barrel', 'shell', 1)) { f.barrelAcc = 0; const o = mk('barrel', f.x + (rnd() < 0.5 ? -44 : 44), f.y + 20); o.vy = 26; }      // 身邊掉出油桶：打爆它可以炸到大垃圾團
       }
       continue;
     }
@@ -3293,7 +3303,7 @@ function updateBlob2(f, dt) {
     f.x += (W / 2 + Math.sin((t - f.born) * 0.8) * 70 - f.x) * Math.min(1, 3 * dt); f.y += (150 - f.y) * Math.min(1, 3 * dt);
     f.suckAcc -= bd / rageK(f); if (f.suckAcc <= 0) { f.suckAcc = BFX().suckEvery; const fromLeft = rnd() < 0.5; for (let i = 0; i < 3; i++) mk(rnd() < 0.5 ? 'bottle' : 'can', fromLeft ? -16 : W + 16, 230 + i * 70 + R(-15, 15), { noCount: true, suck: true, vx: 0, vy: 0 }); if (!f.toldSuck) { f.toldSuck = true; say('垃圾要被吸過去了，先打掉！', W / 2, 300, '#FFD0C4'); } }
     for (const o of foes.slice()) if (o.suck) { const dx = f.x - o.x, dy = f.y - o.y, m = Math.hypot(dx, dy) || 1, sp = BFX().suckSpeed * SPD(); o.x += dx / m * sp * dt; o.y += dy / m * sp * dt; o.x0 = o.x; if (m < f.r * 0.7) { foes.splice(foes.indexOf(o), 1); const heal = Math.round(f.poolMax.core * (harborLesson() ? 0.015 : BFX().heal)); f.pools.core = Math.min(f.poolMax.core, f.pools.core + heal); syncHp(f); say('吸到垃圾 +' + heal, f.x, f.y + 70, '#FFB0A0'); beep(220, 0.2, 'sine', 0.05, -80); } }
-    f.dropAcc += bd; if (f.dropAcc >= (harborLesson() ? 4.4 : 2.2)) { f.dropAcc = 0; const o = mk(rnd() < 0.5 ? 'bottle' : 'can', f.x, f.y + 30); o.vx = Math.max(-60, Math.min(60, (kite.x - f.x) * 0.4)); }
+    f.dropAcc += bd; if (f.dropAcc >= (harborLesson() ? 4.4 : 2.2) && releaseHarborCargo(f, 'core', 'core', 3)) { f.dropAcc = 0; const o = mk(rnd() < 0.5 ? 'bottle' : 'can', f.x, f.y + 30); o.vx = Math.max(-60, Math.min(60, (kite.x - f.x) * 0.4)); }
     return true;
   }
   // 第 3 階段：三小團左右晃，輪流先出紅色直條再衝下來
@@ -4951,6 +4961,7 @@ function finish() { if (daily) return dailyFinish(); BGM.stop(); { $('ask').hidd
   $('resTitle').textContent = stats.boatSunk ? '小船沉了' : !ok ? '小鳶累了' : stats.bossCleared ? '過關' : '時間到'; $('rank').textContent = won ? rankOf(pct) : '還沒過關';      /* QA：沒過關不顯示最高稱號（原本輸了也寫「基隆鳶王」） */ $('cleanPct').textContent = scoreFinal();
   const rows = $('rows'); rows.textContent = ''; const XR = /^(淨化的妖怪|清掉的垃圾與污染|最多連清|爆米香一次最多炸掉|油桶一次最多炸掉|擲筊祈福|呼叫)/;      /* D174：次要數字收進「更多紀錄」 */
   const add = (a, b) => { const l = document.createElement('span'); l.textContent = a; const r = document.createElement('span'); r.textContent = b; if (XR.test(a)) { l.className = r.className = 'xr'; } if (String(b).length > 16) { r.style.gridColumn = '1 / -1'; r.style.textAlign = 'left'; r.style.fontWeight = '600'; } rows.append(l, r); };
+  showBossRecord(add, stageNo);
   const nm = NM(); add('乾淨程度', pct + '%'); add(nm ? '淨化的妖怪' : '清掉的垃圾與污染', stats.cleared + ' / ' + stats.spawned); add('最多連清', stats.bestCombo + (nm ? ' 隻' : ' 件')); if (stats.perfect) add('整隊清光', stats.perfect + ' 次'); /* D383：GPT 1449 B／A 只讀本局 stats.perfect，0 次不顯示，分數評星不變 */ if (stats.bestBlast || stats.chain) add(nm ? '爆米香一次最多炸掉' : '油桶一次最多炸掉', stats.bestBlast + (nm ? ' 隻' : ' 件') + (stats.chain ? '　★' + CONFIG.chain.title : '')); if (stats.trapped) add('救出朋友', stats.rescued + ' / ' + stats.trapped);
   { const fo = nm || PM() || RM() || NEWT(); add(T.boss.name.split('・').pop(), stats.bossCleared ? (fo ? '打倒了' : '清掉了') : (fo ? '沒打倒' : '沒清完')); } add('剩下體力', Math.max(0, kite.hearts) + ' / ' + LV().hearts + '（體力加分 ' + Math.min(5, Math.max(0, kite.hearts)) * SCORE.heart + ' 分）' + '・受傷 ' + stats.hits + ' 次'); add(nm ? '擲筊祈福' : '呼叫' + ULTN(), stats.ultUsed + ' 次，' + (nm ? '淨化 ' + stats.ultCleared + ' 隻' : '清掉 ' + stats.ultCleared + ' 件'));      // 結算：怪物魔王寫打倒、只留短名不折行；油桶 0 件不顯示
   const sv = starsOf(), id = stageNo, old = progress.stars[id] || [false, false, false];
@@ -4958,7 +4969,6 @@ function finish() { if (daily) return dailyFinish(); BGM.stop(); { $('ask').hidd
   const best = progress.best[id]; const sc = scoreFinal(); if (!best || sc > (best.score || 0)) progress.best[id] = { pct, combo: stats.bestCombo, score: sc };
   /* v0.37（C-161）：結算多一行「這關最高分」——破紀錄時寫「新紀錄！」並附上次最高；第一次玩這關不顯示（文字是建議） */
   if (best && best.score) add('這關最高分', sc > best.score ? '🎉 ' + sc + ' 新紀錄！（上次最高 ' + best.score + '）' : best.score + (sc === best.score ? '（追平了！）' : '（還差 ' + (best.score - sc) + ' 分）'));
-  showBossRecord(add, id);
   const countedToday = localTally.record(id, sc);
   add('今日這關最高', countedToday.best.toLocaleString() + ' 分');
   add('本機模擬點數', countedToday.total.toLocaleString() + ' 分・' + countedToday.points + ' 點');
