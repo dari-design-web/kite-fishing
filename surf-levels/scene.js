@@ -486,8 +486,8 @@
     const here=run.wave(run.x);
     const wave=run.x<=here.valleyX?here:run.wave(here.end+.01);
     const at=project(wave.valleyX,run.wave(wave.valleyX).y);
-    if(wave.index>=run.course.waves.length)return {...at,visible:false,armed:false};
-    const key=wave.kick>0;
+    if(run.result||wave.index>=run.course.waves.length)return {...at,visible:false,armed:false};
+    const key=run.course.keyWaves ? run.course.keyWaves.includes(wave.index) : wave.kick>0;
     const color=key?'#ff8c63':'#f2c557';
     const showSlope=key||run.course.id===1&&here.index<2;
     if(showSlope) {
@@ -539,7 +539,15 @@
 
   function flag(ctx,target,surfaceY,time) {
     const {x,y,rx,ry}=target;
-    const mastX=x+Math.max(10,rx*.58),base=Math.max(y+40,surfaceY);
+    const mastX=x+Math.max(10,rx*.58),base=y+Math.max(29,ry*.8);
+    // The pole sits on a Zhengbin roof ridge. Its little quay recedes with the flag.
+    const roof=['#cf7663','#c18e65','#63a6a0'][(target.section||0)%3];
+    ctx.save();ctx.translate(mastX,base);
+    ctx.fillStyle=roof;ctx.fillRect(-27,6,53,20);
+    ctx.fillStyle='#6e5048';ctx.beginPath();ctx.moveTo(-33,9);ctx.lineTo(-5,-3);ctx.lineTo(31,5);ctx.lineTo(31,9);ctx.closePath();ctx.fill();
+    line(ctx,[-33,8,-5,-3,31,5],'#fff0c0',2);
+    for(const wx of [-20,-7,7]){ctx.fillStyle='#485d62';ctx.fillRect(wx,13,7,8);ctx.fillStyle='#f9d89b';ctx.fillRect(wx+1,13,2,6);}
+    ctx.fillStyle='#586867';ctx.fillRect(-32,26,66,3);ctx.restore();
     line(ctx,[mastX,base,mastX,y-ry*.55],'#544637',4);
     line(ctx,[mastX-1,base,mastX-1,y-ry*.55],'#e4bc88',1.3);
     dot(ctx,mastX,y-ry*.55,3,'#ffdf95');
@@ -548,7 +556,7 @@
     ctx.bezierCurveTo(x+3,y-8,x-rx*.3,y-ry*.62+lift,x-rx*.85,y-ry*.3+lift);
     ctx.lineTo(x-rx*.50,y+lift);ctx.lineTo(x-rx*.86,y+ry*.23+lift);
     ctx.bezierCurveTo(x-rx*.26,y+ry*.05,x+2,y+ry*.34,mastX,y+ry*.15);ctx.closePath();
-    ctx.fillStyle='#b53f36';ctx.fill();ctx.strokeStyle='#ffdf9f';ctx.lineWidth=2;ctx.stroke();
+    ctx.fillStyle=['#b53f36','#c08836','#287f81'][(target.section||0)%3];ctx.fill();ctx.strokeStyle='#ffdf9f';ctx.lineWidth=2;ctx.stroke();
     line(ctx,[x-5,y-4+lift,x,y+lift,x+6,y-5+lift],'#ffdd8c',2);
   }
 
@@ -572,12 +580,19 @@
     }
     dot(ctx,15,-13,2.5,'#fff3bf');
     line(ctx,[15,-18,15,-9],'#fff2bd',1.5);
+    // The transparent pectoral fin is a visible wing on the existing local fish sprite.
+    ctx.beginPath();ctx.moveTo(-1,0);ctx.quadraticCurveTo(-15,-22,-23,-21);
+    ctx.quadraticCurveTo(-21,-7,-6,2);ctx.closePath();
+    ctx.fillStyle='rgba(188,241,227,.86)';ctx.fill();ctx.strokeStyle='#376f7a';ctx.lineWidth=1.4;ctx.stroke();
+    line(ctx,[-19,-17,-10,-6,-3,0],'#fbffed',1);
     ctx.restore();
   }
 
   function gate(ctx,target,waterY,race,time) {
-    const x=target.x;
-    const y=waterY+2;
+    // Racing crosses the gate's front post. In the harbour lesson the lantern
+    // itself is the contact, so seat it at the authored target centre.
+    const x=race?target.x:target.x-25;
+    const y=race?waterY+2:target.y+77;
     const top=y-90,other=x+51,sway=Math.sin(time*3)*1.5;
     // Harbor pennants mark a finish line that accepts any passing altitude.
     ctx.save();
@@ -596,7 +611,13 @@
       ctx.fillStyle=i%2?'#fff3c2':race?'#287b81':'#bb4b38';ctx.fill();
       ctx.strokeStyle='rgba(75,57,45,.72)';ctx.lineWidth=.8;ctx.stroke();
     }
-    caption(ctx,'港門',x+23,top-21);
+    if(race)caption(ctx,'港門',x+23,top-21);
+    else {
+      const lanternX=x+25, lanternY=top+13;
+      line(ctx,[lanternX,top+1,lanternX,lanternY-8],'#695543',2.2);
+      ellipse(ctx,lanternX,lanternY,8,9,'#ffc35b','#795638',1.8);
+      dot(ctx,lanternX-2,lanternY-2,3,'#fff4c6');
+    }
     ctx.restore();
   }
 
@@ -606,52 +627,130 @@
     ellipse(ctx,x,y,size,size*.78,g,null);
   }
 
-  function cloudKing(ctx,target,hits,time) {
-    const {x,rx,phase}=target;
-    const y=target.faceY;
-    const open=phase==='open';
-    const scale=clamp(rx*.64,15,30)/23;
-    const halfFace=rx/scale;
-    ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
-    ctx.save();ctx.translate(0,Math.sin(time*2.6)*1.4);
-    const light=['#837e9f','#82718b','#746887'][Math.min(hits,2)];
-    for(const [cx,cy,cr] of [[-35,26,17],[-19,21,22],[8,20,29],[33,27,18],[21,35,15],[-12,34,19]]) {
-      cloudLobe(ctx,cx,cy,cr,light,'#383b59');
+  // One persistent thunderhead and one lacquered drum. The two braided arms
+  // extend to the drum's projected strike line when it comes within reach.
+  const kingPaint = new Map();
+  function kingBody(damage) {
+    if(kingPaint.has(damage))return kingPaint.get(damage);
+    const art=document.createElement('canvas');
+    art.width=640;art.height=360;
+    const g=art.getContext('2d');
+    g.scale(2,2);g.translate(160,89);g.lineJoin=g.lineCap='round';
+    const cloud=g.createLinearGradient(0,-66,15,70);
+    cloud.addColorStop(0,'#b7a8c6');cloud.addColorStop(.36,'#716784');cloud.addColorStop(.8,'#414965');cloud.addColorStop(1,'#303c53');
+    g.beginPath();g.moveTo(-126,27);
+    g.bezierCurveTo(-168,20,-153,-19,-125,-18);g.bezierCurveTo(-128,-50,-96,-61,-79,-44);
+    g.bezierCurveTo(-69,-79,-32,-77,-16,-61);g.bezierCurveTo(6,-87,46,-77,55,-55);
+    g.bezierCurveTo(83,-77,112,-56,109,-36);g.bezierCurveTo(134,-44,151,-29,143,-11);
+    g.bezierCurveTo(174,3,148,39,128,31);g.bezierCurveTo(123,59,94,66,72,55);
+    g.bezierCurveTo(52,79,15,75,0,61);g.bezierCurveTo(-29,81,-60,74,-66,59);
+    g.bezierCurveTo(-93,70,-117,54,-118,44);g.bezierCurveTo(-142,50,-148,35,-126,27);g.closePath();
+    g.fillStyle=cloud;g.fill();g.strokeStyle='#34364f';g.lineWidth=4;g.stroke();
+    // Render sunlit banks and dark folds into the stamp once per damage phase.
+    for(const [cx,cy,r] of [[-107,2,25],[-75,-14,28],[-37,-35,31],[8,-39,27],[50,-25,27],[90,-12,28],[116,12,21]]){
+      g.beginPath();g.arc(cx,cy,r,Math.PI*1.12,Math.PI*1.88);
+      g.lineWidth=3.2;g.strokeStyle='rgba(239,217,216,.45)';g.stroke();
     }
-    for(const k of [-1,1]) {
-      line(ctx,[k*12,22,k*20,18],'#302c3c',4);
-      line(ctx,[k*11,26,k*18,24],open?'#fff1a3':'#d4cee0',2.6);
+    for(const side of [-1,1]){
+      g.save();g.scale(side,1);
+      g.beginPath();g.moveTo(68,34);g.bezierCurveTo(115,48,130,14,106,10);g.bezierCurveTo(87,7,85,29,100,27);
+      g.strokeStyle='#41425e';g.lineWidth=11;g.stroke();g.strokeStyle='#9e93ac';g.lineWidth=3.2;g.stroke();
+      g.beginPath();g.moveTo(16,-3);g.quadraticCurveTo(38,6,67,-11);g.quadraticCurveTo(44,22,23,12);g.closePath();
+      g.fillStyle=damage===2?'#fff3a1':'#f5d179';g.fill();g.lineWidth=3;g.strokeStyle='#373747';g.stroke();
+      ellipse(g,39,7,3.1,5,'#403547',null);
+      line(g,[14,-7,33,-5,55,-13,67,-12],'#393449',7);
+      line(g,[16,-10,32,-9,55,-17],'#d3a888',2.5);
+      g.restore();
     }
-    ctx.restore();
-    // A world-horizontal drumhead slopes up to the right on the oblique screen.
-    // Its two endpoints are exactly the engine's left and right talon contacts.
-    ctx.transform(1,-target.tilt,0,1,0,0);
-    ctx.beginPath();ctx.moveTo(-halfFace,0);ctx.lineTo(-halfFace*.88,11);
-    ctx.quadraticCurveTo(0,24,halfFace*.88,11);ctx.lineTo(halfFace,0);ctx.closePath();
-    ctx.fillStyle='#9c5139';ctx.fill();ctx.strokeStyle='#372e40';ctx.lineWidth=2;ctx.stroke();
-    for(let i=-16;i<=16;i+=8)line(ctx,[i,7,i+4,13,i+8,6],'#f4c481',1.1);
-    ellipse(ctx,0,0,halfFace,8,open?'#fff09e':'#d8b787','#693f3a',2.5);
-    ellipse(ctx,0,-1,halfFace*.84,5.5,null,open?'#d67d39':'#9c7047',1.5);
-    if(hits>=1)line(ctx,[-9,-7,-4,-2,-8,0,1,5],'#553d49',1.8);
-    if(hits>=2)line(ctx,[15,-6,9,-1,11,2,3,6],'#553d49',1.8);
-    if(open) {
-      line(ctx,[-1,-11,5,-18,2,-12,7,-12,-2,-4,1,-11],'#ffd95c',2.6);
+    g.beginPath();g.moveTo(-23,37);g.quadraticCurveTo(-4,25,5,30);g.quadraticCurveTo(14,25,27,34);
+    g.strokeStyle='#303247';g.lineWidth=5;g.stroke();
+    // A weathered three-prong crown identifies the same king across all three attacks.
+    g.beginPath();g.moveTo(-30,-58);g.lineTo(-43,-83);g.lineTo(-18,-71);g.lineTo(-2,-87);
+    g.lineTo(12,-69);g.lineTo(34,-83);g.lineTo(25,-56);g.closePath();
+    g.fillStyle='#d7a85f';g.fill();g.strokeStyle='#5a4a51';g.lineWidth=2.5;g.stroke();
+    line(g,[-26,-60,-3,-58,24,-60],'#fff0ad',2.6);
+    if(damage>0){
+      const crack=[10,-68,-5,-42,7,-31,-8,-8,4,5,-7,23];
+      line(g,crack,'#352f48',8);line(g,crack,'#ffe2a0',3.2);
+      line(g,[7,-31,26,-37,39,-51],'#f4c07f',2.5);
     }
+    if(damage===2){
+      const crater=[-3,-43,9,-31,20,-30,14,-13,23,-9,12,3,14,15,1,11,-12,22,-10,5,-20,-2,-9,-15,-13,-20,-4,-26];
+      g.beginPath();g.moveTo(crater[0],crater[1]);for(let i=2;i<crater.length;i+=2)g.lineTo(crater[i],crater[i+1]);g.closePath();
+      g.lineWidth=9;g.strokeStyle='#503447';g.stroke();g.lineWidth=4;g.strokeStyle='#ffd497';g.stroke();
+      g.globalCompositeOperation='destination-out';g.fill();g.globalCompositeOperation='source-over';
+      line(g,[-10,12,-22,30,-19,40,-37,58],'#ffd497',2.6);
+    }
+    kingPaint.set(damage,art);return art;
+  }
+
+  function kingFrame(run,c,t,bursts,clock,reduced) {
+    const latest=bursts.at(-1), age=latest?Math.max(0,clock-latest.time):Infinity;
+    const recoil=reduced?0:age<.48?(1-age/.48)*Math.sin(age*18)*9:0;
+    return {x:c.w*.60+(reduced?0:Math.sin(t*.82)*c.w*.021),
+      y:c.h*.278+(reduced?0:Math.sin(t*1.5)*5)-recoil,
+      width:c.w*.72,damage:Math.min(2,run.hits),scatter:run.hits>=3?clamp(age/.8,0,1):0};
+  }
+  function drawKingBody(ctx,k,reduced) {
+    const paint=kingBody(k.damage), width=k.width, height=width*paint.height/paint.width;
+    if(!k.scatter){
+      ctx.drawImage(paint,k.x-width/2,k.y-height/2,width,height);
+      return;
+    }
+    for(let part=0;part<3;part++){
+      const a=part*paint.width/3,b=(part+1)*paint.width/3;
+      const side=part-1,u=k.scatter,anchor=(side*width)/3;
+      ctx.save();ctx.translate(k.x+anchor+side*u*(reduced?8:width*.51),k.y-u*(reduced?4:21+Math.abs(side)*19));
+      if(!reduced)ctx.rotate(side*u*.4);
+      ctx.globalAlpha=Math.max(0,1-u*u);
+      ctx.drawImage(paint,a,0,b-a,paint.height,-width/6,-height/2,width/3+.15,height);
+      ctx.restore();
+    }
+  }
+  function kingArm(ctx,king,faceX,faceY,side,time) {
+    const startX=king.x+side*king.width*.31,startY=king.y+king.width*.12;
+    const endX=faceX+side*11,endY=faceY+12;
+    const bow=(Math.abs(endY-startY)*.18+7)*side;
+    ctx.beginPath();ctx.moveTo(startX,startY);
+    ctx.bezierCurveTo(startX+bow,startY+12, endX+bow, endY-32, endX,endY);
+    ctx.lineCap='round';
+    ctx.strokeStyle='#464760';ctx.lineWidth=13;ctx.stroke();
+    ctx.strokeStyle='#94839b';ctx.lineWidth=6;ctx.stroke();
+    ctx.setLineDash([5,10]);ctx.lineDashOffset=-time*15;
+    ctx.strokeStyle='#d7b176';ctx.lineWidth=3;ctx.stroke();ctx.setLineDash([]);
+  }
+
+  function drumSkin(ctx,target,hits,open) {
+    const halfFace=target.rx;
+    ctx.save();ctx.translate(target.x,target.faceY);ctx.transform(1,-target.tilt,0,1,0,0);
+    const deep=clamp(halfFace*.47,8,22),skin=clamp(halfFace*.18,4.5,9);
+    ctx.beginPath();ctx.moveTo(-halfFace,0);ctx.lineTo(-halfFace*.88,deep*.70);
+    ctx.quadraticCurveTo(0,deep*1.5,halfFace*.88,deep*.7);ctx.lineTo(halfFace,0);ctx.closePath();
+    ctx.fillStyle='#9c5139';ctx.fill();ctx.strokeStyle='#433242';ctx.lineWidth=2.3;ctx.stroke();
+    for(let i=-3;i<3;i++)line(ctx,[i*halfFace/3,3,(i+.45)*halfFace/3,deep*.81,(i+.9)*halfFace/3,3],'#f4c481',1.7);
+    ellipse(ctx,0,0,halfFace,skin,open?'#fff09e':'#d8b787','#693f3a',2.8);
+    ellipse(ctx,0,-.5,halfFace*.84,skin*.66,null,open?'#d67d39':'#9c7047',1.3);
+    if(hits>=1)line(ctx,[-halfFace*.44,-skin*.64,-3,-2,-7,1,halfFace*.12,skin*.7],'#523846',2);
+    if(hits>=2)ellipse(ctx,halfFace*.16,0,halfFace*.15,skin*.65,'#413c55','#f8cd87',1.5);
     ctx.restore();
   }
 
-  const targetNames={gate:'港門',flag:'風幡',fish:'飛魚',drum:'雷鼓'};
-  function direction(ctx,target,w,h,meters) {
-    const name=target.kind==='drum'&&target.phase==='warning'?'舉鼓':targetNames[target.kind];
-    const label=name+'  '+meters+' m';
-    ctx.save();ctx.font='bold 13px system-ui,sans-serif';
-    const bw=ctx.measureText(label).width+30,x=w-bw-9;
-    const y=clamp(target.y-h*.13,Math.min(118,h*.29),h*.57);
-    ctx.fillStyle='rgba(29,63,66,.85)';
-    ctx.beginPath();ctx.roundRect(x,y-12,bw,24,12);ctx.fill();
-    ctx.fillStyle='#fff1c5';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(label,x+9,y+.5);
-    ctx.beginPath();ctx.moveTo(w-21,y-3.5);ctx.lineTo(w-16,y);ctx.lineTo(w-21,y+3.5);ctx.strokeStyle='#ffd88a';ctx.lineWidth=2;ctx.stroke();
-    ctx.restore();
+  function diveSign(ctx,x,y,held) {
+    ctx.save();ctx.translate(x,y);
+    ctx.beginPath();ctx.roundRect(-16,-13,32,24,9);ctx.fillStyle='#164f65';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#eaf8cf';ctx.stroke();
+    ctx.beginPath();ctx.moveTo(-3.5,-9);ctx.lineTo(3.5,-9);ctx.lineTo(3.5,0);ctx.lineTo(9,0);ctx.lineTo(0,8);ctx.lineTo(-9,0);ctx.lineTo(-3.5,0);ctx.closePath();
+    ctx.fillStyle='#78f1e2';ctx.fill();ctx.restore();
+    caption(ctx,held?'俯衝':'按住俯衝',x,y-25,'#fff6da');
+  }
+
+  // Perspective foreshortens only the distant approach. As the bird reaches
+  // a target, that object's near rendering is the exact collision projection.
+  function approaching(p,c) {
+    const knee=c.w*.73;
+    if(p.x<=knee)return {x:p.x,y:p.y,scale:1};
+    const delta=p.x-knee, near=Math.exp(-delta/(c.w*.45));
+    const span=c.w*.19;
+    return {x:knee+span*(1-Math.exp(-delta/span)),y:c.h*.47+near*(p.y+delta*c.tilt-c.h*.47),scale:.46+.54*near};
   }
 
   function impact(ctx,fx,clock,project,reduced) {
@@ -671,8 +770,8 @@
       const a=i*tau/8-.4,r=12+u*33,dx=Math.cos(a),dy=Math.sin(a);
       line(ctx,[dx*r,dy*r*.68,dx*(r+10),dy*(r+10)*.68],'#fff5d5',2.4);
     }
-    // The split drum skins move apart even on the final blow, when the next king never appears.
-    for(const sign of [-1,1]) {
+    // Only the final impact splits the instrument. Earlier strikes leave their scar.
+    if(fx.final)for(const sign of [-1,1]) {
       ctx.save();ctx.translate(sign*(5+u*(reduced?5:25)),u*7);
       ctx.rotate(sign*u*.72);
       ctx.beginPath();ctx.moveTo(0,-5);ctx.quadraticCurveTo(sign*26,-7,sign*22,3);ctx.quadraticCurveTo(sign*16,12,0,8);
@@ -749,44 +848,75 @@
       const valley=waveCue(ctx,run,project,c,edge,t,reduced);
       const bird=project(run.x,run.y);
       Object.assign(bird,{held:run.held,onWater:run.onWater,waterY:project(run.x,run.wave(run.x).y).y});
-      if(run.armed>=0&&bird.onWater){
+      if(!run.result&&run.armed>=0&&bird.onWater){
         const r=reduced?20:20+1.6*Math.sin(t*19);
         ellipse(ctx,bird.x-1,bird.y+1,r,r*.77,'rgba(255,224,141,.20)','#ffe698',2.4);
         line(ctx,[bird.x+13,bird.y-17,bird.x+20,bird.y-24,bird.x+26,bird.y-24],'#fff4bf',2.1);
       }
       const targets=[];
-      let boss=null,nearest=null;
-      for(const target of run.targets) {
-        if(target.hit||target.phase==='miss'||target.phase==='hit'||target.x<run.x-target.rx*1.7)continue;
-        const p=project(target.x,target.y),q={...p,id:target.id,kind:target.kind,phase:target.phase,wave:target.wave,
+      const king=run.course.kind==='boss'?kingFrame(run,c,t,this.bursts,f.clock,reduced):null;
+      const target=!run.result && run.targets.find(item=>item.active && item.phase!=='reserve' && item.x>=run.x-item.rx*1.7);
+      let boss=null,dive=null,drum=null;
+      if(target) {
+        const p=project(target.x,target.y),near=approaching(p,c);
+        const q={...near,id:target.id,kind:target.kind,phase:target.phase,wave:target.wave,section:target.section,
           rx:Math.max(3,target.rx*c.sx),ry:Math.max(3,target.ry*c.sy)};
-        q.visible=q.x+q.rx>0&&q.x-q.rx<w&&q.y+q.ry>0&&q.y-q.ry<h;
-        if(!nearest)nearest={...q,meters:Math.max(0,Math.round((target.x-run.x)/25))};
-        if(q.kind==='drum'&&boss)continue;
+        q.visible=q.x+q.rx>0&&q.y+q.ry>0&&q.y-q.ry<h;
         targets.push(q);
         if(q.kind==='drum') {
           boss=q;
-          q.faceY=project(target.x,target.y-target.ry*.35).y;
-          q.tilt=c.tilt;
-          // A release to launch, then an explicit folding-wing cue once above the exposed drum.
-          const dx=q.x-bird.x;
-          q.diveCue=q.visible&&q.phase==='open'&&!bird.onWater&&bird.y<q.y-5&&dx>=-q.rx&&dx<=Math.max(52,c.sx*run.vx*.44+q.rx*.45);
+          const surface=project(target.x,target.y-target.ry*.35);
+          // Bring the single drum down from the king's hands, then use world
+          // coordinates all the way across the bird's playable lane.
+          const advance=clamp((p.x-c.w*.73)/(c.w*.57),0,1);
+          const atRestX=king.x+king.width*.12,atRestY=king.y+king.width*.31;
+          const slide=advance*advance*(3-2*advance);
+          const faceX=(1-slide)*near.x+slide*atRestX, faceY=(1-slide)*approaching(surface,c).y+slide*atRestY;
+          const size=(1-slide)*q.rx*near.scale+slide*king.width*.13;
+          drum={x:faceX,faceY,rx:size,tilt:(1-slide)*c.tilt};
+          const lastStrike=this.bursts.at(-1);
+          if(lastStrike) {
+            const recoil=clamp((f.clock-lastStrike.time)/.45,0,1),eased=recoil*recoil*(3-2*recoil);
+            drum.x=lastStrike.screenX+(drum.x-lastStrike.screenX)*eased;
+            drum.faceY=lastStrike.screenY+(drum.faceY-lastStrike.screenY)*eased;
+          }
+          q.x=drum.x;q.y=drum.faceY+q.ry*.35;q.faceY=drum.faceY;q.tilt=drum.tilt;
         }
-        if(!q.visible)continue;
-        const water=project(target.x,run.wave(target.x).y).y;
-        if(q.kind==='flag'){objectiveRing(ctx,q,'#ffdfa4',t);flag(ctx,q,water,t)}
-        if(q.kind==='fish'){objectiveRing(ctx,q,'#fff2b8',t);fish(ctx,q,this.art,t)}
-        if(q.kind==='gate')gate(ctx,q,water,run.course.kind==='race',t);
-        if(q.kind==='drum')cloudKing(ctx,q,this.hitCount,t);
+        if(q.kind==='fish'||q.kind==='drum') {
+          const canDive=q.kind==='drum' || target.low;
+          const dx=p.x-bird.x,above=bird.y<(drum?drum.faceY:p.y)+6;
+          q.diveCue=Boolean(canDive && !run.onWater && run.flightFromLaunch && above &&
+            dx>=-q.rx && dx<=Math.max(52,c.sx*run.vx*.82+q.rx*.45) && (q.phase==='open'||q.phase==='warning'));
+          if(q.diveCue)dive=q;
+        }
+        if(q.visible && !king) {
+          // Translate into local coordinates so the entire flagstaff, quay,
+          // school or port gate follows the same perspective as its target.
+          ctx.save();ctx.translate(q.x,q.y);ctx.scale(near.scale,near.scale);
+          const local={...q,x:0,y:0};
+          let water=(approaching(project(target.x,run.wave(target.x).y),c).y-q.y)/near.scale;
+          if(q.kind==='flag'){objectiveRing(ctx,local,'#ffdfa4',t);flag(ctx,local,water,t)}
+          if(q.kind==='fish'){objectiveRing(ctx,local,'#fff2b8',t);fish(ctx,local,this.art,t)}
+          if(q.kind==='gate')gate(ctx,local,water,run.course.kind==='race',t);
+          ctx.restore();
+        }
       }
-      if(nearest&&nearest.x-nearest.rx>=w)direction(ctx,nearest,w,h,nearest.meters);
-      if(boss?.diveCue) {
-        const y=clamp(boss.y-boss.ry-18,Math.min(h*.28,115),h-64);
-        caption(ctx,run.held?'俯衝 ↓':'按住俯衝 ↓',clamp(boss.x,43,w-43),y);
+      if(king) {
+        if(!run.result?.win) {
+          // Keep the very same drum in hand even during recovery or timeout.
+          drum??={x:king.x+king.width*.12,faceY:king.y+king.width*.31,rx:king.width*.13,tilt:0};
+          for(const side of [-1,1])kingArm(ctx,king,drum.x+side*drum.rx*.55,drum.faceY,side,t);
+        }
+        drawKingBody(ctx,king,reduced);
+        if(!run.result?.win)drumSkin(ctx,drum,run.hits,boss?.phase==='open');
+      }
+      if(dive) {
+        const y=clamp((dive.faceY??dive.y)-dive.ry-21,Math.min(h*.28,115),h-64);
+        diveSign(ctx,clamp(dive.x,44,w-44),y,run.held);
       }
       kite(ctx,run,this.art,project,t,run.held,reduced,playing?'play':'intro',f);
       for(const hit of this.bursts)impact(ctx,hit,f.clock,project,reduced);
-      f.draw(ctx,project,{width:w,height:h,bird,floor:h-62,reserveTop:Math.min(h*.24,105)});
+      f.draw(ctx,project,{width:w,height:h,bird,goalArt:this.art,floor:h-62,reserveTop:Math.min(h*.24,105)});
       const worldDelta=10/c.sx;
       const onWave=x=>project(x,run.wave(x).y);
       const waveLeft=onWave(run.x-worldDelta),waveRight=onWave(run.x+worldDelta);

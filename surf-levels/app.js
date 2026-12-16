@@ -6,7 +6,7 @@
   const canvas = $('surface');
   const scene = new LevelScene(canvas);
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  const recordKey = 'kite.surfLevels.progress.v1';
+  const recordKey = 'kite.surfLevels.progress.v2';
   const soundKey = 'kite.surfLevels.sound.v1';
   const categories = {harbor:'學飛', flag:'飛高', fish:'收集', race:'飛遠', boss:'打王'};
   const stationTitles = c => c.name.split('・').pop();
@@ -28,7 +28,8 @@
     return out;
   }
   let records = cleanRecords(read(recordKey));
-  const unlocked = id => id === 1 || !!records[id-1];
+  const priorRoute = cleanRecords(read('kite.surfLevels.progress.v1'));
+  const unlocked = id => id === 1 || !!records[id-1] || !!priorRoute[id-1];
   let selected = courses.find(c => unlocked(c.id) && !records[c.id]) || courses[0];
   let mode = 'map', run = null, clock = 0, sinceFinish = 0, frameId = 0, last = null;
   let pointer = null, keyboard = false, sound = read(soundKey) !== false;
@@ -94,16 +95,20 @@
   }
   function updateHUD() {
     setText($('progress'),run.hudDetail);
+    const left=Math.max(0,selected.limit-run.realTime);
+    setText($('timeLeft'),Math.ceil(left-1e-8)+' 秒');
+    $('timeLeft').classList.toggle('urgent',left<=5);
+    setText($('streak'),run.combo>=2?'連續完美 ×'+run.combo:'完美 '+run.perfects+' 次');
     const pct=run.goal>0?Math.round(Math.max(0,Math.min(1,run.progress/run.goal))*100):0;
     const bar=$('goalBar');
     if(bar.getAttribute('aria-valuenow')!==String(pct)){
       bar.setAttribute('aria-valuenow',String(pct));
       bar.firstElementChild.style.transform='scaleX('+pct/100+')';
     }
-    const hints={harbor:'下坡按住，金點放手起飛',flag:'看到紅色跳浪，在谷底放手追風幡',fish:'對著飛魚起跳，按住可提早落下',race:'谷底放手保速度，趕在雨線前到港',boss:'從紅色跳浪起飛，鼓面亮起時按住下壓'};
-    const label=hints[selected.kind];
-    if(clock<6 || selected.kind==='harbor' && run.progress===0 && clock<15) {
-      setText($('teach'),label);$('teach').hidden=false;
+    const hints={harbor:'下坡按住，看到菱形放手起飛',flag:'紅浪谷底放手，飛上屋脊取幡',fish:'先張翅接魚，飛起後再按住可以俯衝',race:'下坡按住加速，搶在雨前進港',boss:'紅浪放手起跳，鼓面亮起時按住下壓'};
+    const hint=run.hint || (clock<4 ? hints[selected.kind] : '');
+    if(hint) {
+      setText($('teach'),hint);$('teach').hidden=false;
     } else $('teach').hidden=true;
   }
   function saveResult(r) {
@@ -148,8 +153,7 @@
       updateHUD();
       if(run.result){
         stopFinger();saveResult(run.result);change('outro');
-        const showBreak=selected.kind==='boss' && run.result.win && !reduceMotion.matches;
-        sinceFinish=showBreak ? 0.56 : 0.12;
+        sinceFinish=run.result.win ? 0.8 : 0;
       }
     } else sinceFinish-=dt;
     scene.draw(run,clock,{playing:mode==='play',reduced:reduceMotion.matches});

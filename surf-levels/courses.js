@@ -1,40 +1,47 @@
-/* Keelung coast. Length and height are world pixels (25 px = 1 m).
-   Each swell is [length, height, downhill fraction, optional vertical kick]. */
+/* Each leg follows the same harbour current. Three marked launch ramps carry
+   the mission; the lower swell immediately behind each offers one recovery. */
 (() => {
-  const courses = [
-    {
-      id:1, name:'叁肆行・出港', place:'叁肆行', kind:'harbor', limit:42,
-      brief:'親手彈起 2 次，把風帶過港門。',
-      starTips:['親手彈起 2 次並抵達港門','抵港時已完美放手 4 次','抵港時已完美放手 6 次'],
-      waves:[[1160,65,.55],[1530,96,.54],[1850,130,.55],[2400,175,.55],[2650,190,.55],[2400,195,.55],[2550,190,.53]]
-    },
-    {
-      id:2, name:'正濱・屋脊風幡', place:'正濱', kind:'flag', limit:44,
-      brief:'在紅色跳浪放手，張翅碰到屋頂的風幡。',
-      starTips:['碰到任一面風幡','碰到風幡，且完美放手至少 4 次','碰到第一面風幡，且完美放手 6 次'],
-      waves:[[1450,74,.52],[1600,110,.54],[2050,142,.54],[2350,155,.53],[2580,185,.55],[3000,205,.54,510],[2450,205,.58,495],[2230,190,.57,470]],
-      marks:[['flag',5,485,205,156,64],['flag',6,440,163,173,65],['flag',7,385,145,175,65]]
-    },
-    {
-      id:3, name:'和平島・飛魚信差', place:'和平島', kind:'fish', limit:45,
-      brief:'飛離水面，接住 4 尾飛魚。低飛的魚可以收翅去接。',
-      starTips:['在航線上接住 4 尾飛魚','接滿時至多漏 1 尾','連接前 4 尾，沒有漏接'],
-      waves:[[1230,70,.53],[1650,105,.55,310],[2020,130,.52],[2400,170,.56,410],[2450,160,.52],[2700,190,.56,350],[2480,165,.53,330],[2500,195,.57,450],[2350,160,.52,360]],
-      marks:[['fish',1,225,76,120,53],['fish',3,415,153,132,59],['fish',5,305,65,104,49],['fish',6,325,160,132,61],['fish',7,465,185,130,59],['fish',8,325,100,135,56],['fish',8,535,95,130,52]]
-    },
-    {
-      id:4, name:'八斗子・趕過雨線', place:'八斗子', kind:'race', limit:35,
-      brief:'雨線 35 秒後封港。順著下坡蓄速，在雨前穿過港門。',
-      starTips:['在 35 秒內到港','在 30 秒內到港','在 27 秒內到港'],
-      waves:[[1060,70,.53],[1220,102,.51],[1400,115,.55],[1550,135,.53],[1700,145,.55],[1830,155,.55],[1900,155,.52],[2100,175,.55],[2200,185,.52],[2470,180,.53]]
-    },
-    {
-      id:5, name:'基隆嶼・敲散雷雲', place:'基隆嶼', kind:'boss', limit:45,
-      brief:'谷底放手，飛到亮鼓上方按住下壓，敲中 3 次。',
-      starTips:['從鼓面上方俯衝敲中 3 次','敲中 3 次，至多錯過 1 面鼓','用完美起跳敲中頭 3 面鼓'],
-      waves:[[1270,70,.52],[1620,105,.54],[2100,150,.54],[2270,170,.53,605],[2430,175,.57],[2600,190,.57,620],[2600,185,.54],[2700,205,.56,620],[2250,188,.56],[2050,165,.54,610],[2330,180,.55],[2290,170,.55,610]],
-      marks:[['drum',3,610,92,134,53],['drum',5,650,93,145,56],['drum',7,650,94,145,56],['drum',9,620,90,155,60],['drum',11,650,90,155,60]]
-    }
+  const rampIndices = [1,4,7];
+  const lengths = [870,970,960,995,995,1000,1060,1070,985];
+  const heights = [64,90,75,78,106,90,85,116,92];
+  const timing = [.55,.54,.55,.52,.55,.53,.53,.56,.54];
+  function swells(kicks, span=1) {
+    return lengths.map((length,i)=>[Math.round(length*span),heights[i],timing[i],kicks[i]||0]);
+  }
+  // Positions are relative to the lip of the marked swell. Height is measured
+  // from that lip, which keeps the target reachable even when the tide changes.
+  function groups(kind, offsets, elevations, widths, depths) {
+    return rampIndices.flatMap((wave,i)=>[false,true].map(backup=>({
+      kind,wave:wave+Number(backup),section:i,backup,offset:offsets[i],
+      elevation:kind==='fish'&&i===1&&backup ? elevations[i]+80 : elevations[i]-(backup?10:0),rx:widths[i],ry:depths[i],low:kind==='fish'&&i===1&&!backup
+    })));
+  }
+  const courses=[
+    {id:1,kind:'harbor',name:'叁肆行・出港',place:'叁肆行',
+      brief:'在每段航道起飛蓄一口風，經過港燈就點亮。三盞全亮即可出港。',
+      starTips:['親手點亮三盞港燈','點亮三燈並完美放手 2 次','點亮三燈並完美放手 4 次'],
+      waves:swells([0,180,155,0,225,180,0,250,215]),
+      marks:groups('gate',[145,160,175],[15,20,30],[160,165,175],[130,120,110])},
+    {id:2,kind:'flag',name:'正濱・屋脊風幡',place:'正濱',
+      brief:'順著三道紅浪，一面面摘下屋脊上的三色風幡。',
+      starTips:['摘到三色風幡','摘滿時完美放手 2 次','三面首跳都摘到、完美放手 4 次'],
+      waves:swells([0,365,345,0,430,405,0,475,460]),
+      marks:groups('flag',[190,208,230],[80,111,130],[158,155,147],[70,65,65])},
+    {id:3,kind:'fish',name:'和平島・飛魚信差',place:'和平島',
+      brief:'三群魚各接一尾。第二群游得低，起飛後再按住就能收翅俯衝。',
+      starTips:['接住三群飛魚各一尾','至少一次收翅俯衝接魚','三群都在第一道跳浪接到，並有俯衝接魚'],
+      waves:swells([0,335,315,0,420,375,0,465,435]),
+      marks:groups('fish',[200,510,225],[75,60,124],[155,238,152],[65,60,65])},
+    {id:4,kind:'race',name:'八斗子・趕過雨線',place:'八斗子',
+      brief:'在雨線封港前衝過港門。紅浪起飛蓄速，連續抓準谷底能搶星。',
+      starTips:['雨到之前衝過港門','抵達時完美放手 2 次','抵達時完美放手 4 次'],
+      waves:swells([0,135,0,0,185,0,0,215,0],.96)},
+    {id:5,kind:'boss',name:'基隆嶼・敲散雷雲',place:'基隆嶼',
+      brief:'三擊敲散雷雲。先用小跳撞開低鼓，再從紅浪上方收翅敲破它。',
+      starTips:['打中同一面雷鼓三次','打中三次，至多用一次補擊','三次都首跳命中，其中兩次完美起飛'],
+      waves:swells([0,385,360,0,625,600,0,650,625]),
+      marks:groups('drum',[320,370,375],[82,110,129],[245,245,245],[52,56,58])}
   ];
-  window.SurfLevels = { courses };
+  for(const c of courses){c.keyWaves=rampIndices;c.limit=19.75;}
+  window.SurfLevels={courses};
 })();

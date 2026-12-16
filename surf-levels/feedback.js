@@ -8,14 +8,15 @@ class SurfFeedback {
     fever:      { air: 4600, body: [523, 784], tail: [988, 1046], level: 0.46, priority: 2 },
     feverEnd:   { air: 1900, body: [620, 325], tail: [320, 185], level: 0.34, priority: 2 },
     milestone:  { air: 2400, body: [523, 659], tail: [784, 988], level: 0.32, priority: 2 },
-    fish:       { air: 3600, body: [940, 1318], tail: [1480, 1320], level: 0.24 },
+    fish:       { air: 4200, body: [710, 1160], tail: [1520, 1370], level: 0.42, priority: 4 },
     landmark:   { air: 2100, body: [659, 784], tail: [988, 1046], level: 0.23 },
     gull:       { air: 2500, body: [784, 1046], tail: [1175, 988], level: 0.21 },
     comboBreak: { air: 1150, body: [311, 247], tail: [247, 196], level: 0.19 },
     crash:      { air: 1900, body: [208, 85], tail: [135, 78], level: 0.54, priority: 3 },
     drag:       { air: 900, body: [196, 132], tail: [140, 104], level: 0.24 },
     dive:       { air: 5200, body: [392, 587], tail: [784, 880], level: 0.30, priority: 2 },
-    flag:       { air: 3050, body: [659, 988], tail: [988, 1318], level: .37, priority: 3 },
+    flag:       { air: 3050, body: [659, 988], tail: [988, 1318], level: .45, priority: 4 },
+    gate:       { air: 1840, body: [523, 659], tail: [784, 1046], level: .43, priority: 4 },
     drum:       { air: 460, body: [155, 48], tail: [230, 82], level: .79, priority: 4 },
     drumMiss:   { air: 2600, body: [260, 190], tail: [320, 220], level: .18 },
     release:    { air: 1750, body: [310, 235], tail: [400, 320], level: .12 },
@@ -43,6 +44,7 @@ class SurfFeedback {
     this.perfects = 0;
     this.particleCursor = 0;
     this.divePops = 0;
+    this.prize = null;
     this.lastSound = { down: -1, skim: -1, launch: -1 };
     this.particles.forEach(p => { p.life = 0; });
     this.popups.forEach(p => { p.life = 0; });
@@ -77,6 +79,16 @@ class SurfFeedback {
 
   quiet() {
     for (const v of this.voices) this.cutVoice(v);
+    this.cancelHaptic();
+  }
+
+  cancelHaptic() {
+    if (this.hapticActive) globalThis.navigator?.vibrate?.(0);
+    this.hapticActive = false;
+  }
+
+  vibrate(pattern) {
+    if (!this.reduced && globalThis.navigator?.vibrate?.(pattern)) this.hapticActive = true;
   }
 
   cutVoice(voice) {
@@ -92,6 +104,7 @@ class SurfFeedback {
   setReduced(enabled) {
     this.reduced = Boolean(enabled);
     if (this.reduced) {
+      this.cancelHaptic();
       this.trauma = 0;
       this.particles.forEach(p => { p.life = 0; });
     }
@@ -138,8 +151,9 @@ class SurfFeedback {
     source.stop(end);
   }
 
-  play(type) {
+  play(type, beat = 1) {
     if (!this.sound || !this.context || this.context.state !== 'running') return;
+    if (type === 'milestone' && this.prize && this.clock - this.prize.born < .16) return;
     const cue = SurfFeedback.cues[type];
     if (!cue) return;
     if (Object.hasOwn(this.lastSound, type)) {
@@ -156,13 +170,26 @@ class SurfFeedback {
       this.voice('spray',800,5500,0,.145,.58,priority);
       return;
     }
-    const needed = this.voices.size + 3 - 8;
+    const drumNotes = 3 + beat;
+    const needed = this.voices.size + (type === 'drum' ? drumNotes : 3) - 8;
     if (needed > 0) {
       const victims = [...this.voices].filter(v => v.priority < priority).sort((a, b) => a.priority - b.priority);
       if (victims.length < needed) return;
       for (let i = 0; i < needed; i++) this.cutVoice(victims[i]);
     }
-    const semitones = type === 'perfect' ? Math.min(12, Math.max(0, this.perfects - 1)) : 0;
+    if (type === 'drum') {
+      // Keep an audible skin/rim attack above the low membrane resonance on small speakers.
+      const base = 81 - beat * 7;
+      this.voice('spray', 2400, 480, 0, .040, .62, priority);
+      this.voice('triangle', 348, 115, .004, .105, .52, priority);
+      this.voice('sine', 182, base, .009, .32 + beat * .04, .98, priority);
+      for (let i = 0; i < beat; i++) {
+        this.voice('triangle', 172 - 18 * i, base + 20, .11 + i * .15, .20, .34 / (i + 1), priority);
+      }
+      return;
+    }
+    let semitones = type === 'perfect' ? Math.min(12, Math.max(0, this.perfects - 1)) : 0;
+    if (type === 'flag' || type === 'gate' || type === 'fish') semitones = [0, 4, 7][beat - 1] || 0;
     const pitch = 2 ** (semitones / 12);
     // The 22 ms water transient, pitched body and 130 ms overtone tail fit within 195 ms.
     this.voice('spray', cue.air, cue.air * 0.38, 0, 0.022, cue.level * 0.58, priority);
@@ -202,8 +229,10 @@ class SurfFeedback {
 
   popup(e, headline, color) {
     // Reuse a free slot, else the one closest to fading out.
-    // A new perfect replaces the previous one instead of stacking on the bird.
-    if (e.type === 'perfect') this.popups.forEach(q => { if (q.major) q.life = 0; });
+    // A new action replaces its own caption, preserving a just-earned objective.
+    if (e.type === 'perfect' || e.reward) {
+      this.popups.forEach(q => { if (q.major && (!q.reward || e.reward)) q.life = 0; });
+    }
     const p = this.popups.find(q => q.life <= 0) || this.popups.reduce((a, b) => (a.life < b.life ? a : b));
     p.x = e.x;
     p.y = e.y;
@@ -213,9 +242,11 @@ class SurfFeedback {
     p.text = String(e.label || headline).slice(0, 24);
     p.detail = '';
     p.color = color;
-    p.major = e.type === 'perfect';
-    p.size = p.major ? Math.min(1.6, 1 + Math.max(0, this.perfects - 1) * .08) : 1;
-    p.duration = p.major ? 0.70 : 0.75;
+    p.reward = Boolean(e.reward);
+    p.major = p.reward || e.type === 'perfect';
+    p.size = p.major && !p.reward ? .80 : 1;
+    p.duration = p.reward ? .94 : p.major ? .58 : .75;
+    if (p.reward) p.detail = e.detail || '';
     p.life = p.duration;
     p.born = this.clock;
     p.img = null;
@@ -252,24 +283,45 @@ class SurfFeedback {
     this.popups.forEach(p => { p.life = 0; });
   }
 
+  celebrate(e, run) {
+    const beat = Math.max(1, Math.min(3, e.value || 1));
+    const styles = {
+      gate: ['點亮港燈', '#ffdf83'],
+      flag: ['風幡到手', '#ffe191'],
+      fish: ['接到飛魚', '#c7fff0'],
+      drum: [['鼓面裂了', '鼓面破了', '雷雲散了'][beat - 1], '#ffd283']
+    };
+    const [label, color] = styles[e.type];
+    this.prize = { kind: e.type, x: e.x, y: e.y, born: this.clock, beat };
+    this.popup({ ...e, label, reward:true, detail:e.type === 'drum' ? '' : beat + '／' + (run.goal || 3) }, label, color);
+    if (e.type === 'drum') {
+      this.kick(.66 + .07 * beat, 1.85, beat === 3 ? [28, 38, 22, 42, 39] : [20, 24, 16]);
+      this.burst(e.x, e.y, 14 + beat * 2, 'water');
+    } else {
+      this.kick(e.type === 'fish' ? .40 : .52, 2.1, e.type === 'fish' ? 18 : [12, 15, 16]);
+      this.burst(e.x, e.y, e.type === 'fish' ? 12 : 8, 'water');
+    }
+    this.play(e.type, beat);
+  }
+
   event(e, run) {
     if (!e || typeof e.type !== 'string') return;
     const x = e.x ?? run?.x;
     const y = e.y ?? run?.y;
     switch (e.type) {
       case 'drum':
-        this.burst(x,y,16,'water');
-        this.kick(.82,1.85,[18,28,35]);
-        break;
+      case 'flag':
+      case 'fish':
+      case 'gate':
+        this.celebrate(e, run);
+        return;
+      case 'drumHint':
       case 'drumMiss':
-        this.popup({ ...e, x, y, label: '擦過鼓面' }, '擦過鼓面', '#e8ddcb');
+        this.popups.forEach(p => { if (!p.reward) p.life = 0; });
+        this.popup({ ...e, x, y }, '擦過鼓面', '#ffe6c4');
         break;
       case 'release':
         this.popup({ ...e, x, y }, '再對準谷底', '#ffe0bd');
-        break;
-      case 'flag':
-        this.kick(.34,2.1,16);
-        this.burst(x,y,10,'feather');
         break;
       case 'perfect':
         this.perfects++;
@@ -287,14 +339,14 @@ class SurfFeedback {
         this.perfects = 0;
         if (!this.reduced && e.soft) {
           // An unpowered downhill is a drag: a soft spray and a dull "pff", no shake.
-          globalThis.navigator?.vibrate?.(8);
+          this.vibrate(8);
         } else if (!this.reduced) {
           // Hits in the learning swell shake less, matching their halved cost.
           const learn = e.type === 'end' ? 1 : (e.learn ?? 1);
           this.trauma = Math.max(this.trauma, e.type === 'end' ? 1 : Math.sqrt(5 / 9) * (.72 + .28 * learn));
           this.impactAt = this.clock;
           this.impactDirection = e.type === 'end' ? 0 : Math.PI + 0.26;
-          globalThis.navigator?.vibrate?.(e.type === 'end' ? [45, 65, 95] : 24);
+          this.vibrate(e.type === 'end' ? [45, 65, 95] : 24);
         }
         this.burst(x, y, e.type === 'end' ? 15 : e.soft ? 6 : 10, 'water');
         if (e.soft) { this.play('drag'); return; }
@@ -306,10 +358,6 @@ class SurfFeedback {
       case 'dive':
         this.burst(x, y, 9, 'water');
         if (this.divePops++ < 3) this.popup({ ...e, x, y }, '俯衝落浪', '#c9f3ff');
-        break;
-      case 'fish':
-        this.burst(x, y, 4, 'water');
-        this.popup({ ...e, x, y }, '飛魚', '#d8ffdc');
         break;
       case 'skim':
         this.burst(x, y, 5, 'water');
@@ -339,7 +387,7 @@ class SurfFeedback {
     if(this.reduced)return;
     this.trauma=Math.max(this.trauma,strength);
     this.impactAt=this.clock;this.impactDirection=direction;
-    globalThis.navigator?.vibrate?.(ms);
+    this.vibrate(ms);
   }
 
   tick(dt) {
@@ -390,6 +438,41 @@ class SurfFeedback {
     return stamp;
   }
 
+  drawCollection(ctx, project, bird, art) {
+    const p = this.prize;
+    if (!p || this.reduced || (p.kind !== 'flag' && p.kind !== 'fish')) return;
+    const age = this.clock - p.born;
+    if (age >= .61) return;
+    // The caught object pulls free of the mast or slips into the moving beak.
+    const a = project(p.x, p.y);
+    const u = Math.min(1, age / .33), take = 1 - (1 - u) ** 2;
+    const x = a.x + (bird.x + 17 - a.x) * take;
+    const y = a.y + (bird.y + 7 - a.y) * take - 14 * Math.sin(Math.PI * take);
+    ctx.save(); ctx.translate(x, y);
+    ctx.globalAlpha = Math.min(1, (.61 - age) / .16);
+    if (p.kind === 'flag') {
+      ctx.rotate(-.20 - Math.sin(u * Math.PI) * .30);
+      const tail = Math.sin(age * 32) * 5;
+      ctx.beginPath(); ctx.moveTo(0,-5);
+      ctx.bezierCurveTo(-13,-17,-20,4+tail,-40,tail-5);
+      ctx.lineTo(-31,tail+4); ctx.lineTo(-40,tail+13);
+      ctx.bezierCurveTo(-17,18+tail,-13,0,0,5);
+      ctx.closePath(); ctx.fillStyle = ['#b34134','#277d85','#ce792e'][p.beat - 1];
+      ctx.fill(); ctx.strokeStyle = '#ffdc86'; ctx.lineWidth = 2.4; ctx.stroke();
+    } else {
+      ctx.rotate(-.4 + .7 * take);
+      const scale = 1.18 - .58 * take;
+      ctx.scale(scale, scale);
+      if (art?.fish?.complete && art.fish.naturalWidth) ctx.drawImage(art.fish, -23, -14, 46, 28);
+      else {
+        ctx.fillStyle = '#b3f4e5'; ctx.strokeStyle = '#285d6c'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(-9, 0); ctx.lineTo(-19,-6); ctx.lineTo(-17,7); ctx.closePath(); ctx.fill();ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(0,0,12,6,0,0,Math.PI*2); ctx.fill(); ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
   draw(ctx, project, camera = {}) {
     const width = camera.width || ctx.canvas.clientWidth || ctx.canvas.width;
     const height = camera.height || ctx.canvas.clientHeight || ctx.canvas.height;
@@ -434,12 +517,11 @@ class SurfFeedback {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
-    // R3 layout: the perfect rides with the bird (above it, drifting up-right), small pops start where
-    // they were earned, and every pop takes the first free 1-line slot so no two ever overlap.
     const bird = camera.bird || { x: width * 0.28, y: height * 0.6 };
+    this.drawCollection(ctx, project, bird, camera.goalArt);
     // Pops stay under the HUD, and under the place/tailwind banner while it is showing.
     const minTop = Math.max(75, camera.reserveTop || 0), maxBottom = Math.min(height - 58, camera.floor || height);
-    const shown = this.popups.filter(p => p.life > 0).sort((a, b) => (b.major - a.major) || (a.born - b.born));
+    const shown = this.popups.filter(p => p.life > 0).sort((a, b) => (b.reward - a.reward) || (b.major - a.major) || (a.born - b.born));
     // The bird itself is the first obstacle: no word is ever drawn over it.
     const placed = [{ x: bird.x, y: bird.y - 4, w: 58, h: 46, bird: true }];
     for (const p of shown) {
@@ -450,12 +532,13 @@ class SurfFeedback {
       const scale = Math.min((width - 24) / groupWidth, p.size * pop);
       const boxW = groupWidth * scale + 10, boxH = (p.major ? 40 : 22) * scale + 4, step = (p.major ? 44 : 24) * p.size + 2;
       let cx, cy;
-      if (p.major) {
-        const lift = this.reduced ? 0 : ease;
-        cx = bird.x - 18 + 40 * lift + boxW / 2;
-        cy = bird.y - 66 - 36 * lift;
-        // Flying high: no room above the bird, so the word drops just below it instead.
-        if (cy - boxH / 2 < minTop) cy = bird.y + 64 + 30 * lift;
+      if (p.reward) {
+        cx = width / 2;
+        cy = maxBottom - 29 - (this.reduced ? 0 : 6 * ease);
+      } else if (p.major) {
+        // Keep perfects over the foreground water. The sky and upcoming wave stay readable.
+        cx = Math.max(boxW / 2 + 10, bird.x - 10);
+        cy = maxBottom - 52;
       } else {
         if (p.ax === null) {
           const a = Number.isFinite(p.x) && Number.isFinite(p.y) ? project(p.x, p.y) : bird;
