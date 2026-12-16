@@ -670,6 +670,9 @@ const answers = {}, keys = {};
 const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
 const R = (a, b) => a + rnd() * (b - a), rand = (a, b) => a + Math.random() * (b - a);
 const harborLesson = () => !daily && stageNo === 1;
+const isWood = e => e.type === 'log' || e.type === 'gate';
+let lessonAim = null;
+const LESSON_AIM_HOLD = 0.1;
 let learning = false, lessonTells = [], nextGraze = 0;
 const LV = () => CONFIG.levels[learning ? 'easy' : level], LVF = (k) => (LV()[k] === undefined ? 1 : LV()[k]);
 
@@ -790,19 +793,29 @@ function buildScript() {
   }
   if (harborLesson()) {
     // 舊 V 字隊換成直列教學隊，維持五個計分瓶。太早的路障改到港口後半段。
-    const early = E.filter(e => (e.type === 'log' || e.type === 'gate') && e.t < 30);
-    for (const e of early) E.splice(E.indexOf(e), 1);
+    const aimedWoodAt = 51.3;
+    for (let i = E.length - 1; i >= 0; i--) {
+      const e = E[i];
+      if (!isWood(e)) continue;
+      const bossWindow = e.t >= MB.at && e.t < MB.at + MB.stay;
+      if (e.t < 30 || bossWindow || Math.abs(e.t - aimedWoodAt) <= 4) E.splice(i, 1);
+    }
     for (const e of E.filter(e => e.type === 'bottle' && e.t >= 11 && e.t < 12)) E.splice(E.indexOf(e), 1);
+    // 開場原有三瓶排成試瞄列，保留原瓶數。教學出場時讓出海面，計分目標稍後依序進場。
+    for (const e of E.filter(e => e.type === 'bottle' && e.t <= 5)) E.splice(E.indexOf(e), 1);
+    add(2, 'lessonPractice', 0);
+    for (const e of E) {
+      if (e.t >= 11 && e.t < 15 && e.type === 'can') e.t += 8.6;
+      if (e.t === 14.5 && e.type === 'bag') e.t = 17.8;
+    }
     add(6, 'lessonFeather', 0);
     add(12, 'lessonBottles', 0);
     add(30.2, 'log', 180, { w: 80 });
-    add(38.6, 'log', 180, { w: 80 });
-    add(45.5, 'log', 178, { w: 84 });
-    add(51.3, 'log', 180, { w: 70, takeLane: true });
+    add(aimedWoodAt, 'log', 180, { w: 70, takeLane: true });
     const firstChaser = E.find(e => e.type === 'chaser' && e.t < 40);
     if (firstChaser) firstChaser.t = 40.5;
     for (const e of E.slice()) {
-      if (e.type === 'gate' || e.type === 'log') add(e.t - 1.2, 'woodTell', e.x, { obstacle: e });
+      if (isWood(e)) add(e.t - (e.takeLane ? 1.8 : 1.2), 'woodTell', e.x, { obstacle: e });
       if (e.type === 'chaser') add(e.t - 0.8, 'chaseTell', e.x, { obstacle: e });
     }
   }
@@ -814,6 +827,7 @@ function reset(started = false) {
   learning = !daily && (stageNo === 1 || runs < 3);
   if (started && !daily && runs < 3) { progress.lessonRuns = runs + 1; saveProgress(); }
   lessonTells = []; nextGraze = 0;
+  lessonAim = null;
   fests = []; festTxt = null; festAcc = 0; hudFly = []; hudPops = [];
   ujReset(); pops = []; seed = CONFIG.seed; cine = 0; slowmo = 0; rushes = []; t = 0; si = 0; fireAcc = 0; gauge = 0; ult = null; cut = null; flash = 0; shake = 0; boss = null; sparks = []; pings = []; frag = null; bossWarnT = 0; bossWarned = false; endTimer = 0; firstMove = false; toldUlt = false; toldBarrel = false; toldGate = false; toldRing = false; guide = null; won = false; seenPick = {};
   kite = { x: W / 2, y: 520, tx: W / 2, ty: 520, jetT: 0, ringT: 0, slowT: 0, homeT: 0, drumT: 0, drumAcc: 0, hearts: LV().hearts, safe: 0, power: 1, powerT: 0, galeT: 0, shield: false, drag: false, lx: 0, ly: 0 };
@@ -921,6 +935,8 @@ function mk(type, x, y, o) {
   const d = T[type], f = Object.assign({ type, x, y, x0: x, vx: 0, vy: R(d.speed[0], d.speed[1]) * SPD() * (type === 'can' && E2() ? 0.8 : 1), hp: d.hp, r: d.r * (FOE_BIG(type) ? 1.18 : 1), ph: R(0, 6.28), give: '', rot: R(-0.5, 0.5), age: 0, zapAcc: R(0, 1) }, o);
   if (!(o && (o.noCount || o.fill))) eliteMaybe(f);
   if (o && o.bar && Math.random() < 0.25) f.gold = true;      /* D354：魔王連射約 1/4 是金色子彈——打掉 +2 分、鯨鯊集氣 +3、金星爆開（GPT bul_gold） */
+  // Reclaim a finite set of the ordinary boss's debris with the usual 10 points per clear.
+  if (harborLesson() && boss && type === 'minib') f.noCount = false;
   foes.push(f); if (!f.noCount) stats.spawned++; if (d.rescue) { stats.trapped++; stats.trappedBy[d.rescue]++; } return f;      // noCount：只是要閃的障礙，不算在乾淨度裡
 }
 /* D546：道中小頭目——每關約 33 秒進場，停在上方左右晃，16 秒內打掉（約 60 下）：大爆散＋必掉一根強化羽毛；沒打掉就飛走（不扣分）。
@@ -961,16 +977,30 @@ function drawMidb(f) {
 }
 function drawMbFr() { const now = clock, dt = Math.min(0.05, now - (mbFrT || now)); mbFrT = now; for (let i = mbFr.length - 1; i >= 0; i--) { const q = mbFr[i]; q.t += dt; if (q.t > 1) { mbFr.splice(i, 1); continue; } q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 0.96; q.vy *= 0.96; q.rot += q.vr * dt; if (!q.im.complete || !q.im.naturalWidth) continue; ctx.save(); ctx.globalAlpha = 1 - q.t; ctx.translate(q.x, q.y); ctx.rotate(q.rot); ctx.drawImage(q.im, -28, -28, 56, 56); ctx.restore(); } ctx.globalAlpha = 1; }
 function spawn(e) {
+  if (harborLesson()) {
+    if (e.type === 'midb') {
+      for (const pending of lessonTells) if (isWood(pending)) pending.cancelled = true;
+      lessonTells = lessonTells.filter(pending => !pending.cancelled);
+    }
+    const wood = e.type === 'woodTell' ? e.obstacle : e;
+    if (isWood(wood) && (wood.cancelled || foes.some(f => f.type === 'midb' && !f.gone && f.hp > 0))) {
+      wood.cancelled = true;
+      return;
+    }
+  }
   if (e.type === 'lessonFeather') {
-    const x = kite.x + (kite.x < W / 2 ? 94 : -94);
-    addPick('power', x, Math.max(126, kite.y - 52));
-    say('滑過去撿羽毛！', x, Math.max(116, kite.y - 94), '#FFF4B9', false, '#1F3A4D');
+    const x = kite.x + (kite.x < W / 2 ? 98 : -98);
+    const feather = addPick('power', x, Math.max(126, kite.y));
+    feather.lesson = true;
     return;
   }
-  if (e.type === 'lessonBottles') {
-    const x = kite.x < W / 2 ? W - 78 : 78, team = { n: 5, hit: 0, startX: kite.x };
-    for (let i = 0; i < team.n; i++) mk('bottle', x, 135 - 29 * i, { team, vy: 60 });
-    say('對準這一列！', x, 180, '#FFF4B9', false, '#1F3A4D');
+  if (e.type === 'lessonPractice' || e.type === 'lessonBottles') {
+    const practice = e.type === 'lessonPractice';
+    const offset = practice ? 66 : 105;
+    const x = kite.x + (kite.x < W / 2 ? offset : -offset);
+    const team = { n: practice ? 3 : 5, hit: 0, aimedHits: 0, startX: kite.x, born: t, x, practice };
+    lessonAim = team;
+    for (let i = 0; i < team.n; i++) mk('bottle', x, -20 - 29 * i, { team, vy: 76 });
     return;
   }
   if (e.type === 'woodTell' || e.type === 'chaseTell') {
@@ -1049,8 +1079,17 @@ function hearts(x, y, n) { for (let i = 0; i < n; i++) part('heart', x + rand(-1
 /* ====== 清掉、爆炸、救援 ====== */
 const PICK_NOTE = { jerky: '魚乾：補體力', power: '羽毛：變強', gale: '疾風：加速' };
 function addPick(kind, x, y) {
-  picks.push({ kind, x, y, first: !seenPick[kind], startX: kite.x, startY: kite.y });
+  const p = { kind, x, y, first: !seenPick[kind], startX: kite.x, startY: kite.y, fromY: y, born: t };
+  if (harborLesson() && t <= 20) { p.lastX = kite.x; p.lastY = kite.y; p.travel = 0; }
+  picks.push(p);
   seenPick[kind] = true;
+  return p;
+}
+function markLessonHit(f, shot) {
+  const team = f.team;
+  if (f.aimedHit || shot.aimedTeam !== team) return;
+  f.aimedHit = true;
+  team.aimedHits++;
 }
 function recordHand(action) {
   if (!harborLesson() || t > 20) return;
@@ -1224,10 +1263,11 @@ const CANF = (() => { try { const c = document.createElement('canvas').getContex
 const BOSS_MIN_T = 52;
 function bossTotal(f) { return f.phased && f.poolMax ? Object.values(f.poolMax).reduce((a, v) => a + (v > 0 ? v : 0), 0) : (f.maxHp || 1); }
 function bossTake(f, n) {
-  const tot = bossTotal(f), rate = tot / (harborLesson() ? 6 : BOSS_MIN_T), mx = tot * 0.15;
-  if (f.capT === undefined) { f.capT = t; f.capB = tot * 0.08; }      /* 用遊戲時間 t（慢動作、停頓時不補額度） */
+  const lesson = harborLesson();
+  const tot = bossTotal(f), rate = tot / (lesson ? 20 : BOSS_MIN_T), mx = tot * 0.15;
+  if (f.capT === undefined) { f.capT = lesson ? f.born : t; f.capB = lesson ? 0 : tot * 0.08; }      /* 用遊戲時間 t（慢動作、停頓時不補額度） */
   f.capB = Math.min(mx, f.capB + Math.max(0, t - f.capT) * rate); f.capT = t;
-  if (kite.power < 2 || (f.born !== undefined && t - f.born > BTIME() * 0.6)) return n;      /* 基本火力不限；魔王待超過六成時間也不限，保證打得完 */
+  if (!lesson && (kite.power < 2 || (f.born !== undefined && t - f.born > BTIME() * 0.6))) return n;      /* 基本火力不限；魔王待超過六成時間也不限，保證打得完 */
   const a = Math.max(0, Math.min(n, f.capB)); f.capB -= a;
   if (a < n && (!f.hardT || clock - f.hardT > 6)) { f.hardT = clock; say(['好硬！繼續打！', '牠撐住了！', '不要停！'][Math.floor(Math.random() * 3)], f.x, f.y + (f.r || 50) + 20, '#FFE08A'); }
   return a;
@@ -1254,6 +1294,7 @@ function clearBurst(f, d) {      /* D343：原本跟星星 burst(x, y, n) 同名
 /* D341：畫面空的時候補一排小垃圾（一下就清掉、撞到不扣血、不掉道具、不算分數和乾淨度），讓畫面一直有東西可以打 */
 let fillAcc = 0;
 function fillUp(dt) {
+  if (harborLesson() && t >= 11 && t < 15) { fillAcc = 0; return; }
   if (endTimer > 0 || t < 2.5 || cine > 0 || !ST() || !T.bottle || !T.can) return;      /* D368：第 5～8 關（有瓶罐型才補）也補；魔王戰也補（比較少） */
   if (boss && (boss.enter || boss.dying !== undefined || boss.hidden)) return;
   if (t >= 50 && t < 54) { fillAcc = 0; return; }      /* D345：GPT 1720 C——50–54 秒短喘，這四秒不補小垃圾（原本的計分波次、固定事件照舊） */
@@ -1263,8 +1304,12 @@ function fillUp(dt) {
   for (let i = 0; i < n; i++) { const o = i - (n - 1) / 2, x = kind === 'row' ? cx + o * 34 : cx + o * 30, y = kind === 'row' ? -30 : -30 - Math.abs(o) * 26; const f = mk(ty, Math.max(24, Math.min(W - 24, x)), y, { noCount: true, fill: true, hp: 1 }); f.vy = 72; f.vx = kind === 'row' ? Math.sin(t) * 18 : 0; }
 }
 function teamHit(f) {      /* D382：同一隊每隻都被羽毛／爆炸／鯨鯊打掉（沒有漏掉、沒有撞到小鳶）才亮一次 PERFECT */
-  const tm = f.team; tm.hit++; if (tm.hit !== tm.n || tm.done) return; tm.done = true; stats.perfect = (stats.perfect || 0) + 1;
-  if (tm.aimed) recordHand('team');
+  const tm = f.team; tm.hit++; if (tm.hit !== tm.n || tm.done) return; tm.done = true;
+  if (tm.born !== undefined) {
+    if (tm.aimedHits <= tm.n / 2) return;
+    recordHand('team');
+  }
+  stats.perfect = (stats.perfect || 0) + 1;
   const py = Math.max(170, Math.min(H - 170, f.y));      /* 不壓在上方分數列、下方鯨鯊圈 */
   say('整隊清光！', f.x, py - 34, '#FFE08A', true, '#1F3A4D'); burst(f.x, py, 14, '#FFE08A', 150); rings.push({ x: f.x, y: py, r: 8, max: 64, life: 1, color: '255,224,138' }); jingle([784, 988, 1175], 70);
 }
@@ -1277,7 +1322,7 @@ function clearFoe(f, how) {      // how：'' 羽毛或墨汁、'blast' 被炸到
   const d = T[f.type];
   if (f.pg) pgClear(f, how);      /* D509 */
   if (f.head && !calmClear) snakeBurn(f); if (f.burnt && f.burn) snakeBurnt(f);      /* D491 */
-  if (!f.noCount) { stats.cleared++; stats.byType[f.type] = (stats.byType[f.type] || 0) + 1; } if (!f.fill) stats.score += d.score;
+  if (!f.noCount && !(f.type === 'minib' && how === 'sweep')) { stats.cleared++; stats.byType[f.type] = (stats.byType[f.type] || 0) + 1; } if (!f.fill) stats.score += d.score;
   if (!calmClear && f.type !== 'boss' && pops.length < 12) pops.push({ f, life: 0.2, big: f.elite || f.type === 'minib' || d.score >= 2 });      /* D455 */
   if (!calmClear) clearBurst(f, d);      /* D341：清掉時爆開＋金光飛向小鳶 */
   if (how !== 'sweep') { stats.combo++; stats.comboT = CONFIG.combo.window; stats.bestCombo = Math.max(stats.bestCombo, stats.combo); }
@@ -1301,6 +1346,7 @@ function clearFoe(f, how) {      // how：'' 羽毛或墨汁、'blast' 被炸到
   }
   if (f.type === 'minib') miniCleared(f);
   if (f.type === 'boss') {      // 清掉大垃圾團：畫面上的垃圾與還在倒數的側邊橫衝一起清掉
+    stats.bossSeconds = (f.finalHitAt ?? t) - f.born;
     bossBoom(f.x, f.y); boss = null; stats.bossCleared = true; warns = []; for (const o of foes.slice()) clearFoe(o, 'sweep');      // sweep：過關收尾，不算鯨鯊、不算連清
     if (kite.hearts > 0) { won = true; kite.winAt = clock; banner(ST().clean); flash = 0.7; shake = 0.4; jingle([523, 659, 784, 1047, 1319], 100); parade(); endTimer = 3.4; festStart(f.x, f.y); }      // 過關：之後的收尾不再受傷，結果鎖定。體力在同一刻已經歸零則照體力歸零結算
   }
@@ -1738,6 +1784,12 @@ function update(dt) {
   comboTick(dt);      /* D453 */
   fillUp(dt);
   // 自動發射風之羽
+  if (lessonAim && (lessonAim.done || !foes.some(f => f.team === lessonAim))) lessonAim = null;
+  if (lessonAim && t <= 20) {
+    if (kite.handMotionAt > lessonAim.born && Math.abs(kite.x - lessonAim.x) <= 23) {
+      if (lessonAim.onLineAt == null) lessonAim.onLineAt = t;
+    } else lessonAim.onLineAt = null;
+  }
   fireAcc += dt;
   if (fireAcc >= CONFIG.feather.every * (kite.galeT > 0 ? 0.5 : 1) && endTimer <= 0) {
     fireAcc = 0; const v = CONFIG.feather.speed, p = kite.power;
@@ -1749,7 +1801,10 @@ function update(dt) {
     else if (p === 1) { shots.push({ x: kite.x - 7, y: kite.y - 20, vx: 0, vy: -v }); shots.push({ x: kite.x + 7, y: kite.y - 20, vx: 0, vy: -v }); }
     else if (p === 2) { shots.push({ x: kite.x, y: kite.y - 22, vx: 0, vy: -v }); shots.push({ x: kite.x - 12, y: kite.y - 18, vx: 0, vy: -v }); shots.push({ x: kite.x + 12, y: kite.y - 18, vx: 0, vy: -v }); }
     else { shots.push({ x: kite.x, y: kite.y - 22, vx: 0, vy: -v }); shots.push({ x: kite.x - 8, y: kite.y - 18, vx: -60, vy: -v }); shots.push({ x: kite.x + 8, y: kite.y - 18, vx: 60, vy: -v }); shots.push({ x: kite.x - 12, y: kite.y - 16, vx: -125, vy: -v }); shots.push({ x: kite.x + 12, y: kite.y - 16, vx: 125, vy: -v }); }
-    for (const s of shots) if (s.pw === undefined && !s.ink) s.pw = p;      /* D472（GPT 1630 Q2 推薦 b）：記下發射當時的火力，畫羽毛與命中亮點用；已射出的不跟著掉級換樣子 */
+    for (const s of shots) if (s.pw === undefined && !s.ink) {
+      s.pw = p;
+      if (t <= 20 && lessonAim?.onLineAt != null && t - lessonAim.onLineAt >= LESSON_AIM_HOLD) s.aimedTeam = lessonAim;
+    }
   }
   // 小卷跟班：跟在小鳶兩側，幫忙噴墨
   for (const p of pals) {
@@ -1793,7 +1848,7 @@ function update(dt) {
         const bd = dt * LVF('bossRate') * rageK(f); if (NEWT()) newBoss(f, bd, dt); else if (!ult) f.slamAcc = (f.slamAcc || 0) + bd; if (!NEWT() && f.slamAcc >= B.slamEvery && !ult) { f.slamAcc = 0; f.slam = 'warn'; f.slamT = 0; f.slamX = kite.x; beep(300, 0.12, 'square', 0.05); banner('廢物重壓・雙拍落錨！'); say('一、二，壓！離開紅區', kite.x, 232, '#FFD0C4'); }      // 鯨鯊大招期間不開始衝撞，提示也不會和大招結算疊在一起
         if (!NEWT()) f.sideAcc = (f.sideAcc || 0) + bd; if (f.sideAcc >= B.sideEvery) { f.sideAcc = 0; warns.push({ y: Math.max(150, Math.min(590, kite.y)), fromLeft: rnd() < 0.5, n: 3, t: LV().warn }); }
         f.dropAcc += bd; if (f.dropAcc >= B.dropEvery) { f.dropAcc = 0; const ty = rnd() < 0.55 ? 'bottle' : rnd() < 0.5 ? 'can' : 'goo'; const o = mk(ty, f.x, f.y + 30); o.vx = Math.max(-70, Math.min(70, (kite.x - f.x) * 0.45)); }      // 朝小鳶的方向丟
-        f.ringAcc += f.sig ? 0 : bd; if (f.ringAcc >= B.ringEvery) { f.ringAcc = 0; say('甩！', f.x, f.y + 66, '#FFD0C4'); for (let i = 0; i < 9; i++) { const a = 0.35 + i / 8 * 2.44; const o = mk('can', f.x, f.y + 20); o.vx = Math.cos(a) * 120; o.vy = Math.sin(a) * 120; } }      // 甩出一圈鐵罐
+        f.ringAcc += f.sig ? 0 : bd; if (f.ringAcc >= B.ringEvery) { f.ringAcc = 0; say('甩！', f.x, f.y + 66, '#FFD0C4'); const cans = harborLesson() ? 3 : 9; for (let i = 0; i < cans; i++) { const a = 0.35 + i / (cans - 1) * 2.44; const o = mk('can', f.x, f.y + 20); o.vx = Math.cos(a) * 120; o.vy = Math.sin(a) * 120; } }      // 甩出一圈鐵罐
         f.barrelAcc += bd; if (f.barrelAcc >= B.barrelEvery) { f.barrelAcc = 0; const o = mk('barrel', f.x + (rnd() < 0.5 ? -44 : 44), f.y + 20); o.vy = 26; }      // 身邊掉出油桶：打爆它可以炸到大垃圾團
       }
       continue;
@@ -1832,12 +1887,13 @@ function update(dt) {
   if (cover) for (const s of shots) if (!s.dead && Math.abs(s.x - 200) < 46 && Math.abs(s.y - 62) < 30) { s.dead = true; cover.hp--; part('star', s.x, s.y, { size: 3, fade: 4, color: '#FFE08A' }); }
   for (const s of shots) for (const f of foes) {
     if (s.dead || f.hp <= 0 || f.hidden || f.ghost) continue;
+    if (f.team?.born !== undefined && f.y < 75) continue; // 先越過上方資訊列，讓玩家看到瓶子再接受命中。
     if (s.tpSkip === f) continue;      /* D497：穿過去的那支光羽不再打同一隻帆布團 */
     if (T[f.type].solid) { if (Math.abs(s.x - f.x) < f.w / 2 + 3 && Math.abs(s.y - f.y) < 14) { s.dead = true; part('drop', s.x, s.y, { size: 2, fade: 5, color: '#D9B48A' }); } continue; }      // 漂流木：羽毛打到就沒了，木頭不受影響
     if (RM() && f.rail && f.noCount && (f.type === 'can' || f.type === 'butt')) continue;      // D112：刺蝟列車是鐵軌危險，不是目標，羽毛直接穿過（不再出現「打了沒反應」）
     if (f.bar) { if (f.hp > 0 && Math.hypot(s.x - f.x, s.y - f.y) < f.r + CONFIG.feather.r) { f.hp = 0; part('star', s.x, s.y, { size: 3, fade: 4, color: '#fff' }); } continue; }      // D112：暴走連射的子彈一碰就散，羽毛繼續往前飛（不然子彈會變成魔王的盾）
     if (f === boss && f.parts && partShot(f, s)) continue;      /* D367：先看有沒有打到魔王零件 */
-    if (Math.hypot(s.x - f.x, s.y - f.y) < f.r + CONFIG.feather.r) { s.dead = true; if (f === boss && f.phased) { if (!bossShot(f, s)) s.dead = false; continue; } if (f.type === 'midb' && f.shield > 0) { blockPing(f, s.x, s.y); continue; } if (RM() && railBlocks(f)) { blockPing(f, s.x, s.y); if (!stats.toldBlock && !newHold()) { stats.toldBlock = true; say(f.type === 'tire' ? '灰盾＝躲殼打不動，等綠圈' : f.type === 'battery' ? '灰盾＝大叫打不動，等綠圈' : '灰盾＝縮成球打不動，等綠圈', f.x, f.y - 34, '#FFFFFF', false, '#1F3A4D'); } continue; } const x2 = f === boss && f.atk === 'devour' && f.mouth >= 1, bk = TH() === 'beam' ? beamK(f, s) : NEWT() && f === boss ? shellK(f, s) : 1; if (bk < 0) continue; if (f.team && f.team.startX !== undefined && !s.ink && Math.abs(s.x - f.team.startX) >= 28) f.team.aimed = true; const damage = f.type === 'minib' && harborLesson() ? (s.fc ? 10 : Math.abs(s.x - f.x) < 7 ? 4 : 0.35) : (x2 ? 2 : 1) * bk; f.hp -= f.type === 'boss' ? bossTake(f, damage) : damage; if (x2 && !stats.toldX2) { stats.toldX2 = true; say('打嘴巴 傷害 ×2', f.x, f.y + 84, '#FFE08A'); } f.hitT = 0.08; hitAt = [s.x, s.y]; if (f.ss) ssHit(f, s);      /* D512 */ if (f.sk) skHit(f, s);      /* D515 */ if (f.sk2) sk2Hit(f, s);      /* D518 */ if (s.wind && f.wb) { stats.wbN = (stats.wbN || 0) + 1; if (!stats.wbHit) { stats.wbHit = true; say('借風打到了！', f.x, Math.max(WB.sayY, f.y - 30), '#FFFFFF', false, '#1F3A4D'); jingle([523, 784], 80); } } if (f.eb && f.hp <= 0 && f.eb.st > 0 && !stats.ebbHit) { stats.ebbHit = f.eb.st; say(f.eb.st === 1 ? '搶先清掉了！' : '攔到了！', f.x, Math.max(EBB.sayY, f.y - 30), '#FFFFFF', false, '#1F3A4D'); jingle([523, 784], 80); }      /* D494 */ if (f.ln && f.ln.w > 0 && f.hp <= 0 && !stats.lnHit) { stats.lnHit = 1; say('趁慢清掉了！', Math.max(70, Math.min(W - 70, f.x)), Math.max(LN.sayY, f.y - 30), '#FFFFFF', false, '#1F3A4D'); jingle([523, 784], 80); }      /* D496 */ if (s.tpSkip && s.tpSkip !== f && !stats.tpHit && f !== boss && t - s.tpT < TP.win) { stats.tpHit = 1; say('穿過去打到了！', Math.max(84, Math.min(W - 84, f.x)), Math.max(TP.sayY, f.y - 30), '#FFFFFF', false, '#1F3A4D'); jingle([523, 784], 80); } tpPierce(f, s);      /* D497 */ if (f.oc && f.oc.st === 1 && f.hp > 0 && !s.ink && !s.lit) ocCut(f);      /* D505 */ hitFx(f, (x2 ? 2 : 1) * bk); if (f.type !== 'boss' && f.type !== 'minib' && f.hp > 0) f.y -= 2.5; if (f.hp > 0 && !s.ink && !s.lit) { tireRoll(f); foamPop(f); } part('star', s.x, s.y, { size: 3, fade: 4, color: s.ink ? '#C9B6F2' : '#fff' }); if (f.hp > 0 && rings.length < 40) rings.push({ x: s.x, y: s.y, r: 2, max: W * 0.025, life: 1, color: s.ink ? '201,182,242' : s.lit ? '255,255,255' : s.pw === 2 ? '150,235,250' : s.pw === 3 ? '255,214,130' : '255,255,255', clr: 0.12, age: 0, lw: s.pw > 1 && !s.lit ? 2.6 : 2 }); }      /* D343：受擊只出小亮點（直徑約 0.05W），跟清掉的大圈分得出來 */
+    if (Math.hypot(s.x - f.x, s.y - f.y) < f.r + CONFIG.feather.r) { s.dead = true; if (f === boss && f.phased) { if (!bossShot(f, s)) s.dead = false; continue; } if (f.type === 'midb' && f.shield > 0) { blockPing(f, s.x, s.y); continue; } if (RM() && railBlocks(f)) { blockPing(f, s.x, s.y); if (!stats.toldBlock && !newHold()) { stats.toldBlock = true; say(f.type === 'tire' ? '灰盾＝躲殼打不動，等綠圈' : f.type === 'battery' ? '灰盾＝大叫打不動，等綠圈' : '灰盾＝縮成球打不動，等綠圈', f.x, f.y - 34, '#FFFFFF', false, '#1F3A4D'); } continue; } const x2 = f === boss && f.atk === 'devour' && f.mouth >= 1, bk = TH() === 'beam' ? beamK(f, s) : NEWT() && f === boss ? shellK(f, s) : 1; if (bk < 0) continue; if (f.team?.born !== undefined) markLessonHit(f, s); const damage = f.type === 'minib' && harborLesson() ? (harborMiniDamage(f, s)) : (x2 ? 2 : 1) * bk; f.hp -= f.type === 'boss' ? bossTake(f, damage) : damage; if (x2 && !stats.toldX2) { stats.toldX2 = true; say('打嘴巴 傷害 ×2', f.x, f.y + 84, '#FFE08A'); } f.hitT = 0.08; hitAt = [s.x, s.y]; if (f.ss) ssHit(f, s);      /* D512 */ if (f.sk) skHit(f, s);      /* D515 */ if (f.sk2) sk2Hit(f, s);      /* D518 */ if (s.wind && f.wb) { stats.wbN = (stats.wbN || 0) + 1; if (!stats.wbHit) { stats.wbHit = true; say('借風打到了！', f.x, Math.max(WB.sayY, f.y - 30), '#FFFFFF', false, '#1F3A4D'); jingle([523, 784], 80); } } if (f.eb && f.hp <= 0 && f.eb.st > 0 && !stats.ebbHit) { stats.ebbHit = f.eb.st; say(f.eb.st === 1 ? '搶先清掉了！' : '攔到了！', f.x, Math.max(EBB.sayY, f.y - 30), '#FFFFFF', false, '#1F3A4D'); jingle([523, 784], 80); }      /* D494 */ if (f.ln && f.ln.w > 0 && f.hp <= 0 && !stats.lnHit) { stats.lnHit = 1; say('趁慢清掉了！', Math.max(70, Math.min(W - 70, f.x)), Math.max(LN.sayY, f.y - 30), '#FFFFFF', false, '#1F3A4D'); jingle([523, 784], 80); }      /* D496 */ if (s.tpSkip && s.tpSkip !== f && !stats.tpHit && f !== boss && t - s.tpT < TP.win) { stats.tpHit = 1; say('穿過去打到了！', Math.max(84, Math.min(W - 84, f.x)), Math.max(TP.sayY, f.y - 30), '#FFFFFF', false, '#1F3A4D'); jingle([523, 784], 80); } tpPierce(f, s);      /* D497 */ if (f.oc && f.oc.st === 1 && f.hp > 0 && !s.ink && !s.lit) ocCut(f);      /* D505 */ hitFx(f, (x2 ? 2 : 1) * bk); if (f.type !== 'boss' && f.type !== 'minib' && f.hp > 0) f.y -= 2.5; if (f.hp > 0 && !s.ink && !s.lit) { tireRoll(f); foamPop(f); } part('star', s.x, s.y, { size: 3, fade: 4, color: s.ink ? '#C9B6F2' : '#fff' }); if (f.hp > 0 && rings.length < 40) rings.push({ x: s.x, y: s.y, r: 2, max: W * 0.025, life: 1, color: s.ink ? '201,182,242' : s.lit ? '255,255,255' : s.pw === 2 ? '150,235,250' : s.pw === 3 ? '255,214,130' : '255,255,255', clr: 0.12, age: 0, lw: s.pw > 1 && !s.lit ? 2.6 : 2 }); }      /* D343：受擊只出小亮點（直徑約 0.05W），跟清掉的大圈分得出來 */
   }
   shots = shots.filter((s) => !s.dead && s.y > -20 && s.x > -20 && s.x < W + 20);
   updateRing(dt); bossFinalCheck(real);
@@ -1850,13 +1906,22 @@ function update(dt) {
     if (!daily && !dT.rescue && !f.fill && !f.nmDone && f.hp > 0 && kite.hearts > 0 && !won) {
       if (touch) { f.nmDone = true; f.nmHits = undefined; }
       else if (kite.safe > 0 || ult || cine > 0) f.nmHits = undefined;
-      else if (gap >= 6 && gap <= 12) f.nmHits = stats.hits;
+      else if (gap >= 6 && gap <= 12 && f.nmHits === undefined) {
+        f.nmHits = stats.hits;
+        f.nmX = kite.x; f.nmY = kite.y;
+      }
       else if (gap > 12 && f.nmHits !== undefined) {
         f.nmDone = true;
         if (stats.hits === f.nmHits && t >= nextGraze) {
           nextGraze = t + 0.5; stats.nearMiss = (stats.nearMiss || 0) + 1;
           gauge = Math.min(CONFIG.ult.need, gauge + 2);
-          if (t - (kite.handMotionAt ?? -9) < 1.2) recordHand('graze');
+          // 普通擦身照給量表。計入教學的擦身，要有玩家把自己帶離險區的實際距離。
+          if (harborLesson() && t <= 20 && t - (kite.handMotionAt ?? -9) < 1.2) {
+            const stillGap = (dT.solid
+              ? Math.hypot(Math.max(Math.abs(f.nmX - f.x) - f.w / 2, 0), Math.max(Math.abs(f.nmY - f.y) - 11, 0))
+              : Math.hypot(f.nmX - f.x, f.nmY - f.y) - f.r) - K.r;
+            if (stillGap <= 12 && gap - stillGap >= 6) recordHand('graze');
+          }
           say('好險！大招 +2', kite.x, kite.y - 42, '#CBF8FF', false, '#203C50');
         }
       }
@@ -1879,10 +1944,19 @@ function update(dt) {
   }
   // 道具
   for (const p of picks.slice()) {
-    p.y += 60 * dt;
+    if (!p.lesson || t - p.born >= 2) p.y += 60 * dt;
+    if (p.travel !== undefined && !p.approached && t - p.born <= 1.5 && kite.handMotionAt > p.born) {
+      // 比較羽毛出生位置：道具自己往下掉不會讓這個距離縮短。
+      const initial = Math.hypot(p.startX - p.x, p.startY - p.fromY);
+      const now = Math.hypot(kite.x - p.x, kite.y - p.fromY);
+      p.travel += Math.hypot(kite.x - p.lastX, kite.y - p.lastY);
+      p.lastX = kite.x; p.lastY = kite.y;
+      const toward = initial - now;
+      p.approached = toward >= 60 && toward >= p.travel * 0.7;
+    }
     if (kite.hearts > 0 && Math.hypot(p.x - kite.x, p.y - kite.y) < 28) {      // 體力歸零後不再撿道具（不然魚乾會把體力補回 1，結算卻已經開始）
       picks.splice(picks.indexOf(p), 1);
-      if (t - (kite.handMotionAt ?? -9) < 1.2 && Math.hypot(kite.x - p.startX, kite.y - p.startY) >= 22) recordHand('pickup');
+      if (p.approached) recordHand('pickup');
       if (p.kind === 'jerky') { stats.jerky++; if (kite.hearts < LV().hearts) { kite.hearts++; drawHearts(); say('魚乾 體力 +1', kite.x, kite.y - 36, '#BFF0D0'); } else { gauge = Math.min(CONFIG.ult.need, gauge + 4); say('魚乾 ' + ULTN() + ' +4', kite.x, kite.y - 36, '#BFF0D0'); } beep(700, 0.15, 'sine', 0.06, 300); }
       else if (p.kind === 'gale') { stats.gales++; kite.galeT = CONFIG.feather.galeTime; say('疾風！羽毛加速', kite.x, kite.y - 36, '#BFE3F0'); beep(1000, 0.2, 'triangle', 0.07, 500); }
       else { stats.powerUps++; kite.powAt = clock; kite.power = Math.min(3, kite.power + 1); kite.powerT = CONFIG.feather.powerTime; stats.maxPower = Math.max(stats.maxPower, kite.power); say('風之羽第 ' + kite.power + ' 級', kite.x, kite.y - 36, '#FFFFFF', false, '#1F3A4D');      /* D247：GPT 2250 B②——升級浮字白字深藍描邊，壓在木板上也看得清 */
@@ -3109,7 +3183,7 @@ function bossIntro(f) {      // 登場：畫面震動、名字大字卡；演出
 function bossFinalCheck(real) {      // 最後一擊：血量歸零先慢動作 0.8 秒，再倒下
   const f = boss; if (!f || f.hidden) return;
   if (f.dying !== undefined) { f.dying -= real; f.hp = f.dying > 0 ? 0.001 : 0; return; }
-  if (f.hp <= 0) { fragBurst(f.x, f.y); f.dying = 0.8; f.hp = 0.001; slowmo = 0.8; flash = Math.max(flash, 0.5); say('最後一擊！', f.x, f.y + 70, '#FFE08A', true); beep(1200, 0.5, 'triangle', 0.08, -600); }
+  if (f.hp <= 0) { f.finalHitAt = t; fragBurst(f.x, f.y); f.dying = 0.8; f.hp = 0.001; slowmo = 0.8; flash = Math.max(flash, 0.5); say('最後一擊！', f.x, f.y + 70, '#FFE08A', true); beep(1200, 0.5, 'triangle', 0.08, -600); }
 }
 
 /* ---- 分階段：每一階段有自己的目標（血池），做到了才換下一階段；血條顯示總剩餘 ---- */
@@ -3131,6 +3205,10 @@ function weakPoints(f) {      // 目前打得到的弱點（相對魔王中心�
   if (!f.phased || f.hidden) return [];
   return sc(weakPoints0(f));
 }
+function harborMiniDamage(f, shot) {
+  const aligned = Math.abs(kite.x - f.x) < 8 && Math.abs(shot.x - f.x) < 14;
+  return aligned ? 2.2 : 0.14;
+}
 function weakPoints0(f) {
   if (RM()) {
     if (f.phase === 1) return [['armL', -48, 22, 15], ['armR', 48, 22, 15]].filter((w) => f.pools[w[0]] > 0);
@@ -3144,10 +3222,10 @@ function bossShot(f, s) {      // 羽毛打到分階段魔王：打弱點 ×3，
   const W_ = weakPoints(f), C = BFX();
   for (const w of W_) {      // 羽毛對準弱點那一直線時會穿過身體，打到弱點才算（回傳 false：羽毛繼續飛）
     const wx = f.x + w[1], wy = f.y + w[2], rr = w[3] + CONFIG.feather.r;
-    if (Math.hypot(s.x - wx, s.y - wy) < rr) { hitAt = [s.x, s.y]; const weak = harborLesson() ? (s.fc || Math.abs(s.x - wx) < 13 ? 9 : 2) : C.weak; bossDamage(f, weak, w[0]); part('star', s.x, s.y, { size: 5, fade: 3, color: '#FFE08A' }); if (!f.toldWeak) { f.toldWeak = true; say('打中弱點 ×' + weak + '！', wx, wy + 40, '#FFE08A'); } return true; }
+    if (Math.hypot(s.x - wx, s.y - wy) < rr) { hitAt = [s.x, s.y]; const weak = harborLesson() ? (Math.abs(s.x - wx) < 13 ? 4 : 2) : C.weak; bossDamage(f, weak, w[0]); part('star', s.x, s.y, { size: 5, fade: 3, color: '#FFE08A' }); if (!f.toldWeak) { f.toldWeak = true; say('打中弱點 ×' + weak + '！', wx, wy + 40, '#FFE08A'); } return true; }
     if (Math.abs(s.x - wx) < rr && s.y > wy) return false;
   }
-  if (!RM() && f.phase === 1) { hitAt = [s.x, s.y]; bossDamage(f, harborLesson() && Math.abs(s.x - f.x) < 30 && (s.fc || Math.abs(s.x - f.x) < 15) ? 7 : 1, 'shell'); part('star', s.x, s.y, { size: 3, fade: 4, color: '#fff' }); return true; }      // 大垃圾團的外殼：打哪裡都算
+  if (!RM() && f.phase === 1) { hitAt = [s.x, s.y]; bossDamage(f, harborLesson() && Math.abs(s.x - f.x) < 15 ? 3 : 1, 'shell'); part('star', s.x, s.y, { size: 3, fade: 4, color: '#fff' }); return true; }      // 大垃圾團的外殼：打哪裡都算
   bossDamage(f, C.armor, null); clank(s.x, s.y);
   if (!f.toldArmor && W_.length) { f.toldArmor = true; say('打在殼上，找發光的弱點', f.x, f.y + 84, '#DCE6EC'); }
   return true;
@@ -3194,7 +3272,7 @@ function splitBlob(f) {      // 大垃圾團第 3 階段：裂成三小團分頭
 function miniCleared(o) {      // 打掉一小團；三團都打掉就過關（最後一團慢動作）
   const f = boss; if (!f) return; const left = foes.filter((m) => m.type === 'minib' && m !== o).length;
   if (left) { say('還剩 ' + left + ' 團！', o.x, o.y - 30, '#FFE08A', true); syncHp(f); return; }
-  f.x = o.x; f.y = o.y; f.hidden = false; f.pools = {}; f.hp = 0.001; f.dying = 0.8; fragBurst(o.x, o.y); slowmo = 0.8; flash = Math.max(flash, 0.5); say('最後一擊！', o.x, o.y + 40, '#FFE08A', true);
+  f.finalHitAt = t; f.x = o.x; f.y = o.y; f.hidden = false; f.pools = {}; f.hp = 0.001; f.dying = 0.8; fragBurst(o.x, o.y); slowmo = 0.8; flash = Math.max(flash, 0.5); say('最後一擊！', o.x, o.y + 40, '#FFE08A', true);
 }
 
 /* ---- 每一幀：分階段魔王的行為。回傳 true 表示已處理（第 1 關第 1 階段沿用原本的衝撞與丟垃圾） ---- */
@@ -3215,13 +3293,13 @@ function updateBlob2(f, dt) {
     f.x += (W / 2 + Math.sin((t - f.born) * 0.8) * 70 - f.x) * Math.min(1, 3 * dt); f.y += (150 - f.y) * Math.min(1, 3 * dt);
     f.suckAcc -= bd / rageK(f); if (f.suckAcc <= 0) { f.suckAcc = BFX().suckEvery; const fromLeft = rnd() < 0.5; for (let i = 0; i < 3; i++) mk(rnd() < 0.5 ? 'bottle' : 'can', fromLeft ? -16 : W + 16, 230 + i * 70 + R(-15, 15), { noCount: true, suck: true, vx: 0, vy: 0 }); if (!f.toldSuck) { f.toldSuck = true; say('垃圾要被吸過去了，先打掉！', W / 2, 300, '#FFD0C4'); } }
     for (const o of foes.slice()) if (o.suck) { const dx = f.x - o.x, dy = f.y - o.y, m = Math.hypot(dx, dy) || 1, sp = BFX().suckSpeed * SPD(); o.x += dx / m * sp * dt; o.y += dy / m * sp * dt; o.x0 = o.x; if (m < f.r * 0.7) { foes.splice(foes.indexOf(o), 1); const heal = Math.round(f.poolMax.core * (harborLesson() ? 0.015 : BFX().heal)); f.pools.core = Math.min(f.poolMax.core, f.pools.core + heal); syncHp(f); say('吸到垃圾 +' + heal, f.x, f.y + 70, '#FFB0A0'); beep(220, 0.2, 'sine', 0.05, -80); } }
-    f.dropAcc += bd; if (f.dropAcc >= 2.2) { f.dropAcc = 0; const o = mk(rnd() < 0.5 ? 'bottle' : 'can', f.x, f.y + 30); o.vx = Math.max(-60, Math.min(60, (kite.x - f.x) * 0.4)); }
+    f.dropAcc += bd; if (f.dropAcc >= (harborLesson() ? 4.4 : 2.2)) { f.dropAcc = 0; const o = mk(rnd() < 0.5 ? 'bottle' : 'can', f.x, f.y + 30); o.vx = Math.max(-60, Math.min(60, (kite.x - f.x) * 0.4)); }
     return true;
   }
   // 第 3 階段：三小團左右晃，輪流先出紅色直條再衝下來
   f.x = W / 2; f.y = 130;
   for (const o of foes) if (o.type === 'minib') {
-    if (!o.dash) { const hx = W / 2 + (o.slot - 1) * 105 + Math.sin(t * 1.3 + o.slot * 2) * 30; o.x += (hx - o.x) * Math.min(1, 3 * dt); o.y += (150 + o.slot % 2 * 30 - o.y) * Math.min(1, 3 * dt); o.dashAcc -= bd; if (o.dashAcc <= 0 && !foes.some((m) => m.type === 'minib' && m.dash)) { o.dash = 'warn'; o.dashT = 0; o.dashX = o.x; beep(300, 0.2, 'square', 0.04); } }
+    if (!o.dash) { const hx = W / 2 + (o.slot - 1) * 105 + (harborLesson() ? Math.sin(t * 1.7 + o.slot * 2) * 60 : Math.sin(t * 1.3 + o.slot * 2) * 30); o.x += (hx - o.x) * Math.min(1, 3 * dt); o.y += (150 + o.slot % 2 * 30 - o.y) * Math.min(1, 3 * dt); o.dashAcc -= bd; if (o.dashAcc <= 0 && !foes.some((m) => m.type === 'minib' && m.dash)) { o.dash = 'warn'; o.dashT = 0; o.dashX = o.x; beep(300, 0.2, 'square', 0.04); } }
     else if (o.dash === 'warn') { o.dashT += dt; if (o.dashT >= BFX().dashWarn) { o.dash = 'down'; } }
     else if (o.dash === 'down') { o.y += BFX().dashSpeed * SPD() * dt; if (o.y >= 560) { o.dash = 'up'; shake = Math.max(shake, 0.2); } }
     else { o.y -= 240 * dt; if (o.y <= 160) { o.dash = ''; o.dashAcc = BFX().dashEvery; } }
@@ -3423,6 +3501,7 @@ function lessonArrow(x, y, angle, color) {
   ctx.fillStyle = color; ctx.fill(); ctx.strokeStyle = '#222F40'; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
 }
 function drawLessonTells() {
+  if (harborLesson() && (t <= 20 || lessonAim)) drawFlightLesson();
   for (const e of lessonTells) {
     if (e.type === 'chaser') {
       const angle = Math.atan2(H + 12 - kite.y, e.x - kite.x);
@@ -3430,12 +3509,13 @@ function drawLessonTells() {
       continue;
     }
     const spans = e.type === 'gate' ? [[0, e.x - 62], [e.x + 62, W]] : [[e.x - (e.w || 116) / 2, e.x + (e.w || 116) / 2]];
-    ctx.save(); ctx.lineWidth = 3; ctx.strokeStyle = '#FFF'; ctx.shadowColor = '#18374D'; ctx.shadowBlur = 3;
+    ctx.save(); ctx.lineWidth = 4; ctx.strokeStyle = '#FFF'; ctx.shadowColor = '#18374D'; ctx.shadowBlur = 3;
     ctx.setLineDash([7, 5]);
     for (const [a, b] of spans) {
       if (b <= a) continue;
-      ctx.beginPath(); ctx.moveTo(a, 99); ctx.lineTo(b, 99); ctx.stroke();
-      ctx.save(); ctx.translate((a + b) / 2, 89); ctx.rotate(-0.14);
+      ctx.fillStyle = 'rgba(105,63,33,.48)'; ctx.fillRect(a, 123, b - a, 14);
+      ctx.beginPath(); ctx.moveTo(a, 130); ctx.lineTo(b, 130); ctx.stroke();
+      ctx.save(); ctx.translate((a + b) / 2, 116); ctx.rotate(-0.14);
       ctx.fillStyle = '#A56639'; ctx.fillRect(-10, -3, 20, 6);
       ctx.fillStyle = '#FFDCAC'; ctx.fillRect(5, -3, 4, 6); ctx.restore();
     }
@@ -3444,10 +3524,50 @@ function drawLessonTells() {
   if (!harborLesson() || !boss || !boss.hidden || boss.leaving) return;
   for (const m of foes) {
     if (m.type !== 'minib' || m.hp <= 0) continue;
-    lessonArrow(m.x, Math.max(100, m.y - m.r - 24), Math.PI, '#FFE484');
+    const inLine = Math.abs(kite.x - m.x) < 8;
+    lessonArrow(m.x, Math.max(100, m.y - m.r - 24), Math.PI, inLine ? '#A2FFCF' : '#FFE484');
     const dx = m.x - kite.x;
     if (Math.abs(dx) > 66) lessonArrow(dx < 0 ? 12 : W - 12, Math.max(118, Math.min(H - 112, m.y)), Math.sign(dx) * Math.PI / 2, '#FFE484');
   }
+}
+function lessonLabel(text, x, y) {
+  ctx.font = 'bold 15px system-ui,sans-serif';
+  const width = ctx.measureText(text).width + 18;
+  x = Math.max(width / 2 + 6, Math.min(W - width / 2 - 6, x));
+  rrect(x - width / 2, y - 14, width, 28, 8, '#172E40', '#FFD579', 1.5);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#FFF';
+  ctx.fillText(text, x, y);
+}
+function drawFlightLesson() {
+  ctx.save();
+  const feather = picks.find(p => p.lesson && p.y <= H - 18);
+  const bottles = foes.filter(f => f.team?.born !== undefined && f.hp > 0);
+  for (const f of bottles) {
+    if (f.y < -18 || f.y > H + 20) continue;
+    rrect(f.x - 16, f.y - 18, 32, 36, 8, null, '#674312', 4);
+    const locked = f.team.onLineAt != null && t - f.team.onLineAt >= LESSON_AIM_HOLD;
+    rrect(f.x - 16, f.y - 18, 32, 36, 8, null, locked ? '#FFF1A2' : '#FFD369', locked ? 3.5 : 2);
+  }
+  const mainBottle = bottles.find(f => !f.team.practice);
+  if (mainBottle) {
+    const y = Math.max(105, Math.min(H - 100, mainBottle.y + 45));
+    lessonLabel('對準這一列！', mainBottle.team.x, y);
+  } else if (feather) {
+    const dx = feather.x - kite.x, dy = feather.y - kite.y, angle = Math.atan2(dy, dx);
+    if (Math.hypot(dx, dy) > 52) {
+      const cx = Math.cos(angle), cy = Math.sin(angle);
+      const endX = feather.x - 24 * cx, endY = feather.y - 24 * cy;
+      ctx.beginPath(); ctx.moveTo(kite.x + 22 * cx, kite.y + 22 * cy); ctx.lineTo(endX, endY);
+      ctx.strokeStyle = '#183346'; ctx.lineWidth = 5; ctx.stroke();
+      ctx.setLineDash([5, 5]); ctx.strokeStyle = '#FFF3C4'; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
+      lessonArrow(endX, endY, angle + Math.PI / 2, '#FFD369');
+    }
+    const y = feather.y > 150 ? feather.y - 40 : feather.y + 43;
+    lessonLabel('滑過去撿羽毛！', feather.x, y);
+  } else if (bottles.length && t < 6) {
+    lessonLabel('移到金框下方', bottles[0].team.x, Math.max(105, bottles[0].y + 43));
+  }
+  ctx.restore();
 }
 function drawBossFx() {
   const f = boss; if (!f) return;
@@ -3478,6 +3598,7 @@ function drawCine() {      // 登場與換階段的字卡
 function bossGoalText(f) {
   if (!f.phased) return null; const n = ['①', '②', '③'][f.phase - 1] + ' ';      /* D173：上方欄位太窄，「第 1 階段」縮成①，秒數才看得到 */
   if (RM()) return [n + (f.phase === 1 ? '打手臂' : f.phase === 2 ? '進軌打頭' : '打煤核'), f.phase === 1 ? '礦石 ' + ((f.pools.armL <= 0) + (f.pools.armR <= 0)) + '/2' : ''];      /* D249：GPT 2350 A① 巨岩怪標籤兩行，首行階段目標、次行真實數字＋秒數，不再被截斷；窄版次行省掉「礦石」兩字 */
+  if (harborLesson()) return [n + (f.phase === 1 ? '剝殼 ' + (3 - f.layers) + '/3' : f.phase === 2 ? '打核心' : '追小團 ' + (3 - foes.filter(o => o.type === 'minib').length) + '/3'), ''];
   return n + (f.phase === 1 ? '剝掉外殼 ' + (3 - f.layers) + '/3' : f.phase === 2 ? '打核心' : '打掉小團 ' + (3 - foes.filter((o) => o.type === 'minib').length) + '/3');
 }
 
@@ -4616,7 +4737,7 @@ function pauseInfo() {
   if (daily) { const nw = (x) => '<span style="white-space:nowrap">' + x + '</span>', tot = DAILY.len * daily.route.segs.length; box.classList.add('dly'); box.innerHTML = '<div><span>今日航線</span><em class="wait">' + nw('第 ' + (daily.k + 1) + '／' + daily.route.segs.length + ' 段') + nw('・' + ST().name) + '</em></div><div><span>已飛</span><em class="wait">' + nw(Math.min(tot, Math.floor(daily.rt)) + '／' + tot + ' 秒') + '</em></div><div><span>剩下體力</span><em class="' + (kite.hearts <= 1 ? 'no' : 'ok') + '">' + Math.max(0, kite.hearts) + ' / ' + LV().hearts + '</em></div>'; return; }      /* D271：GPT 1230 A② 每日航線不計星星，暫停卡改當局航段／已飛遊戲秒數（暫停不累加）／剩下體力 */
   box.classList.remove('dly');
   const w0 = won; won = true; let sv; try { sv = starsOf(); } finally { won = w0; }
-  const rows = ST().stars.map((nm, k) => k === 0 ? ['★ ' + nm, '還在努力', 'wait'] : sv[k] ? ['★ ' + nm, '目前做得到', 'ok'] : /不超過|沒有受傷/.test(nm) ? ['★ ' + nm, '這局拿不到了', 'no'] : ['★ ' + nm, '還沒達到', 'wait']);      // 被打到／小船受傷是扣了就回不來；救朋友、乾淨度是還在進行
+  const rows = starLabels().map((nm, k) => k === 0 ? ['★ ' + nm, '還在努力', 'wait'] : sv[k] ? ['★ ' + nm, '目前做得到', 'ok'] : /不超過|沒有受傷/.test(nm) ? ['★ ' + nm, '這局拿不到了', 'no'] : ['★ ' + nm, '還沒達到', 'wait']);      // 被打到／小船受傷是扣了就回不來；救朋友、乾淨度是還在進行
   rows.push(['剩下體力', Math.max(0, kite.hearts) + ' / ' + LV().hearts, kite.hearts <= 1 ? 'no' : 'ok']);
   box.innerHTML = rows.map((x) => '<div><span>' + x[0] + '</span><em class="' + x[2] + '">' + x[1] + '</em></div>').join('');
 }
@@ -4629,7 +4750,7 @@ function cleanPct() { return stats.spawned ? Math.round(stats.cleared / stats.sp
 function kfaceSet(f) { const im = $('kface'); if (!im) return; if (!f) { im.hidden = true; return; } im.hidden = false; im.src = '../fly/assets/kite_face_' + f + '.webp'; im.style.animation = 'none'; void im.offsetWidth; im.style.animation = ''; }
 function rankOf(v) { let name = CONFIG.ranks[0][1]; for (const r of CONFIG.ranks) if (v >= r[0]) name = r[1]; return name; }
 function record() {
-  return { game: '小鳶飛行冒險原型', version: CONFIG.version, stage: ST().name, stageId: stageNo, control, first20Actions: (stats.first20Actions || []).slice(), level: learning ? 'easy' : level, time: new Date().toISOString(), seconds: +t.toFixed(1), passed: won, survived: kite.hearts > 0, outcome: kite.hearts <= 0 ? 'out_of_hearts' : stats.bossCleared ? 'cleared' : 'timeout', bossCleared: stats.bossCleared, cleanPct: cleanPct(), rank: rankOf(cleanPct()),
+  return { game: '小鳶飛行冒險原型', version: CONFIG.version, stage: ST().name, stageId: stageNo, control, first20Actions: (stats.first20Actions || []).slice(), level: learning ? 'easy' : level, time: new Date().toISOString(), seconds: +t.toFixed(1), passed: won, survived: kite.hearts > 0, bossSeconds: stats.bossSeconds ?? null, outcome: kite.hearts <= 0 ? 'out_of_hearts' : stats.bossCleared ? 'cleared' : 'timeout', bossCleared: stats.bossCleared, cleanPct: cleanPct(), rank: rankOf(cleanPct()),
     spawned: stats.spawned, cleared: stats.cleared, leaked: stats.leaked, byType: stats.byType, hits: stats.hits, hitBy: stats.hitBy, heartsLeft: Math.max(0, kite.hearts), shieldSaves: stats.shieldSaves, rescued: stats.rescued, trapped: stats.trapped, lost: stats.lost,
     friendIds: stats.friendIds, eaten: stats.eaten, jiao: stats.jiao, bestCombo: stats.bestCombo, blasts: stats.blasts, bestBlast: stats.bestBlast, chain: stats.chain, rescuedBy: stats.rescuedBy, trappedBy: stats.trappedBy, lostBy: stats.lostBy, jerky: stats.jerky, powerUps: stats.powerUps, gales: stats.gales, maxPower: stats.maxPower, ultUsed: stats.ultUsed, ultCleared: stats.ultCleared, dragPx: Math.round(stats.dragPx),
     answers, assets: Object.keys(img), screen: innerWidth + 'x' + innerHeight, ua: navigator.userAgent };
@@ -4674,9 +4795,30 @@ const localTally = (() => {
   return { record };
 })();
 const PKEY = 'fly-next:v1:progress';
+function showBossRecord(add, id) {
+  const times = progress.bestBossSeconds || (progress.bestBossSeconds = {});
+  const seconds = value => (Math.ceil((value - 1e-8) * 10) / 10).toFixed(1) + ' 秒';
+  const current = stats.bossSeconds, previous = times[id];
+  const cleared = won && Number.isFinite(current) && current > 0;
+  if (cleared) times[id] = Number.isFinite(previous) && previous > 0 ? Math.min(previous, current) : current;
+  add('魔王擊倒秒數', cleared ? seconds(current) : '未擊倒');
+  if (Number.isFinite(times[id]) && times[id] > 0) add('這關最快擊倒', seconds(times[id]));
+}
 function loadProgress() { try { const p = JSON.parse(localStorage.getItem(PKEY) || 'null'); if (p && p.unlocked) progress = Object.assign({ stars: {}, best: {} }, p); } catch (e) {} if (CONFIG.openAll || /[?&]all=1/.test(location.search)) progress.unlocked = Math.max(progress.unlocked, STAGES.length); }      // 測試期間四關都開放；網址加 ?all=1 也一樣
 function saveProgress() { try { localStorage.setItem(PKEY, JSON.stringify(progress)); } catch (e) {} }
-function starsOf() { const pct = cleanPct(); return ST().theme === 'pier' ? [won, won && pct >= ST().starClean, won && stats.hits <= 1] : ST().starClean ? [won, won && pct >= ST().starClean, won && stats.hits <= 1] : ST().theme === 'market' ? [won, won && pct >= 80, won && stats.hits <= 1] : [won, won && stats.trapped > 0 && stats.rescued >= stats.trapped, won && stats.hits <= 1]; }
+function learningThirdStar() {
+  return stats.hits <= 2 || Number.isFinite(stats.bossSeconds) && stats.bossSeconds <= 25 + 1e-8;
+}
+function starLabels() {
+  if (!learning) return ST().stars;
+  return [ST().stars[0], ST().stars[1], '受傷 ≤2 次或 25 秒內擊倒魔王'];
+}
+function starsOf() {
+  const stage = ST();
+  const cleanTarget = stage.starClean || (stage.theme === 'market' ? 80 : 0);
+  const second = cleanTarget ? cleanPct() >= cleanTarget : stats.trapped > 0 && stats.rescued >= stats.trapped;
+  return [won, won && second, won && (learning ? learningThirdStar() : stats.hits <= 1)];
+}
 function renderMap() {
   const box = $('stageButtons'); box.textContent = '';
   /* v0.38（C-166）：地圖標題下面寫「星星 N / 全部」；某一關三顆星都拿到，那一關的星星後面加 👑（建議） */
@@ -4816,6 +4958,7 @@ function finish() { if (daily) return dailyFinish(); BGM.stop(); { $('ask').hidd
   const best = progress.best[id]; const sc = scoreFinal(); if (!best || sc > (best.score || 0)) progress.best[id] = { pct, combo: stats.bestCombo, score: sc };
   /* v0.37（C-161）：結算多一行「這關最高分」——破紀錄時寫「新紀錄！」並附上次最高；第一次玩這關不顯示（文字是建議） */
   if (best && best.score) add('這關最高分', sc > best.score ? '🎉 ' + sc + ' 新紀錄！（上次最高 ' + best.score + '）' : best.score + (sc === best.score ? '（追平了！）' : '（還差 ' + (best.score - sc) + ' 分）'));
+  showBossRecord(add, id);
   const countedToday = localTally.record(id, sc);
   add('今日這關最高', countedToday.best.toLocaleString() + ' 分');
   add('本機模擬點數', countedToday.total.toLocaleString() + ' 分・' + countedToday.points + ' 點');
@@ -4840,7 +4983,7 @@ function finish() { if (daily) return dailyFinish(); BGM.stop(); { $('ask').hidd
     cb.onclick = () => { if (cb.classList.contains('go')) return; void cb.offsetWidth; cb.classList.add('go'); jingle([784, 988, 1175], 70); };
     cb.onanimationend = (e) => { if (e.animationName === 'cheerUp' || (e.animationName === 'cheerFlap' && matchMedia('(prefers-reduced-motion:reduce)').matches)) cb.classList.remove('go'); }; }
   saveProgress();
-  const acc = progress.stars[id], miss = ST().stars.filter((n, k) => !acc[k]); add('這一局的星星', sv.map((v) => (v ? '★' : '☆')).join('') + '（累積 ' + acc.filter(Boolean).length + ' / 3）'); add('下一顆星', miss.length ? miss[0] : '三顆星都拿到了');      // 下一顆星看累積的，已經拿過的不再提示
+  const acc = progress.stars[id], miss = starLabels().filter((n, k) => !acc[k]); add('這一局的星星', sv.map((v) => (v ? '★' : '☆')).join('') + '（累積 ' + acc.filter(Boolean).length + ' / 3）'); add('下一顆星', miss.length ? miss[0] : '三顆星都拿到了');      // 下一顆星看累積的，已經拿過的不再提示
   /* v0.34（C-134）：沒過關時，小鳶看這局最常被什麼打到，給一句下一局的小提示（文字是建議） */
   { const tn = $('tipNote'); tn.hidden = true;
     if (stats.boatSunk) { tn.hidden = false; tn.innerHTML = '<b>小鳶的小提示：</b>小船被打沉了。下一局跟緊小船，先清掉靠近牠的東西；小船的血條變紅就快飛過去幫忙！'; }
@@ -4852,7 +4995,7 @@ function finish() { if (daily) return dailyFinish(); BGM.stop(); { $('ask').hidd
   $('log').hidden = true; $('copyBtn').textContent = '複製測試紀錄'; show('resultPanel');
   /* v0.28：星星一顆一顆亮、分數往上跳（星星是這一局拿到的；下面小字是條件） */
   const SP = 'M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.5L12 17.2l-5.9 3.2 1.3-6.5L2.5 9.3l6.6-.8z';
-  $('bigStars').innerHTML = ST().stars.map((t) => '<span class="bs"><svg viewBox="0 0 24 24"><path d="' + SP + '"/></svg><small>' + t + '</small></span>').join('');
+  $('bigStars').innerHTML = starLabels().map((t) => '<span class="bs"><svg viewBox="0 0 24 24"><path d="' + SP + '"/></svg><small>' + t + '</small></span>').join('');
   sv.forEach((v, k) => { if (v) setTimeout(() => { if (mode !== 'result') return; $('bigStars').children[k].classList.add('on'); jingle([660 + k * 180, 990 + k * 180], 70); }, 420 + k * 260); });
   const finalSc = scoreFinal(), t0s = performance.now(), el = $('cleanPct'); el.textContent = '0';
   const tickSc = () => { const k = Math.min(1, (performance.now() - t0s) / 900); el.textContent = String(Math.round(finalSc * (1 - Math.pow(1 - k, 3)))); if (k < 1 && mode === 'result') requestAnimationFrame(tickSc); else el.textContent = String(finalSc); };
