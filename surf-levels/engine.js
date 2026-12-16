@@ -30,9 +30,10 @@
       this.time=0; this.realTime=0; this.distance=0; this.acc=0; this.freeze=0; this.slow=0;
       this.onWater=true; this.skimming=false; this.held=false; this.holdAge=0;
       this.armed=-1; this.spent=-1; this.powered=-1; this.pushWave=-1; this.protectedWave=-1;
-      this.lastWet=0; this.flightFromPerfect=false; this.lastPerfectWave=-1; this.airPressed=false;
+      this.lastWet=0; this.flightFromLaunch=false; this.lastLaunchWave=-1; this.airPressed=false;
       this.rodeDown=-1; this.rideTime=0; this.lastImpact=-10; this.crashes=0; this.lastMiss='';
-      this.perfects=0; this.combo=0; this.maxCombo=0; this.comboRatio=0; this.fever=0; this.dives=0;
+      this.perfects=0; this.launches=0; this.preciseRelease=false;
+      this.combo=0; this.maxCombo=0; this.comboRatio=0; this.fever=0; this.dives=0;
       this.targetWave=0; this.targetValley=this.waves[0].valleyX; this.comboDeadline=0;
       this.events=[]; this.ended=false; this.result=null;
       this.hits=0; this.misses=0; this.flagGap=Infinity;
@@ -100,7 +101,7 @@
       this.held=down;
       if(down){
         this.holdAge=0; this.skimming=false; this.armed=-1;
-        this.airPressed=!this.onWater && this.flightFromPerfect;
+        this.airPressed=!this.onWater && this.flightFromLaunch;
         return;
       }
       this.airPressed=false;
@@ -108,8 +109,9 @@
       const charged=this.holdAge>=.09 && this.powered===w.index;
       const early=this.earlyWindow()+(this.course.id===1&&this.holdAge<.3?.08:0);
       if(charged && this.spent!==w.index && (this.onWater||this.time-this.lastWet<=.08) &&
-         delta>=-early-1e-8 && delta<=this.lateWindow()+1e-8) {
+         delta>=-.36 && delta<=.34) {
         this.armed=w.index;
+        this.preciseRelease=delta>=-early-1e-8 && delta<=this.lateWindow()+1e-8;
       }else if(this.onWater && this.holdAge>=.09 && this.spent!==w.index) {
         this.lastMiss=delta<0?'放早了':'放晚了';
         const near=charged&&Math.abs(delta)<.38;
@@ -129,12 +131,16 @@
     }
 
     launch(w) {
-      this.spent=w.index; this.armed=-1; this.perfects++; this.combo++;
+      this.spent=w.index; this.armed=-1; this.launches++;
+      // A close release still launches the bird. Only a precise one extends the combo.
+      if(this.preciseRelease){this.perfects++; this.combo++;}
+      else this.breakCombo('差一點完美');
       this.maxCombo=Math.max(this.maxCombo,this.combo);
-      this.aimAfter(this.x); this.flightFromPerfect=true; this.lastPerfectWave=w.index; this.airPressed=false;
-      this.emit('perfect',this.combo,'完美'); this.emit('launch',0,'起飛');
+      this.aimAfter(this.x); this.flightFromLaunch=true; this.lastLaunchWave=w.index; this.airPressed=false;
+      if(this.preciseRelease)this.emit('perfect',this.combo,'完美');
+      this.emit('launch',0,'起飛');
       this.freeze=Math.max(this.freeze,this.combo>=3?.07:.05);
-      if(this.combo%3===0 && this.fever<=0){
+      if(this.combo>0 && this.combo%3===0 && this.fever<=0){
         this.fever=6; this.slow=.4; this.freeze=.10; this.emit('fever',6,'順風！');
       }
       this.vx=Math.min(this.fever?FEVER_V:MAX_V,this.vx+80);
@@ -158,7 +164,7 @@
     land(w,floor) {
       const angle=Math.abs(Math.atan2(this.vy,this.vx)-Math.atan(w.slope));
       this.onWater=true; this.lastWet=this.time; this.y=floor;
-      if(this.flightFromPerfect){
+      if(this.flightFromLaunch){
         if(this.combo && (this.targetValley-this.x)/this.vx<.25){
           this.protectedWave=this.targetWave;
           this.aimAfter(Math.max(this.x,this.targetValley)+.001);
@@ -168,7 +174,7 @@
         }
         this.emit('land',0,'落浪');
       }
-      this.flightFromPerfect=false; this.airPressed=false;
+      this.flightFromLaunch=false; this.airPressed=false;
       if(this.held&&angle>50*Math.PI/180)this.crash(w,'撞浪');
       else if(angle<25*Math.PI/180){
         this.vx=Math.min(this.fever?FEVER_V:MAX_V,this.vx*1.018);
@@ -203,7 +209,7 @@
         if(this.armed===after.index&&this.x>=after.launchX)this.launch(after);
         else if(this.held&&this.x>after.valleyX+.49*(after.end-after.valleyX))this.crash(after,'撞上浪背');
         else if(!this.held&&this.powered!==after.index&&this.x>after.valleyX+.68*(after.end-after.valleyX)&&
-                after.index>this.lastPerfectWave+1&&after.index>=2&&this.rodeDown===after.index&&this.rideTime>=.45){
+                after.index>this.lastLaunchWave+1&&after.index>=2&&this.rodeDown===after.index&&this.rideTime>=.45){
           this.crash(after,'漏了下坡',true);
         }
       }else {
@@ -213,7 +219,7 @@
       }
       if(this.onWater&&!this.held&&this.armed<0&&this.vx>600){this.skimming=true;this.onWater=false;this.y=floor-7;}
       if(this.combo){
-        if(this.x>this.comboDeadline&&this.armed!==this.targetWave&&!this.flightFromPerfect)
+        if(this.x>this.comboDeadline&&this.armed!==this.targetWave&&!this.flightFromLaunch)
           this.breakCombo(this.powered===this.targetWave?'放晚了':'漏了下坡');
         if(this.combo)this.comboRatio=clamp((this.comboDeadline-this.x)/(after.end-after.start),0,1);
       }
@@ -222,7 +228,7 @@
     }
 
     contacts(oldX,oldY) {
-      if(!this.flightFromPerfect||this.skimming)return;
+      if(!this.flightFromLaunch||this.skimming)return;
       for(const t of this.targets){
         if(!t.active||t.kind==='gate'||t.phase!=='open')continue;
         const dx=this.x-t.x,dy=this.y-t.y;
@@ -237,7 +243,7 @@
           if(t.kind==='flag'&&Math.abs(dx)<t.rx)this.flagGap=Math.min(this.flagGap,Math.max(0,dy-t.ry));
           if((dx/t.rx)**2+(dy/t.ry)**2>1)continue;
         }
-        t.hit=true; t.active=false; t.phase='hit'; this.hits++;
+        t.hit=true; t.active=false; t.phase='hit'; t.preciseLaunch=this.preciseRelease; this.hits++;
         this.emit(t.kind,this.hits,{drum:'擊破',flag:'拿到風幡',fish:'接到飛魚'}[t.kind],t);
         this.freeze=Math.max(this.freeze,t.kind==='drum'?.105:.045);
         if(this.hits>=this.goal){this.finish(true);return;}
@@ -264,7 +270,7 @@
         this.finish(false);return;
       }
       if(this.x>=this.finishX){
-        const win=this.course.id===4 || this.course.id===1&&this.perfects>=this.goal;
+        const win=this.course.id===4 || this.course.id===1&&this.launches>=this.goal;
         const gate=this.targets.find(t=>t.kind==='gate');
         if(gate){gate.active=false;gate.hit=win;gate.phase=win?'hit':'miss';}
         this.finish(win);
@@ -272,13 +278,13 @@
     }
 
     get progress() {
-      if(this.course.id===1)return Math.min(this.goal,this.perfects);
+      if(this.course.id===1)return Math.min(this.goal,this.launches);
       if(this.course.id===4)return this.result?.win?this.goal:Math.min(this.goal,Math.floor(this.distance));
       return this.hits;
     }
     get hudDetail() {
       switch(this.course.id){
-        case 1:return this.perfects>=2?'帶風穿過港門':'親手彈起 '+this.perfects+'／2 次';
+        case 1:return this.launches>=2?'帶風穿過港門':'親手彈起 '+this.launches+'／2 次';
         case 2:return '風幡 '+this.hits+'／1 面';
         case 3:return '飛魚 '+this.hits+'／4 尾';
         case 4:return '距港門 '+Math.max(0,Math.ceil((this.finishX-this.x)/PX_PER_M))+' m · 雨到 '+Math.ceil(this.rainGap)+' 秒';
@@ -293,8 +299,8 @@
       let stars=0,reason='',metric='';
       switch(this.course.id){
         case 1:
-          metric='親手彈起 '+this.perfects+' 次';
-          reason=win?'帶著海風穿過港門':this.perfects<2?'還差 '+(2-this.perfects)+' 次彈起，試著在谷底放手':'離出港門還差 '+meters+' m';
+          metric='親手彈起 '+this.launches+' 次，完美 '+this.perfects+' 次';
+          reason=win?'帶著海風穿過港門':this.launches<2?'還差 '+(2-this.launches)+' 次彈起，試著在谷底放手':'離出港門還差 '+meters+' m';
           if(win)stars=1+Number(this.perfects>=4)+Number(this.perfects>=6);
           break;
         case 2:
@@ -310,12 +316,12 @@
         case 4:
           metric=displayTime(time)+' 秒到'+(win?'港':'雨線');
           reason=win?'搶在雨線之前抵達':'雨已封港，還差 '+meters+' m';
-          if(win)stars=1+Number(time<=32+1e-8)+Number(time<=30+1e-8);
+          if(win)stars=1+Number(time<=30+1e-8)+Number(time<=27+1e-8);
           break;
         case 5:
           metric='命中 '+this.hits+'／3 鼓';
           reason=win?'第三聲鼓響，雷雲散去':'還差 '+(3-this.hits)+' 鼓，越過鼓前緣時按住下壓';
-          if(win)stars=1+Number(this.misses<=1)+Number(this.misses===0);
+          if(win)stars=1+Number(this.misses<=1)+Number(this.misses===0 && this.targets.slice(0,3).every(t=>t.preciseLaunch));
           break;
       }
       this.result={win,stars,reason,metric,time};
