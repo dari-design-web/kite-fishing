@@ -4726,6 +4726,8 @@ window.__flyGame.pg = () => ({ t: +t.toFixed(2), st: stats.pg ? stats.pg.st : -1
 window.__flyGame.oc = () => ({ t: +t.toFixed(2), n: stats.ocN || 0, hit: stats.ocHit || 0, told: !!stats.toldOc, f: foes.filter((q) => q.oc).map((q) => ({ x: +q.x.toFixed(1), y: +q.y.toFixed(1), hp: q.hp, st: q.oc.st, acc: +(q.shootAcc || 0).toFixed(2), leave: !!q.leave })), drops: foes.filter((q) => q.aimed).length });      /* D505 測試掛勾 */
 window.__flyGame.salv = { open: salvOpen, st: () => ({ mode, daily, kite, stats }) };      /* D432 測試掛勾 */
 window.__flyGame.fork = { open: forkOpen, map: toMap, st: () => ({ mode, t, daily, kite, foes, stats, sc: scoreFinal(), pings: pings.length }), ping: (x, y) => { pings.push({ x, y, life: 0.12, max: 0.12 }); return !!img.fx_blocked_ping; } };      /* D451：測試掛勾加 ping */      /* D421 測試掛勾 */
+/* D558：測試掛勾（可直接指定分數結算）只在自動測試（navigator.webdriver）時保留；一般玩家只留 CONFIG。點數上限仍由後台把關。 */
+if (!(navigator.webdriver)) window.__flyGame = { CONFIG: window.__flyGame.CONFIG };
 /* C-81／C-82（Dari 10/13 01:03）：音樂開關、暫停鈕改圖示；選單畫面也有音樂，每個場景不同曲子 */
 const MENU_TRACK = () => 'fly_map', PLAY_TRACK = () => 'fly_' + stageNo;
 function drawSnd() { const h = SND_ICON[soundOn ? 'on' : 'off']; for (const b of [$('soundBtn'), $('menuSnd')]) { if (!b) continue; b.innerHTML = h; b.setAttribute('aria-pressed', String(!soundOn)); b.setAttribute('aria-label', soundOn ? '音樂開著，點一下關掉' : '音樂關著，點一下打開'); } }
