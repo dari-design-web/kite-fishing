@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#163e48">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<title>小鳶乘浪｜基隆五站航線</title>
+</head>
+<body>
+<main id="stage" data-screen="map">
+  <canvas id="surface" width="390" height="844" tabindex="0" aria-label="乘浪場。按住下坡，在金點放手起飛。空中按住可俯衝。"></canvas>
+  <section id="map" aria-labelledby="mainTitle">
+    <header class="harbor">
+      <div class="heading"><p>基隆・五站航線</p><h1 id="mainTitle">小鳶乘浪</h1></div>
+      <span id="totalStars" class="totalStars" aria-label="航線總星數"></span>
+    </header>
+    <div class="chart">
+      <nav id="stations" aria-label="選擇航站"></nav>
+      <article id="brief" aria-labelledby="briefTitle">
+        <div class="briefTop"><span id="courseType"></span><span id="coursePB"></span></div>
+        <h2 id="briefTitle"></h2><p id="briefText"></p>
+        <details id="starGuide"><summary>三星條件</summary><ol id="starRules"></ol></details>
+        <button id="start" type="button" class="action"></button>
+      </article>
+    </div>
+  </section>
+  <section id="hud" aria-label="關卡狀態" hidden>
+    <div class="readout"><div class="readoutTop"><span id="flightName"></span><strong id="timeLeft" role="timer" aria-label="關卡剩餘時間"></strong></div>
+      <div class="goalLine"><strong id="progress"></strong><span id="streak"></span></div>
+      <div id="goalBar" role="progressbar" aria-label="任務進度"><i></i></div></div>
+    <div class="instruments"><button type="button" id="sound" aria-label="關閉音效" aria-pressed="true">♪</button><button type="button" id="pause" aria-label="暫停">Ⅱ</button></div>
+  </section>
+  <p id="teach" hidden></p>
+  <section id="paused" class="veil" aria-labelledby="pauseTitle" hidden><div class="pass">
+    <p class="eyebrow">暫停航程</p><h2 id="pauseTitle">歇一下翅膀</h2>
+    <button class="action" id="resume" type="button">繼續乘浪</button>
+    <button class="outline" id="pauseRetry" type="button">本關重來</button><button class="link" id="pauseMap" type="button">回航線圖</button>
+  </div></section>
+  <section id="result" class="veil" aria-labelledby="outcome" hidden><div class="pass">
+    <div class="passLine"><span class="eyebrow" id="resultCourse"></span><span id="resultTime"></span></div>
+    <p id="starAward" aria-label="星數"></p><h2 id="outcome"></h2>
+    <p id="resultMetric"></p><p id="reason"></p><p id="nextStar"></p>
+    <button id="retry" type="button" class="action">再飛一次 <b aria-hidden="true">↻</b></button>
+    <button id="next" type="button" class="outline"></button>
+    <button id="backMap" type="button" class="link">回航線圖</button>
+  </div></section>
+</main>
+<script src="courses.js"></script>
+<script src="engine.js"></script>
+<script src="feedback.js"></script>
+<script src="scene.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
