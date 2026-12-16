@@ -486,7 +486,10 @@
     const here=run.wave(run.x);
     const wave=run.x<=here.valleyX?here:run.wave(here.end+.01);
     const at=project(wave.valleyX,run.wave(wave.valleyX).y);
-    if(run.result||wave.index>=run.course.waves.length)return {...at,visible:false,armed:false};
+    const striking=run.strikingDrum;
+    if(run.result||wave.index>=run.course.waves.length||(striking&&wave.index>striking.wave)){
+      return {...at,visible:false,armed:false};
+    }
     const key=run.course.keyWaves ? run.course.keyWaves.includes(wave.index) : wave.kick>0;
     const color=key?'#ff8c63':'#f2c557';
     const showSlope=key||run.course.id===1&&here.index<2;
@@ -586,6 +589,27 @@
     ctx.fillStyle='rgba(188,241,227,.86)';ctx.fill();ctx.strokeStyle='#376f7a';ctx.lineWidth=1.4;ctx.stroke();
     line(ctx,[-19,-17,-10,-6,-3,0],'#fbffed',1);
     ctx.restore();
+  }
+
+  function school(ctx,tail,head,art,time) {
+    const headRX=tail.rx*head.scale,headRY=tail.ry*head.scale;
+    const tailRX=tail.rx*tail.scale,tailRY=tail.ry*tail.scale;
+    // The halo joins the two real contact centres. Each end retains its own
+    // perspective as the fish approach and the connecting swim lane opens.
+    ctx.save();ctx.beginPath();ctx.moveTo(head.x,head.y-headRY);ctx.lineTo(tail.x,tail.y-tailRY);
+    ctx.bezierCurveTo(tail.x+1.33*tailRX,tail.y-tailRY,tail.x+1.33*tailRX,tail.y+tailRY,tail.x,tail.y+tailRY);
+    ctx.lineTo(head.x,head.y+headRY);
+    ctx.bezierCurveTo(head.x-1.33*headRX,head.y+headRY,head.x-1.33*headRX,head.y-headRY,head.x,head.y-headRY);
+    ctx.closePath();ctx.fillStyle='rgba(255,239,155,.07)';ctx.fill();
+    ctx.lineWidth=2.4;ctx.strokeStyle='rgba(40,75,72,.36)';ctx.stroke();
+    ctx.setLineDash([5,6]);ctx.lineDashOffset=-time*12;
+    ctx.lineWidth=1.6;ctx.strokeStyle='#fff2b8';ctx.stroke();ctx.restore();
+    for(const [point,size] of [[tail,.76],[head,.90]]) {
+      ctx.save();ctx.translate(point.x,point.y);
+      ctx.scale(point.scale*size,point.scale*size);
+      fish(ctx,{x:0,y:0,wave:tail.wave},art,time);
+      ctx.restore();
+    }
   }
 
   function gate(ctx,target,waterY,race,time) {
@@ -859,6 +883,7 @@
       let boss=null,dive=null,drum=null;
       if(target) {
         const p=project(target.x,target.y),near=approaching(p,c);
+        const head=target.schoolSpan ? approaching(project(target.x-target.schoolSpan,target.y),c) : null;
         const q={...near,id:target.id,kind:target.kind,phase:target.phase,wave:target.wave,section:target.section,
           rx:Math.max(3,target.rx*c.sx),ry:Math.max(3,target.ry*c.sy)};
         q.visible=q.x+q.rx>0&&q.y+q.ry>0&&q.y-q.ry<h;
@@ -883,13 +908,15 @@
           q.x=drum.x;q.y=drum.faceY+q.ry*.35;q.faceY=drum.faceY;q.tilt=drum.tilt;
         }
         if(q.kind==='fish'||q.kind==='drum') {
-          const canDive=q.kind==='drum' || target.low;
-          const dx=p.x-bird.x,above=bird.y<(drum?drum.faceY:p.y)+6;
+          const canDive=q.kind==='drum' ? target.section>0 && run.lastLaunchWave===target.wave : target.low;
+          const mid=head ? project(target.x-target.schoolSpan/2,target.y) : p;
+          const dx=mid.x-bird.x,above=bird.y<(drum?drum.faceY:mid.y)+6;
           q.diveCue=Boolean(canDive && !run.onWater && run.flightFromLaunch && above &&
             dx>=-q.rx && dx<=Math.max(52,c.sx*run.vx*.82+q.rx*.45) && (q.phase==='open'||q.phase==='warning'));
-          if(q.diveCue)dive=q;
+          if(q.diveCue)dive=head ? {...q,x:(q.x+head.x)/2,y:(q.y+head.y)/2} : q;
         }
-        if(q.visible && !king) {
+        if(head)school(ctx,q,head,this.art,t);
+        if(q.visible && !king && !head) {
           // Translate into local coordinates so the entire flagstaff, quay,
           // school or port gate follows the same perspective as its target.
           ctx.save();ctx.translate(q.x,q.y);ctx.scale(near.scale,near.scale);

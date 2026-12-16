@@ -246,10 +246,23 @@
       this.hintText=text; this.hintUntil=this.realTime+seconds;
     }
     get hint() { return this.realTime<this.hintUntil?this.hintText:''; }
+    get strikingDrum() {
+      if(this.course.kind!=='boss')return null;
+      const target=this.targets.find(t=>t.active&&t.section===this.hits&&t.phase!=='reserve');
+      if(!target)return null;
+      if(this.armed===target.wave||(this.flightFromLaunch&&this.lastLaunchWave===target.wave))return target;
+      // The next ramp's marker would appear as soon as we pass the valley.
+      // A charged rider can still release here for this strike.
+      return this.onWater&&this.held&&this.powered===target.wave&&this.spent!==target.wave&&
+        this.x>=this.waves[target.wave].valleyX ? target : null;
+    }
 
     drumAdvice(target) {
       if(target.takeoffMiss)return target.takeoffMiss;
-      if(!target.rose)return '太低：下坡按住，在紅點放手起跳';
+      if(!target.rose){
+        if(target.foldedEarly)return target.section===0 ? '太早收翅：第一擊先張翅，小跳就能碰鼓' : '太早收翅：飛到鼓緣上方再按住';
+        return '太低：下坡按住，在紅點放手起跳';
+      }
       if(target.section===0)return this.lastGoodRelease>0 ? '太晚：在紅點放手，小跳就能敲第一鼓' : '太早：滑到紅點再放手敲鼓';
       if(!target.pressed || this.pressedAt>target.x+target.rx*.4)return '太晚：鳥爪到鼓邊時就按住';
       return '太早：飛到鼓面上方再收翅';
@@ -275,7 +288,12 @@
       if(this.skimming || this.racing)return;
       for(const target of this.targets){
         if(target.kind==='gate' || !target.active || target.phase!=='open' || target.section!==this.hits)continue;
-        const dx=this.x-target.x,dy=this.y-target.y;
+        // Both visible fish belong to one school. The front fish catches an
+        // early dive; the tail stays in place for a later descent.
+        const nearX=target.x-(target.schoolSpan||0);
+        const dx=this.x-clamp(this.x,nearX,target.x),dy=this.y-target.y;
+        if(target.kind==='drum'&&this.airPressed&&this.lastLaunchWave===target.wave&&
+           this.pressedAt<target.x-target.rx&&this.vy<0)target.foldedEarly=true;
         if(Math.abs(dx)>target.rx+this.vx*STEP)continue;
         if(target.kind==='drum') {
           const top=target.y-target.ry*.35;

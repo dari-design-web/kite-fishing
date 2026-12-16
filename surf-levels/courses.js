@@ -13,7 +13,8 @@
   function groups(kind, offsets, elevations, widths, depths) {
     return rampIndices.flatMap((wave,i)=>[false,true].map(backup=>({
       kind,wave:wave+Number(backup),section:i,backup,offset:offsets[i],
-      elevation:kind==='fish'&&i===1&&backup ? elevations[i]+80 : elevations[i]-(backup?10:0),rx:widths[i],ry:depths[i],low:kind==='fish'&&i===1&&!backup
+      elevation:kind==='fish'&&i===1&&backup ? elevations[i]+80 : elevations[i]-(backup?10:0),rx:widths[i],ry:depths[i],low:kind==='fish'&&i===1&&!backup,
+      schoolSpan:kind==='fish'&&i===1 ? 180 : 0
     })));
   }
   const courses=[
