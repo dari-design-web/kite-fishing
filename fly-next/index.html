@@ -1910,7 +1910,7 @@ function update(dt) {
   for (const f of foes.slice()) { if (f.hitT > 0) f.hitT -= dt; if (f.hp <= 0 && (f.blasted === undefined || f.blasted <= 0)) clearFoe(f, f.blasted !== undefined ? 'blast' : ''); }
   // 撞到小鳶、漂出畫面
   for (const f of foes.slice()) {
-    if (foes.indexOf(f) < 0 || ((f.hidden || f.ghost) && !f.gone)) continue;      // D112：藏起來的魔王（第 1 關裂成小團時）時間到要能真的離場，不然會卡住
+    if (foes.indexOf(f) < 0 || (f === boss && f.dying !== undefined) || ((f.hidden || f.ghost) && !f.gone)) continue;
     const dT = T[f.type], gap = (dT.solid ? Math.hypot(Math.max(Math.abs(kite.x - f.x) - f.w / 2, 0), Math.max(Math.abs(kite.y - f.y) - 11, 0)) : Math.hypot(f.x - kite.x, f.y - kite.y) - f.r) - K.r, touch = gap < 0 || !!f.crossedFlight;
     f.crossedFlight = false;
     if (!daily && !dT.rescue && !f.fill && !f.nmDone && f.hp > 0 && kite.hearts > 0 && !won) {
@@ -3216,8 +3216,12 @@ function weakPoints(f) {      // 目前打得到的弱點（相對魔王中心�
   return sc(weakPoints0(f));
 }
 function harborMiniDamage(f, shot) {
-  const aligned = Math.abs(kite.x - f.x) < 8 && Math.abs(shot.x - f.x) < 14;
-  return aligned ? 2.2 : 0.14;
+  const offset = Math.max(Math.abs(kite.x - f.x), Math.abs(shot.x - f.x) - 6);
+  const center = boss && t - boss.born >= 60 ? 26 : 8;
+  const edge = Math.max(0, offset - center);
+  if (edge <= 8) return 2.2 - 1.1 * edge / 8;
+  if (edge <= 18) return 1.1 - 0.6 * (edge - 8) / 10;
+  return Math.max(0.14, 0.5 - 0.036 * (edge - 18));
 }
 function weakPoints0(f) {
   if (RM()) {
@@ -3282,6 +3286,7 @@ function splitBlob(f) {      // 大垃圾團第 3 階段：裂成三小團分頭
 function miniCleared(o) {      // 打掉一小團；三團都打掉就過關（最後一團慢動作）
   const f = boss; if (!f) return; const left = foes.filter((m) => m.type === 'minib' && m !== o).length;
   if (left) { say('還剩 ' + left + ' 團！', o.x, o.y - 30, '#FFE08A', true); syncHp(f); return; }
+  kite.safe = Math.max(kite.safe, 1.2);
   f.finalHitAt = t; f.x = o.x; f.y = o.y; f.hidden = false; f.pools = {}; f.hp = 0.001; f.dying = 0.8; fragBurst(o.x, o.y); slowmo = 0.8; flash = Math.max(flash, 0.5); say('最後一擊！', o.x, o.y + 40, '#FFE08A', true);
 }
 
@@ -3308,9 +3313,24 @@ function updateBlob2(f, dt) {
   }
   // 第 3 階段：三小團左右晃，輪流先出紅色直條再衝下來
   f.x = W / 2; f.y = 130;
+  const lesson = harborLesson(), tired = lesson && t - f.born >= 60;
+  if (tired && !f.miniTired) {
+    f.miniTired = true;
+    banner('小團累了！快追！');
+  }
   for (const o of foes) if (o.type === 'minib') {
-    if (!o.dash) { const hx = W / 2 + (o.slot - 1) * 105 + (harborLesson() ? Math.sin(t * 1.7 + o.slot * 2) * 60 : Math.sin(t * 1.3 + o.slot * 2) * 30); o.x += (hx - o.x) * Math.min(1, 3 * dt); o.y += (150 + o.slot % 2 * 30 - o.y) * Math.min(1, 3 * dt); o.dashAcc -= bd; if (o.dashAcc <= 0 && !foes.some((m) => m.type === 'minib' && m.dash)) { o.dash = 'warn'; o.dashT = 0; o.dashX = o.x; beep(300, 0.2, 'square', 0.04); } }
-    else if (o.dash === 'warn') { o.dashT += dt; if (o.dashT >= BFX().dashWarn) { o.dash = 'down'; } }
+    if (tired) o.dash = '';
+    if (!o.dash) {
+      const sway = lesson ? Math.sin(t * 1.7 + o.slot * 2) * (tired ? 18 : 40) : Math.sin(t * 1.3 + o.slot * 2) * 30;
+      const hx = W / 2 + (o.slot - 1) * 105 + sway;
+      o.x += (hx - o.x) * Math.min(1, 3 * dt);
+      o.y += (150 + o.slot % 2 * 30 - o.y) * Math.min(1, 3 * dt);
+      o.dashAcc -= bd;
+      if (!tired && o.dashAcc <= 0 && !foes.some((m) => m.type === 'minib' && m.dash)) {
+        o.dash = 'warn'; o.dashT = 0; o.dashX = o.x; beep(300, 0.2, 'square', 0.04);
+      }
+    }
+    else if (o.dash === 'warn') { o.dashT += dt; if (o.dashT >= (lesson ? 1.2 : BFX().dashWarn)) o.dash = 'down'; }
     else if (o.dash === 'down') { o.y += BFX().dashSpeed * SPD() * dt; if (o.y >= 560) { o.dash = 'up'; shake = Math.max(shake, 0.2); } }
     else { o.y -= 240 * dt; if (o.y <= 160) { o.dash = ''; o.dashAcc = BFX().dashEvery; } }
   }
@@ -4817,11 +4837,11 @@ function showBossRecord(add, id) {
 function loadProgress() { try { const p = JSON.parse(localStorage.getItem(PKEY) || 'null'); if (p && p.unlocked) progress = Object.assign({ stars: {}, best: {} }, p); } catch (e) {} if (CONFIG.openAll || /[?&]all=1/.test(location.search)) progress.unlocked = Math.max(progress.unlocked, STAGES.length); }      // 測試期間四關都開放；網址加 ?all=1 也一樣
 function saveProgress() { try { localStorage.setItem(PKEY, JSON.stringify(progress)); } catch (e) {} }
 function learningThirdStar() {
-  return stats.hits <= 2 || Number.isFinite(stats.bossSeconds) && stats.bossSeconds <= 25 + 1e-8;
+  return stats.hits <= 2 || Number.isFinite(stats.bossSeconds) && stats.bossSeconds <= 35 + 1e-8;
 }
 function starLabels() {
   if (!learning) return ST().stars;
-  return [ST().stars[0], ST().stars[1], '受傷 ≤2 次或 25 秒內擊倒魔王'];
+  return [ST().stars[0], ST().stars[1], '受傷 ≤2 次或 35 秒內擊倒魔王'];
 }
 function starsOf() {
   const stage = ST();
