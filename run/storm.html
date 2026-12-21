@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#067ec8">
+<title>小鳶快跑｜基隆港追帽大作戰・蟹船長來襲</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="rush.css">
+<link rel="stylesheet" href="storm.css">
+</head>
+<body>
+<main id="game">
+  <canvas id="vista"></canvas>
+  <canvas id="track"></canvas>
+  <canvas id="scene" width="780" height="1688" aria-label="在基隆港追上海鷗，搶回黃色雨帽"></canvas>
+  <section id="home">
+    <div class="badgehat"></div>
+    <div class="brand">
+      <h1 aria-label="小鳶快跑"><span>小</span><span>鳶</span><span>快</span><span>跑</span></h1>
+      <div class="ribbon">追帽大作戰・蟹船長來襲</div>
+    </div>
+    <div class="actions">
+      <button class="primary" id="start" disabled>準備中 <i class="go"></i></button>
+      <button class="secondary" id="how">怎麼玩？</button>
+    </div>
+  </section>
+  <div id="hud" hidden>
+    <div id="time"><i class="clock"></i><span id="seconds">0</span><small>分</small></div>
+    <div id="hearts" aria-label="剩餘體力"></div>
+    <div id="progress"><div id="fill"></div><i id="rival"></i></div>
+    <div id="speed"><strong>63</strong> km/h</div>
+    <div id="sector"></div><div id="chain"></div><div id="feedback"></div>
+    <div id="instructions"><div id="prompt"></div>
+      <div id="energy"><b id="mode">覺醒</b><span><i></i></span></div>
+    </div>
+  </div>
+  <div id="tools">
+    <button id="sound" class="round" aria-label="切換音效" aria-pressed="true"><i></i></button>
+    <button id="pause" class="round" aria-label="暫停" hidden>Ⅱ</button>
+  </div>
+  <div class="test">V4 試跑</div>
+  <section id="dialog" hidden>
+    <div class="sheet">
+      <div id="guide" hidden>
+        <h2>搶回小鳶的雨帽</h2>
+        <p>追上海鷗，從蟹船長手中搶回金羽帽！</p>
+        <dl>
+          <dt>← →</dt><dd>拖動閃避，集三個金環補一心</dd>
+          <dt>↑ ↓</dt><dd>上滑短飛，下滑俯衝震碎貨物</dd>
+          <dt>↗</dt><dd>貼牆跑，箭頭亮時滑回中間橫掃</dd>
+          <dt>點</dt><dd>點按射風刃，等金色砲彈再點按反擊</dd>
+        </dl>
+        <p class="minor">紅色連點會失去反擊機會。<br>反擊三次打倒蟹船長，回中間接帽。<br>電腦用方向鍵移動、空白鍵攻擊。</p>
+      </div>
+      <div id="result" hidden>
+        <div id="portrait"><img id="face" alt=""></div>
+        <h2 id="headline"></h2>
+        <div id="stars"></div>
+        <p id="summary"></p>
+        <p id="reason"></p>
+        <div id="best"></div>
+      </div>
+      <h2 id="paused" hidden>休息一下</h2>
+      <button class="primary" id="action">繼續跑</button>
+      <div class="choices"><button class="secondary" id="practice" hidden>練習打王</button><button class="secondary" id="back">回到首頁</button></div>
+    </div>
+  </section>
+</main>
+<script src="tide.js"></script>
+<script src="lantern.js"></script>
+<script src="storm.js"></script>
+</body>
+</html>
