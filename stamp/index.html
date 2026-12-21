@@ -140,6 +140,40 @@ summary{font-weight:700;font-size:14px;cursor:pointer}
 .tp .sim{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:340px}.tp .sim button{font:inherit;font-size:12.5px;border:1.5px solid #C9A27A;background:#fff;border-radius:999px;padding:4px 10px;color:#6D5A48}
 .tp .x{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:14px;font-size:15px;border:0;background:none;color:#6D5A48;padding:8px}
 .tp svg{width:64px;height:64px}
+/* v3.0：實體感應章蓋章畫面（.sp）與登錄工具 */
+.sp{position:fixed;inset:0;z-index:26;background:radial-gradient(circle at 50% 46%,#FFF8EC,#F1E2C8 70%,#E6D2B0);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overflow:hidden}
+.sp .x{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));left:10px;font:inherit;font-size:15px;border:0;background:none;color:#6D5A48;padding:10px}
+.sp .no{display:inline-block;font-size:13px;font-weight:700;color:#fff;background:var(--c);border-radius:999px;padding:3px 12px}
+.sp h3{margin:6px 0 0;font-size:21px;color:#3E2B1D}.sp p{margin:0;font-size:14px;line-height:1.6;color:#6D5A48;max-width:320px}
+.sp .pad{position:relative;width:min(74vw,280px);aspect-ratio:1;border-radius:28px;border:3px dashed var(--c);background:rgba(255,255,255,.55);display:flex;align-items:center;justify-content:center;transition:transform .12s,background .12s}
+.sp .pad.on{transform:scale(.97);background:rgba(255,255,255,.9)}
+.sp .ghost{position:relative;width:140px;height:140px;border-radius:22px;border:2px solid var(--c);opacity:.45;animation:spGhost 1.6s ease-in-out infinite}
+.sp .ghost i{position:absolute;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;background:var(--c)}
+.sp .padTxt{position:absolute;bottom:12px;left:0;right:0;font-size:14px;font-weight:700;color:var(--c)}
+.sp .msg{min-height:44px;font-weight:700;color:#3E2B1D}
+.sp .lnk{font:inherit;font-size:13.5px;border:0;background:none;color:#2F7F86;text-decoration:underline;padding:8px}
+.sp .dev{font-size:11px;line-height:1.45;color:#6D5A48;background:rgba(255,255,255,.75);border-radius:8px;padding:6px 8px;max-width:340px;text-align:left;word-break:break-all;white-space:pre-wrap}
+.sp .simb{font:inherit;font-size:12.5px;border:1.5px solid #C9A27A;background:#fff;border-radius:999px;padding:4px 12px;color:#6D5A48}
+.sp .tdot{position:fixed;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:var(--c);opacity:.5;pointer-events:none}
+.sp.hit{animation:spShake .34s}
+.sp .flash{position:fixed;inset:0;background:#fff;pointer-events:none;animation:spFlash .45s forwards}
+.sp .fx{position:fixed;width:0;height:0;pointer-events:none;z-index:2}
+.sp .fx .mk{position:absolute;left:-85px;top:-85px;width:170px;height:170px;animation:spSlam .42s cubic-bezier(.2,1.6,.4,1) forwards;transform:rotate(var(--rot))}
+.sp .fx .mk .stampv{position:absolute;inset:0;width:100%;height:100%}.sp .fx .mk img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 4px 8px rgba(62,43,29,.25))}
+.sp .fx .rg{position:absolute;left:-90px;top:-90px;width:180px;height:180px;border-radius:50%;border:6px solid var(--c);opacity:0;animation:spRing .7s ease-out forwards}
+.sp .fx .rg.b{animation-delay:.14s;border-width:3px}
+.sp .fx .sd{position:absolute;left:-7px;top:-7px;width:14px;height:14px;border-radius:50%;background:var(--c);opacity:0;animation:spSplat .6s ease-out forwards}
+.sp .okTxt{position:fixed;left:0;right:0;top:16%;font-size:34px;font-weight:900;color:var(--c);text-shadow:0 2px 0 #fff,0 0 14px #fff;pointer-events:none;animation:spPop .5s cubic-bezier(.2,1.7,.4,1) both;z-index:3}
+.sp.fin .pad,.sp.fin .msg,.sp.fin .lnk,.sp.fin .top,.sp.fin .dev,.sp.fin .simb,.sp.fin .x{opacity:.0;transition:opacity .2s}
+@keyframes spGhost{50%{transform:scale(.94);opacity:.7}}
+@keyframes spShake{0%,100%{transform:none}20%{transform:translate(0,7px)}45%{transform:translate(-4px,-3px)}70%{transform:translate(3px,2px)}}
+@keyframes spFlash{0%{opacity:.85}100%{opacity:0}}
+@keyframes spSlam{0%{transform:scale(2.6) rotate(calc(var(--rot) - 18deg));opacity:0}60%{opacity:1}100%{transform:scale(1) rotate(var(--rot));opacity:1}}
+@keyframes spRing{0%{transform:scale(.6);opacity:.9}100%{transform:scale(2.6);opacity:0}}
+@keyframes spSplat{0%{transform:translate(0,0) scale(1);opacity:.95}100%{transform:translate(var(--dx),var(--dy)) scale(.3);opacity:0}}
+@keyframes spPop{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}
+@media (prefers-reduced-motion:reduce){.sp.hit,.sp .ghost{animation:none}.sp .fx .sd,.sp .fx .rg,.sp .flash{display:none}}
+
 .ov{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:rgba(20,30,36,.72);padding:18px}
 .ov[hidden]{display:none}
 .sheet{width:100%;max-width:400px;max-height:92vh;overflow:auto;background:var(--card);border-radius:22px;padding:20px 18px 18px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.4);animation:sheetin .35s cubic-bezier(.2,1.3,.5,1) both}
@@ -489,7 +523,7 @@ const SND_ICON = (() => {
 /* BGM-END */
 </script>
 <script>
-const CFG = { version: '2.9', showRec: false, key: 'kiteStamp1', rare: { gold: 0.1, rainbow: 0.02 }, nightFrom: 18, nightTo: 22 };      // v0.12：夜間 18:00–22:00（Dari 10/13 16:58，22:00 後閉店）；稀有機率仍是建議
+const CFG = { version: '3.0', showRec: false, key: 'kiteStamp1', rare: { gold: 0.1, rainbow: 0.02 }, nightFrom: 18, nightTo: 22 };      // v0.12：夜間 18:00–22:00（Dari 10/13 16:58，22:00 後閉店）；稀有機率仍是建議
 const FRAMES = [[53.3333, 40.4444], [25.0463, 46.1481], [18.9352, 75.4815], [44.4907, 86.7407], [75.9722, 77.4815], [80.5093, 56.037]], FRAME_R = 10.37;      // v0.8：G-50 港區小地圖六圈中心（%）；章容器 224px＝寬 20.74%（ChatGPT 地圖位置 JSON）
 const ROUTE = [[1, 2, [[[462.8, 559.4], [449.0, 561.0], [429.0, 568.0], [410.0, 578.0], [378.3, 588.2]]]], [2, 3, [[[330.7, 717.1], [339.0, 730.0], [337.8, 734.0]], [[294.0, 784.0], [285.0, 790.0], [301.0, 820.0], [313.0, 859.0], [313.0, 902.0], [299.0, 934.0], [287.3, 944.5]]]], [3, 4, [[[290.9, 1089.4], [315.0, 1109.0], [339.0, 1130.0], [360.0, 1145.0], [372.6, 1147.7]]]], [4, 5, [[[590.5, 1181.6], [615.0, 1184.0], [638.0, 1178.0], [662.0, 1171.0], [688.0, 1157.0], [709.0, 1138.0], [736.5, 1115.3]]]], [5, 6, [[[750.1, 963.3], [721.0, 929.0], [730.0, 903.0], [740.0, 879.0], [752.0, 857.0], [786.2, 827.8]]]], [6, 1, [[[797.0, 674.6], [784.0, 660.0], [760.0, 636.0], [742.0, 613.0], [718.0, 591.0], [700.0, 579.0], [686.0, 575.3]]]]];      // 每段 [起站, 終站, 可見路段（原圖像素）]；稱號帶的斷口不補線
 /* 6 個蓋章點（實際位置待 Dari 現勘）。color：每站主色（工作單 18）；title：蓋到就拿到的稱號（建議）；riddle：還沒去時的提示 */
@@ -624,7 +658,7 @@ function render() {
       : '<span class="q">？</span><small>' + s.riddle + '</small>';
     return '<button class="' + cls + '" type="button" data-id="' + s.id + '" style="left:' + x + '%;top:' + y + '%;width:' + d + '%;aspect-ratio:1;--c:' + s.color + '" aria-label="' + (done ? s.name + '章，稱號' + s.title : '第 ' + s.id + ' 點，還沒蓋：' + s.riddle) + '">' + inner + '</button>';
   }).join('');
-  $('grid').querySelectorAll('.pcell').forEach((b) => (b.onclick = () => { const s = SPOTS.find((x) => x.id === +b.dataset.id); if (P.spots[s.id]) showStory(s, false, []); else hintSheet(s); }));
+  $('grid').querySelectorAll('.pcell').forEach((b) => (b.onclick = () => { const s = SPOTS.find((x) => x.id === +b.dataset.id); if (P.spots[s.id] && (P.days[s.id] || []).includes(today())) showStory(s, false, []); else openStampPad(s); }));      // v3.0：點站就開蓋章畫面（今天蓋過的直接看章）
   $('route').innerHTML = routeSVG();
   /* D361：全景橫幅（剛蓋到的那段刷一道光；蓋章卡或集滿卡還開著時先不刷） */
   { const X = [0, 387, 762, 1082, 1432, 1800, 2172], all = n() === 6, pz = $('pano'), nl = justId && (!$('ov').hidden || (n() === 6 && !P.rewarded));
@@ -642,7 +676,7 @@ function render() {
   /* v0.22（C-167）：走到一半（3 站）和只差一站（5 站）時，進度文字加一句打氣（只差一站時進度條會一閃一閃）（文字是建議） */
   $('prog').classList.toggle('almost', n() === 5);
   const nx = nextSpot();
-  $('progTxt').innerHTML = n() === 6 ? '<b>6 站都蓋好了！</b>同一站不同天再來蓋，章會升級成銀框、金框。' : '<b>' + n() + ' / 6 站</b>' + ({ 3: ' 🎉 走一半了！', 5: ' 🔥 只差最後一站！' }[n()] || '') + '・下一站可以去：' + nx.riddle + '（找現場的 QR 立牌，不用照順序）';
+  $('progTxt').innerHTML = n() === 6 ? '<b>6 站都蓋好了！</b>同一站不同天再來蓋，章會升級成銀框、金框。' : '<b>' + n() + ' / 6 站</b>' + ({ 3: ' 🎉 走一半了！', 5: ' 🔥 只差最後一站！' }[n()] || '') + '・下一站可以去：' + nx.riddle + '（點地圖上的站，用現場的印章蓋；也可以掃 QR 立牌，不用照順序）';
   if (nx) { const c = $('grid').querySelector('.pcell[data-id="' + nx.id + '"]'); if (c) c.classList.add('next'); }
   { let fr = {}; try { fr = JSON.parse(localStorage.getItem('kiteFriends1') || '{}') || {}; } catch (e) {} const pl = $('palLink');
     /* v1.0（D83）：港口朋友併進護照——每站住一位朋友，蓋到那站就見到牠；這裡是朋友相簿，點見過的朋友可以再聽一次 */
@@ -664,11 +698,11 @@ function rollVar() {
   const h = new Date().getHours(), night = h >= CFG.nightFrom && h < CFG.nightTo, r = Math.random();
   return r < CFG.rare.rainbow ? 'rainbow' : r < CFG.rare.rainbow + CFG.rare.gold ? 'gold' : night ? 'night' : '';
 }
-function scan(id) {
+function scan(id, opt) {      // v3.0：opt.fx(款式, 接下來)＝實體章蓋章畫面自己演特效，演完再接結果
   const s = SPOTS.find((x) => x.id === id); if (!s) return;
   try { const fr = JSON.parse(localStorage.getItem('kiteFriends1') || '{}') || {}; if (!fr[PAL_OF[id]]) { fr[PAL_OF[id]] = Date.now(); localStorage.setItem('kiteFriends1', JSON.stringify(fr)); } } catch (e) {}      // v1.0：蓋到這站＝見過住在這站的朋友
   const first = !P.spots[s.id], d = today(), days = P.days[s.id] || [], newDay = !first && !days.includes(d);
-  if (!first && !newDay) { againSheet(s); return; }      // v1.3（G-61）：同一天重掃同一站，直接告訴你章已經在護照裡，不再重看整段
+  if (!first && !newDay) { if (opt && opt.fx) opt.fx(P.var[s.id] || '', () => againSheet(s)); else againSheet(s); return; }      // v1.3（G-61）：同一天重掃同一站，直接告訴你章已經在護照裡，不再重看整段
   const v = rollVar(); forceVar = '';
   /* v0.6：掃到就先存進度，蓋章動畫中途離開也不會掉章（ChatGPT G-50 意見） */
   if (first) { P.spots[s.id] = Date.now(); P.order.push(s.id); justId = s.id; }
@@ -678,6 +712,7 @@ function scan(id) {
   if (secretOk()) P.secret = P.secret || Date.now();
   const fresh = syncTitles(); saveOk = save();
   const toStory = () => showStory(s, true, fresh, first ? '' : '同一站不同天再蓋，章升級到 Lv' + lvOf(s.id) + '！', P.var[s.id]);
+  if (opt && opt.fx) { opt.fx(nv || v, toStory); return; }
   if (P.fast && n() > 1) { sfx('stamp'); if (nv === 'gold' || nv === 'rainbow') setTimeout(() => sfx('chime'), 250); toStory(); return; }      // v0.9：選過「直接看結果」就記住，之後直接看結果（第一章仍有完整演出）
   pressSheet(s, nv || v, () => showStory(s, true, fresh, first ? '' : '同一站不同天再蓋，章升級到 Lv' + lvOf(s.id) + '！', P.var[s.id]));
 }
@@ -847,15 +882,107 @@ function openTouchPad() {
   ['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach((k) => w.addEventListener(k, onT, { passive: false }));
 }
 window.__touchStamp = { triSig, matchTri, STAMP_TRI, open: openTouchPad };
+/* ===== v3.0（Dari 12/21）：實體感應章打卡 =====
+   Dari 買的感應章：章面 2.2×2.2 公分，底部 4 個導電點（正方形的三個角＋正中央）。章壓在螢幕上，網頁會讀到 4 個觸控點；
+   用「兩兩距離除以最長那一段」的比例認章（不受手機螢幕大小和章的方向影響），再用最長那一段的長度擋掉手指亂按。
+   現在六站都先用同一顆章（SPOT_STAMP 全部是 'A'）；之後每站訂做不同點位的章，在 STAMP_PATS 加一組、SPOT_STAMP 改對應就好。
+   內建數字是照 Dari 的照片估的（斜邊約 1.8 公分）；實機若對不上，用測試工具「登錄感應章」蓋三次，這支手機就會記住實際讀到的排法。 */
+const STAMP_PATS = { A: { n: 4, sig: [0.5, 0.5, 0.5, 0.707, 0.707, 1], min: 60, max: 190 } };      // sig：6 段距離由短到長÷最長；min/max：最長那段的 CSS px 範圍
+const SPOT_STAMP = { 1: 'A', 2: 'A', 3: 'A', 4: 'A', 5: 'A', 6: 'A' };
+const STAMP_TOL = 0.10, LEARN_KEY = 'kiteStampPat1';
+function ptsSig(pts) { const d = []; for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) d.push(Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y)); d.sort((a, b) => a - b); const L = d[d.length - 1] || 1; return { sig: d.map((x) => x / L), size: L }; }
+function sigErr(a, b) { if (a.length !== b.length) return 9; let e = 0; for (let i = 0; i < a.length; i++) e += (a[i] - b[i]) * (a[i] - b[i]); return Math.sqrt(e / a.length); }
+function subsets(arr, k) { const out = []; (function go(st, cur) { if (cur.length === k) { out.push(cur.slice()); return; } for (let i = st; i < arr.length; i++) { cur.push(arr[i]); go(i + 1, cur); cur.pop(); } })(0, []); return out; }
+function stampCands(key) { const c = []; if (STAMP_PATS[key]) c.push(Object.assign({ src: '內建' }, STAMP_PATS[key])); const L = readJ(LEARN_KEY); if (L && L[key] && L[key].sig) c.push({ src: '登錄', n: L[key].n, sig: L[key].sig, min: L[key].size * 0.7, max: L[key].size * 1.3 }); return c; }
+function matchStamp(pts, key) {      // 回傳最接近的一組；ok＝比例與大小都對
+  let best = { ok: false, err: 9, size: 0, n: pts.length, src: '' }; pts = pts.slice(0, 6);
+  stampCands(key).forEach((c) => { if (pts.length < c.n) return; subsets(pts, c.n).forEach((sub) => { const g = ptsSig(sub), e = sigErr(g.sig, c.sig), ok = e <= STAMP_TOL && g.size >= c.min && g.size <= c.max;
+    if ((ok && !best.ok) || (ok === best.ok && e < best.err)) best = { ok, err: e, size: g.size, n: c.n, src: c.src, sub }; }); });
+  return best;
+}
+function touchPts(e) { return [...e.touches].map((t) => ({ x: t.clientX, y: t.clientY })); }
+function openStampPad(s) {
+  const own = !!P.spots[s.id], key = SPOT_STAMP[s.id], w = document.createElement('div'); w.className = 'sp'; w.style.setProperty('--c', s.color);
+  w.innerHTML = '<button class="x" type="button">‹ 返回</button><div class="top"><span class="no">第 ' + s.id + ' 站</span><h3>' + (own ? s.name + '章・再蓋一次' : s.riddle) + '</h3><p>' + (own ? '換一天再蓋，章會升級。' : '找到這一站的小鳶印章，') + '把印章<b>平平地蓋在框框裡</b>，手要握住印章。</p></div>' +
+    '<div class="pad" id="spPad"><span class="ghost"><i style="left:24%;top:24%"></i><i style="left:76%;top:24%"></i><i style="left:50%;top:50%"></i><i style="left:24%;top:76%"></i></span><span class="padTxt">印章蓋這裡</span></div>' +
+    '<p class="msg" id="spMsg">等你蓋章…</p>' + (own ? '<button class="lnk" type="button" id="spSee">看看這個章</button>' : '') +
+    (DEV ? '<div class="dev" id="spDev">測試資訊：還沒讀到觸控點</div><button class="simb" type="button" id="spSim">模擬蓋章（測試用）</button>' : '');
+  document.body.appendChild(w);
+  const pad = w.querySelector('#spPad'), msg = w.querySelector('#spMsg'), dev = w.querySelector('#spDev'); let done = false, dots = [], best = null, maxN = 0, miss = 0;
+  const close = () => { w.remove(); };
+  const clearDots = () => { dots.forEach((d) => d.remove()); dots = []; };
+  const diag = (pts, m) => { const g = ptsSig(pts); window.__stampDiag = { n: pts.length, size: Math.round(g.size), sig: g.sig.map((x) => +x.toFixed(3)), err: +m.err.toFixed(3), ok: m.ok, src: m.src, dpr: window.devicePixelRatio, vw: innerWidth };
+    if (dev) dev.textContent = '測試資訊｜點數 ' + pts.length + '｜最長 ' + Math.round(g.size) + 'px｜誤差 ' + m.err.toFixed(3) + (m.ok ? ' ✓' + m.src : ' ✗') + '\n比例 ' + g.sig.map((x) => x.toFixed(2)).join(' ') + '\n螢幕寬 ' + innerWidth + '｜倍率 ' + window.devicePixelRatio; };
+  const hit = (cx, cy) => {
+    if (done) return; done = true; clearDots(); cx = Math.max(100, Math.min(innerWidth - 100, cx)); cy = Math.max(120, Math.min(innerHeight - 120, cy));
+    scan(s.id, { fx: (v, next) => {
+      w.classList.add('hit', 'fin'); try { navigator.vibrate && navigator.vibrate([45, 30, 70]); } catch (e) {} sfx('stamp'); setTimeout(() => sfx('chime'), 260);
+      const fl = document.createElement('div'); fl.className = 'flash'; w.appendChild(fl);
+      const fx = document.createElement('div'); fx.className = 'fx'; fx.style.left = cx + 'px'; fx.style.top = cy + 'px'; fx.style.setProperty('--rot', (Math.random() * 20 - 10).toFixed(1) + 'deg');
+      let h = '<span class="rg"></span><span class="rg b"></span>'; for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2 + Math.random() * 0.3, r = 90 + Math.random() * 70; h += '<i class="sd" style="--dx:' + (Math.cos(a) * r).toFixed(0) + 'px;--dy:' + (Math.sin(a) * r).toFixed(0) + 'px;animation-delay:' + (Math.random() * 0.08).toFixed(2) + 's;width:' + (8 + Math.random() * 10).toFixed(0) + 'px;height:' + (8 + Math.random() * 10).toFixed(0) + 'px"></i>'; }
+      fx.innerHTML = h + '<span class="mk">' + stampV(s, v) + '</span>'; w.appendChild(fx);
+      const ok = document.createElement('div'); ok.className = 'okTxt'; ok.textContent = v ? '蓋出「' + VAR_NAME[v] + '」章！' : '打卡成功！'; w.appendChild(ok);
+      if (!REDUCE) setTimeout(confetti, 280);
+      setTimeout(() => { close(); next(); }, REDUCE ? 700 : 1700);
+    } });
+  };
+  w.querySelector('.x').onclick = close;
+  if (own) w.querySelector('#spSee').onclick = () => { close(); showStory(s, false, []); };
+  if (DEV) w.querySelector('#spSim').onclick = () => { const r = pad.getBoundingClientRect(); hit(r.left + r.width / 2, r.top + r.height / 2); };
+  const onT = (e) => {
+    if (e.target.closest && e.target.closest('button') && e.touches.length <= 1) return;      // 讓返回、連結按鈕照常可點
+    e.preventDefault(); if (done) return; clearDots();
+    const pts = touchPts(e); pts.forEach((t) => { const d = document.createElement('i'); d.className = 'tdot'; d.style.left = t.x + 'px'; d.style.top = t.y + 'px'; w.appendChild(d); dots.push(d); });
+    pad.classList.toggle('on', pts.length >= 3);
+    if (pts.length >= 3) { const m = matchStamp(pts, key); if (pts.length >= maxN) { maxN = pts.length; best = { pts, m }; diag(pts, m); }      // 抬起來時點會一個一個少，測試資訊只留點數最多的那一刻
+      if (m.ok) { const c = m.sub.reduce((a, q) => ({ x: a.x + q.x / m.sub.length, y: a.y + q.y / m.sub.length }), { x: 0, y: 0 }); hit(c.x, c.y); return; }
+      msg.textContent = '感應中…'; }
+    else if (pts.length > maxN) maxN = pts.length;
+    if (!pts.length) {      // 全部抬起來還沒成功：說明讀到什麼
+      miss++; const tip = miss >= 3 ? '（也可以掃這一站的 QR 立牌）' : '';
+      msg.textContent = maxN <= 2 ? '要用現場的印章蓋喔，手指按不算～' + tip : maxN === 3 ? '只讀到 3 個點。把印章壓平、握住印章再蓋一次' + tip : '讀到了，但不像這一站的章，抬起來再蓋一次' + tip;
+      maxN = 0; best = null; }
+  };
+  ['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach((k) => w.addEventListener(k, onT, { passive: false }));
+}
+/* 測試工具：登錄感應章。用實體章蓋三次，把這支手機實際讀到的點位排法記下來（只存在這支手機），之後蓋章畫面內建排法或登錄排法對得上都算。 */
+function openStampLearn() {
+  const w = document.createElement('div'); w.className = 'sp'; w.style.setProperty('--c', '#C9473A'); const caps = [];
+  w.innerHTML = '<button class="x" type="button">‹ 關閉</button><div class="top"><span class="no">測試工具</span><h3>登錄感應章</h3><p>把印章蓋在框框裡再拿起來，<b>連續 3 次</b>。完成後請把下面的數字截圖傳給 Claude。</p></div><div class="pad" id="spPad"><span class="padTxt">印章蓋這裡（0 / 3）</span></div><p class="msg" id="spMsg">等你蓋第 1 次…</p><div class="dev" id="spDev">還沒有資料</div><button class="simb" type="button" id="spClr">清除這支手機的登錄</button>';
+  document.body.appendChild(w);
+  const msg = w.querySelector('#spMsg'), dev = w.querySelector('#spDev'), txt = w.querySelector('.padTxt'); let cur = null, dots = [];
+  const show = () => { const L = readJ(LEARN_KEY); dev.textContent = (caps.length ? caps.map((c, i) => '第' + (i + 1) + '次｜點數 ' + c.n + '｜最長 ' + Math.round(c.size) + 'px｜比例 ' + c.sig.map((x) => x.toFixed(2)).join(' ')).join('\n') + '\n' : '') + (L && L.A ? '已登錄｜點數 ' + L.A.n + '｜最長 ' + Math.round(L.A.size) + 'px｜比例 ' + L.A.sig.map((x) => x.toFixed(3)).join(' ') + '\n' : '這支手機還沒有登錄\n') + '螢幕寬 ' + innerWidth + '｜倍率 ' + window.devicePixelRatio; };
+  show(); w.querySelector('.x').onclick = () => w.remove();
+  w.querySelector('#spClr').onclick = () => { try { localStorage.removeItem(LEARN_KEY); } catch (e) {} caps.length = 0; txt.textContent = '印章蓋這裡（0 / 3）'; msg.textContent = '已清除，等你蓋第 1 次…'; show(); };
+  const onT = (e) => {
+    if (e.target.closest && e.target.closest('button') && e.touches.length <= 1) return;
+    e.preventDefault(); dots.forEach((d) => d.remove()); dots = [];
+    const pts = touchPts(e); pts.forEach((t) => { const d = document.createElement('i'); d.className = 'tdot'; d.style.left = t.x + 'px'; d.style.top = t.y + 'px'; w.appendChild(d); dots.push(d); });
+    if (pts.length >= 3 && (!cur || pts.length >= cur.length)) cur = pts.slice(0, 6);
+    if (pts.length) { msg.textContent = '讀到 ' + pts.length + ' 個點…'; return; }
+    if (!cur) { msg.textContent = '點數不夠（要 3 個以上），再蓋一次'; return; }
+    const g = ptsSig(cur), c = { n: cur.length, sig: g.sig, size: g.size }; cur = null;
+    if (caps.length && (caps[0].n !== c.n || sigErr(caps[0].sig, c.sig) > 0.08)) { caps.length = 0; msg.textContent = '這次讀到的跟前面不一樣，從第 1 次重來'; txt.textContent = '印章蓋這裡（0 / 3）'; show(); return; }
+    caps.push(c); txt.textContent = '印章蓋這裡（' + caps.length + ' / 3）'; sfx('pop');
+    if (caps.length < 3) { msg.textContent = '好，再蓋第 ' + (caps.length + 1) + ' 次'; show(); return; }
+    const avg = { n: c.n, sig: c.sig.map((_, i) => (caps[0].sig[i] + caps[1].sig[i] + caps[2].sig[i]) / 3), size: (caps[0].size + caps[1].size + caps[2].size) / 3, at: Date.now() };
+    let ok = true; try { localStorage.setItem(LEARN_KEY, JSON.stringify({ A: avg })); } catch (x) { ok = false; }
+    msg.textContent = ok ? '登錄好了！回護照點任一站試蓋。請把這頁截圖給 Claude' : '這支手機存不了資料'; caps.length = 0; show();
+  };
+  ['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach((k) => w.addEventListener(k, onT, { passive: false }));
+}
+window.__stampTouch = { STAMP_PATS, SPOT_STAMP, ptsSig, sigErr, matchStamp, open: openStampPad, learn: openStampLearn };
+
 /* ===== 測試工具 ===== */
 function FL0() { return /[?&]from=line/.test(location.search); }
 function renderTools() {
   $('tools').innerHTML = SPOTS.map((s) => '<button type="button" data-s="' + s.id + '">掃第 ' + s.id + ' 點</button>').join('') +
     ['gold', 'rainbow', 'night'].map((v) => '<button type="button" data-f="' + v + '" aria-pressed="' + (forceVar === v) + '">下次蓋' + VAR_NAME[v] + '</button>').join('') +
-    '<button type="button" data-s="touch">感應印章（三指模擬）</button><button type="button" data-s="day">模擬隔天（可再蓋）</button><button type="button" data-s="all">全部蓋好</button><button type="button" data-s="clear">清除紀錄</button>';
+    '<button type="button" data-s="learn">登錄感應章（實體章）</button><button type="button" data-s="touch">感應印章（三指模擬）</button><button type="button" data-s="day">模擬隔天（可再蓋）</button><button type="button" data-s="all">全部蓋好</button><button type="button" data-s="clear">清除紀錄</button>';
   $('tools').querySelectorAll('button').forEach((b) => (b.onclick = () => {
     if (b.dataset.f) { forceVar = forceVar === b.dataset.f ? '' : b.dataset.f; renderTools(); return; }
     const v = b.dataset.s;
+    if (v === 'learn') { openStampLearn(); return; }
     if (v === 'touch') { openTouchPad(); return; }
     if (v === 'clear') { P = blank(); save(); render(); return; }
     if (v === 'day') { for (const id in P.days) P.days[id] = P.days[id].map((x) => x === today() ? 'old-' + Math.random() : x); save(); render(); return; }
