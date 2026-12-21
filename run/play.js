@@ -7,10 +7,10 @@
   let game, screen = 'home', elapsed = 0, last = 0, end = 0, raf = 0;
   let messageTime = 0, audio, finger;
   const sound = byId('sound');
-  const recordKey = 'kite-run-harbor-01';
+  const recordKey = 'kite-run-harbor-rush-02';
   const energyBar = byId('energy').querySelector('i');
   const effects = {
-    step:[370], fly:[392,622,880], land:[170], ready:[720], wall:[190,242],
+    boost:[494,659,830,987], splash:[270,340,490], step:[370], fly:[392,622,880], land:[170], ready:[720], wall:[190,242],
     clean:[659,880], cut:[523,784], kick:[493,659,987,1318],
     miss:[212,122], won:[523,659,784,1047,1318], lost:[392,330,247]
   };
@@ -18,6 +18,28 @@
     if (!window.AudioContext || sound.getAttribute('aria-pressed') === 'false') return;
     audio ??= new AudioContext();
     if (audio.state==='suspended') audio.resume().catch(()=>{});
+  }
+  // Swipes and take-offs get short filtered wind tails. Generate the noise buffer once.
+  let noise;
+  function whoosh(name) {
+    if(!noise) {
+      noise=audio.createBuffer(1,Math.floor(audio.sampleRate*.62),audio.sampleRate);
+      const data=noise.getChannelData(0);
+      for(let n=0;n<data.length;n++) data[n]=Math.random()*2-1;
+    }
+    const source=audio.createBufferSource(), filter=audio.createBiquadFilter();
+    const volume=audio.createGain(), at=audio.currentTime;
+    source.buffer=noise;
+    const duration=name==='step'?.12:name==='boost'?.56:.32;
+    filter.type='bandpass';
+    filter.frequency.setValueAtTime(name==='splash'?3300:1400,at);
+    filter.frequency.exponentialRampToValueAtTime(230,at+duration);
+    volume.gain.setValueAtTime(0,at);
+    volume.gain.linearRampToValueAtTime(name==='step'?.1:.38,at+.025);
+    volume.gain.exponentialRampToValueAtTime(.0001,at+duration);
+    source.connect(filter).connect(volume).connect(audio.destination);
+    source.start(at);
+    source.stop(at+duration);
   }
   function effect(name, text) {
     if (text) {
@@ -30,8 +52,9 @@
       }
     }
     if (sound.getAttribute('aria-pressed')==='false' || !audio) return;
+    if (['step','fly','boost','kick','splash','cut'].includes(name)) whoosh(name);
     (effects[name]||[]).forEach((note,i)=>{
-      const at=audio.currentTime+i*(name==='wall'?.21:.085);
+      const at=audio.currentTime+i*(name==='wall'?.15:.068);
       const osc=audio.createOscillator(), volume=audio.createGain();
       osc.frequency.value=note;
       osc.type=name==='miss'?'triangle':'sine';
@@ -69,13 +92,14 @@
     } catch { /* Storage is optional in embedded browsers. */ }
     byId('face').src=won?'../travel/assets/kite_hello.png':'../games/pounce/assets/kite_hurt.webp';
     byId('portrait').className=s.outcome;
-    byId('headline').textContent=won?'搶回雨帽了！':'海鷗飛上船了';
+    byId('headline').textContent=won?'搶回雨帽了！':s.hits>=3?'小鳶摔了個跟斗':'海鷗溜走了！';
     byId('stars').textContent=won?'★'.repeat(stars)+'☆'.repeat(3-stars):'';
-    byId('summary').textContent=s.t.toFixed(1)+' 秒　'+(s.short?'貨櫃捷徑':'碼頭外圈')+'　蹬牆 '+s.kicks+' 次';
+    byId('summary').textContent=s.t.toFixed(1)+' 秒　'+(s.short?'貨櫃捷徑':'碼頭外圈')+'　最高 '+s.peak+' 連閃';
     let reason;
     if (won) reason=stars===3?'抄近路、零碰撞、彎道全對！':!s.short?'第二面牆蹬出去，就能多一星！':'下一趟避開所有碰撞，兩個彎都切進去。';
-    else if (!s.late && s.gap<=.2) reason='最後要跟雨帽跑同一條線。看地上的黃色箭頭！';
-    else if (!s.short && s.lost<5) reason='靠右飛上第二面牆，再上滑蹬出去，能省 3 秒。';
+    else if (s.hits>=3) reason=s.lastError;
+    else if (s.gap<=.2) reason='最後要跟雨帽跑同一條線。看地上的黃色箭頭！';
+    else if (!s.short) reason='靠右飛上第二面牆，再上滑抄近路。';
     else reason=s.lastError || '留意路面箭頭，提前切到黃帽子那一線。';
     byId('reason').textContent=reason;
     byId('best').textContent=best?'本機最快　'+best.toFixed(2)+' 秒':'';
@@ -86,17 +110,26 @@
     draw(s,elapsed,end);
     const digits=byId('seconds');
     digits.textContent=Math.max(0,Course.deadline-s.t).toFixed(1);
-    digits.style.color=s.t>31?'#ffdb55':'white';
-    byId('fill').style.width=Math.min(100,(s.pos+s.lead)/3.6)+'%';
-    byId('rival').style.left=Math.min(100,(s.gap+s.pos+s.lead)/3.6)+'%';
+    digits.style.color=s.t>Course.deadline-6?'#ffdb55':'white';
+    const hearts=byId('hearts');
+    if(hearts.dataset.hits!==String(s.hits)) {
+      hearts.dataset.hits=String(s.hits);
+      hearts.innerHTML='<span>♥</span>'.repeat(3-s.hits)+'<span class="empty">♥</span>'.repeat(s.hits);
+    }
+    const speed=byId('speed');
+    speed.querySelector('strong').textContent=Math.round(s.speed*3.6);
+    speed.classList.toggle('boost',s.gust>0 || s.boost>0);
+    byId('fill').style.width=Math.min(100,(s.pos+s.lead)*100/Course.finish)+'%';
+    byId('rival').style.left=Math.min(100,(s.gap+s.pos+s.lead)*100/Course.finish)+'%';
     messageTime-=dt;
     if(messageTime<=0) byId('feedback').textContent='';
     const hint=game.prompt();
     const prompt=byId('prompt');
     if(prompt.textContent!==hint) prompt.textContent=hint;
+    prompt.classList.toggle('alert',s.crabLane!==null);
     const wall=s.wall>=0;
     byId('mode').textContent=wall?'蹬牆':s.air?'飛行':s.rest?'回氣':'短飛';
-    const energy=wall?Math.min(1,s.wallTime/.35):s.air?s.air/Course.flight:1-s.rest/.8;
+    const energy=wall?Math.min(1,s.wallTime/.25):s.air?s.air/Course.flight:1-s.rest/Course.recovery;
     energyBar.style.width=(energy*100)+'%';
     energyBar.style.background=wall?'#ffdb55':s.rest?'#91afc1':s.air && energy<.25?'#ff8753':'#48efe5';
   }

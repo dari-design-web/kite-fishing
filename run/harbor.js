@@ -8,12 +8,13 @@ function harbor(canvas) {
     img.src = src;
     return img;
   };
-  const port = image('../travel/assets/wipe/harbor_morning.jpg');
-  const wings = image('../fly/assets/kite_u_flap.webp');
+  const port = image('keelung.webp');
+  const atlas = image('sprites.webp');
+  const pier = image('pier.webp');
   const width = 390, height = 844;
   const tau = Math.PI * 2;
   const clamp = Course.clamp;
-  let time, s, turn, curve, endTime;
+  let time, s, turn, curve, endTime, pan, focal, rush;
   function resize() {
     const scale = Math.min(2, devicePixelRatio || 1);
     canvas.width = Math.round(canvas.clientWidth * scale);
@@ -59,201 +60,250 @@ function harbor(canvas) {
     ctx.scale(scale,scale);
     ctx.rotate(angle);
   }
+
+  // Tight sprite bounds keep the same talon position throughout the run cycle.
+  const sprites = {
+    stride:[55,46,327,346], step:[455,45,340,340], glide:[839,76,398,273],
+    gull:[34,437,364,370], leap:[439,465,355,316], snap:[839,562,404,202],
+    crate:[55,878,313,331], barrel:[453,877,346,327], ring:[857,867,370,348]
+  };
+  function sprite(name,x,y,w,h) {
+    if(!atlas.naturalWidth) return;
+    const [sx,sy,sw,sh]=sprites[name];
+    ctx.drawImage(atlas,sx,sy,sw,sh,x-w/2,y-h,w,h);
+  }
   function skyline() {
-    box(0,0,390,844,'#14aebe');
-    const drift = 26*Math.sin(s.pos*0.017) - 55*turn;
-    if (port.naturalWidth) ctx.drawImage(port,-94+drift,-130,580,774);
-    const sky=gradient(0,204,'#0085da','#57d7ff00');
-    sky.addColorStop(.55,'#3bbef9');
-    box(0,0,390,204,sky);
-    const sea=gradient(288,635,'#14b9c61a','#008796');
-    box(0,288,390,400,sea);
-    for (let i=0;i<47;i++) {
-      const x=(i*173+time*3)%400;
-      const y=310+((i*71+s.pos*1.2)%236);
-      oval(x,y,3+i%10,.9+i%2*.5,'#e4ffff9c');
-    }
-    // Ship at the end of the pier.
-    const dock=clamp((s.pos+s.lead-260)/90,0,1);
-    local(47+drift+60*dock,294,0.78 + 0.74*dock);
-    path([[-104,-20],[85,-20],[71,0],[-102,0]],'#08608a');
-    path([[-94,-53],[40,-53],[76,-29],[85,-26],[85,-16],[-96,-16]],'#fffdf2');
-    for (let row=0;row<3;row++) {
-      const y=-47+row*9;
-      box(-85,y,130+row*11,4,'#318aa8');
-      for(let x=-70;x<44+row*11;x+=8) box(x,y,2,5,'white');
-    }
-    box(-35,-70,23,17,'#f25c38');
-    box(-35,-70,23,5,'#24405c');
-    box(-10,-65,3,12,'white');
-    box(20,-76,2,23,'white');
-    path([[22,-75],[36,-72],[22,-67]],'#ff4a25');
-    ctx.restore();
-    local(320+drift,290,1);
-    path([[0,0],[15,-93],[36,0],[25,0],[15,-55],[8,0]],'#dd6a2b');
-    path([[-64,-73],[58,-73],[58,-64],[-64,-67]],'#ff9f19');
-    path([[-58,-74],[15,-104],[55,-74]],'#af561b',2);
-    path([[15,-104],[15,-68]],'#ffab22',5);
-    path([[-42,-68],[-42,-32]],'#34506b',1);
-    box(-56,-32,29,12,'#eb4830');
-    box(10,-64,19,14,'#f99e1b');
-    box(12,-62,10,7,'#214764');
-    ctx.restore();
-    if (s.pos<140 || s.pos>240) {
-      const signX=70+drift*.16;
-      local(signX,200,1);
-      ctx.fillStyle='#fffff5';
-      ctx.strokeStyle='#326271';
-      ctx.lineWidth=3;
-      ctx.font='900 15px Arial';
-      ctx.textAlign='center';
-      ctx.strokeText('K E E L U N G',0,0);
-      ctx.fillText('K E E L U N G',0,0);
+    box(-48,-60,490,980,'#0676a3');
+    if(!port.naturalWidth) return;
+    const drift=92*Math.sin(s.pos*.018+.28)+turn*67;
+    const left=-185-drift;
+    ctx.drawImage(port,left,-28,760,428);
+    // Mirror the ripples at the seam. Broader swells and more parallax near the camera.
+    let surface=399.6;
+    for (let i=0;i<4;i++) {
+      const h=125+19*i, w=830+i*123;
+      ctx.save();
+      ctx.translate(195-drift*(1.03+i*.08)+9*Math.sin(time*.72+i),surface+(i%2?0:h));
+      ctx.scale(1,i%2?1:-1);
+      ctx.drawImage(port,0,668,1672,273,-w/2,-.6,w,h+1.2);
       ctx.restore();
+      surface+=h;
     }
+    const tint=gradient(298,791,'#0098ce0a','#00396ac0');
+    box(-50,298,490,620,tint);
+    for(let i=0;i<63;i++) {
+      const t=(i*.618+s.pos*.008)%1;
+      const x=(i*197+time*6)%456-32;
+      const y=287+t*t*447;
+      ctx.globalAlpha=.62+.3*Math.sin(i+time*6);
+      oval(x,y,1+t*8,.6+t*1.4,'#e3ffff');
+    }
+    ctx.globalAlpha=1;
   }
-  // Projection is shared by lane markings, collisions' visual anchors and walls.
+  // Keep every dynamic object on the same ribbon of track, including the crab warnings.
   function point(z,lane=0,up=0) {
-    const k=10/(10+Math.max(-4.4,z));
-    const ahead=curve?Math.max(0,z-curve.distance):0;
-    const shifted=curve?curve.dir*ahead*k*19*clamp(curve.distance/6,0,1):0;
-    const x=195+shifted + lane*116*k + turn*clamp(z/18,0,1)*102;
-    return [x,245+(383-up)*k,k];
+    const k=focal/(focal+Math.max(-6.7,z));
+    const d=curve ? Math.max(0,z-curve.distance) : 0;
+    const bend=curve ? curve.dir*d*k*16*clamp(curve.distance/8,0,1) : 0;
+    const swing=clamp(z/35,0,1);
+    const sweep=46*Math.sin(s.pos*.046+z*.026)*swing;
+    return [195+lane*117*k+pan*k+bend+sweep+turn*swing*122,232+(413-up)*k,k];
   }
-  function strip(a,b,left,right,color,lift=0) {
-    path([point(a,left,lift),point(b,left,lift),point(b,right,lift),point(a,right,lift)],color);
+  function strip(a,b,left,right,color,up=0) {
+    path([point(a,left,up),point(b,left,up),point(b,right,up),point(a,right,up)],color);
   }
-  function bypass() {
-    // From the upper line the outside route is visible along the left edge of the inlet.
-    for(let at=291;at>=266;at--) {
-      const z=at-s.pos;
-      if(z< -4) continue;
-      const offset=d=>-5*Math.sin(Math.PI*clamp((d-266)/26,0,1));
-      const left=offset(at), right=offset(at+1);
-      path([point(z,left-1.61),point(z+1,right-1.61),point(z+1,right+1.61),point(z,left+1.61)],'#c2996c');
-      path([point(z,left+1.6),point(z+1,right+1.6)],at%2?'#ffdc43':'#1f5465',6);
-    }
-  }
-  function boardwalk() {
-    if(s.short) bypass();
-    const from = Math.floor(s.pos);
-    for(let j=64;j>=-5;j--) {
-      const z=from+j-s.pos;
-      if (z < -5.4) continue;
-      const i=from+j;
-      if (s.short && i>=272 && i<282) continue;
-      strip(z,z+1.04,-1.71,1.71,'#995e3a');
-      strip(z,z+.965,-1.69,1.69,['#efba77','#f4c787','#f1b574','#f4be7a'][Math.abs(i)%4]);
-      strip(z+.91,z+.962,-1.61,1.61,'#ffe3a2');
-      const seam=((i*17%23)-11)/10;
-      strip(z,z+1,seam,seam+.015,'#bd8150');
-      for(const side of [-1,1]) {
-        const edge=side*1.53;
-        strip(z,z+1.02,edge,edge+side*.18,i%4<2?'#214660':'#ffc63d',4);
-        strip(z,z+1.02,edge-side*.035,edge,'#fff5dc',4);
-        if (i%4<2) strip(z,z+1.02,.48*side,.52*side,'#fff7d7');
+  function deck() {
+    const far=Math.floor(s.pos)+90;
+    // Narrow perspective slices give the boards continuous forward motion, even through a bend.
+    for(let i=far;i>=s.pos-7;i--) {
+      if (s.short && i>=Course.cut.water && i<Course.cut.land) continue;
+      const z=i-s.pos;
+      const steps=z<9?5:z<25?2:1;
+      for (let n=0;n<steps;n++) {
+        const a=z+n/steps, b=a+1/steps;
+        if (a< -6.4) continue;
+        const [x,y,k]=point(a), [,top]=point(b);
+        const sy=(7-((i%8+8)%8))*78 + (steps-1-n)*78/steps;
+        if(pier.naturalWidth) ctx.drawImage(pier,0,sy,1254,78/steps,x-186*k,top-.65,372*k,y-top+1.2);
       }
-      if (i%5===0) strip(z+.52,z+.61,-1.45,1.45,'#bc764633');
+      for(const dir of [-1,1]) {
+        const edge = dir*1.49;
+        strip(z,z+1.04,edge,edge+.15*dir,(i%2)?'#23384b':'#ffbc19',5);
+        strip(z,z+1.04,edge,edge-.026*dir,'#fff1bd',5);
+        if ((i+80)%4<2) strip(z,z+1.02,dir*.48,dir*.52,'#fffbdddc');
+      }
+      if(z>24) strip(z,z+1.08,-1.49,1.49,'rgba(255,243,215,'+Math.min(.72,(z-24)*.011)+')');
     }
-    if (s.pos > 250) {
-      const lane = s.short?0:-1;
-      for(let at=300;at<=357;at+=5) {
-        const z=at-s.pos;
-        if(z<0 || z>34) continue;
-        const [x,y,k]=point(z,lane);
+    if(s.pos+s.lead>442) {
+      for(let at=492;at<=540;at+=5) {
+        const z=at-s.pos-s.lead;
+        if (z<0 || z>40) continue;
+        const [x,y,k]=point(z,s.short?0:-1);
         local(x,y,k);
-        path([[-28,0],[0,-15],[28,0]],'#fff9bc',9);
-        path([[-28,0],[0,-15],[28,0]],'#ffb215',5);
+        path([[-30,0],[0,-16],[30,0]],'#8e5408',12);
+        path([[-30,0],[0,-16],[30,0]],'#ffed5b',8);
         ctx.restore();
       }
     }
   }
-  function bollard(z,side,ring) {
-    const [x,y,k]=point(z,side*1.59);
+  function rail(z,side,index) {
+    const [x,y,k]=point(z,side*1.62);
+    const next=point(z+6,side*1.62,53);
+    const mid=point(z+3,side*1.62,23);
+    ctx.beginPath();
+    ctx.moveTo(x,y-53*k);
+    ctx.quadraticCurveTo(mid[0],mid[1],next[0],next[1]);
+    ctx.strokeStyle='#5a4336';
+    ctx.lineWidth=6*k;
+    ctx.stroke();
+    ctx.strokeStyle='#f3c28b';
+    ctx.lineWidth=3*k;
+    ctx.stroke();
     local(x,y,k);
-    oval(0,0,17,6,'#442f3470');
-    box(-8,-47,16,48,'#164962');
-    box(-5,-40,5,38,'#357089');
-    box(-8,-31,16,10,'#ffd850');
-    box(-12,-51,24,8,'#193c51');
-    oval(0,-51,12,4,'#6e98ae');
-    if (ring) {
-      ctx.translate(-side*9,-30);
-      for(let i=0;i<8;i++) {
-        ctx.beginPath();
-        ctx.arc(0,0,18,i*tau/8,(i+1)*tau/8);
-        ctx.lineWidth=9;
-        ctx.strokeStyle=i%2?'#ff5b2c':'#fff8e6';
-        ctx.stroke();
-      }
-    }
+    path([[0,0],[-side*90,25],[-side*100,23],[-side*10,-2]],'#5c301e40');
+    box(-10,-61,20,61,'#193f57');
+    box(-8,-60,7,58,'#3f7884');
+    box(-10,-37,20,10,'#ffce42');
+    oval(0,-60,11,4,'#f1edcb');
+    if(index%3===0) sprite('ring',0,6,75,71);
     ctx.restore();
   }
-  function container(z,side,size,wall,color) {
-    const edge=side*(wall?1.36:1.8), top=wall?202:131;
-    const a=point(z,edge), b=point(z+size,edge);
-    // A floating pontoon supports the stacked containers alongside the pier.
+  function container(z,wall,warm) {
+    const size=wall?Course.wallLength:13;
+    const edge=wall?1.36:1.86;
+    const top=wall?221:161;
+    const a=point(z,edge),b=point(z+size,edge);
+    const c=point(z+size,edge,top),d=point(z,edge,top);
     if(!wall) {
-      const outside=edge+side*1.65;
-      strip(z-.28,z+size+.28,edge-side*.27,outside,'#18384c',-12);
-      strip(z-.28,z+size+.28,edge-side*.27,outside,'#6d96a0');
+      strip(z,z+size,1.48,edge+.03,'#b7733c',2);
+      strip(z,z+.7,1.48,edge+1.48,'#4a322a',-7);
+      for(const side of [edge+.05,edge+1.22]) {
+        const [x,y,k]=point(z,side);
+        box(x,y,k*14,k*36,'#143e52');
+        oval(x+6*k,y+36*k,28*k,3*k,'#8ae4ed');
+      }
     }
-    const c=point(z+size,edge,top), d=point(z,edge,top);
-    path([a,b,c,d],color);
-    path([a,b,c,d,a],'#1a415e',3*b[2]);
-    for(let j=.35;j<size;j+=.62) {
-      const base=point(z+j,edge,9), high=point(z+j,edge,top-9);
-      path([base,high],'#092f4d4d',base[2]*5);
-      path([point(z+j+.16,edge,9),point(z+j+.16,edge,top-9)],'#ffedcc47',base[2]*2);
+    path([a,b,c,d],'#086696');
+    strip(z,z+size,edge-.22,edge+1.63,'#304864',-9);
+    if (pier.naturalWidth) {
+      // Draw the corrugation as upright strips on a receding vertical plane.
+      const slices=wall?76:38;
+      for(let i=slices-1;i>=0;i--) {
+        const start=z+size*i/slices;
+        const near=point(start,edge), far=point(start+size/slices,edge);
+        const up=point(start,edge,top);
+        if (near[0]<=far[0] || far[0]>440) continue;
+        ctx.drawImage(pier,1254*(1-(i+1)/slices),630,1254/slices,623,far[0]-.5,up[1],near[0]-far[0]+1,near[1]-up[1]);
+      }
     }
-    for (const y of [6,top-6]) path([point(z,edge,y),point(z+size,edge,y)],'#ffeeadac',3*b[2]);
+    if(warm) path([a,b,c,d],'#f56127bb');
+    path([d,c],'#fff3be',3*b[2]);
     if(z>0) {
       const [x,y,k]=a;
       local(x,y,k);
-      ctx.scale(side,1);
-      box(0,-top,151,top,color);
-      box(0,-top,151,top,'#153b5552');
-      for (const ix of [5,35,73,108,145]) {
-        box(ix,-top,4,top,'#15384aaa');
-        box(ix,-top,2,top,'#e6ecde');
+      if(pier.naturalWidth) ctx.drawImage(pier,0,630,620,623,0,-top,161,top);
+      box(0,-top,161,top,warm?'#df4c1dd6':'#11264d70');
+      for(const bar of [4,31,71,92,132,154]) {
+        box(bar,-top,5,top,'#073654a8');
+        box(bar,-top,2,top,'#f8d7ae');
       }
-      box(10,-top+17,19,13,'#ffd344');
+      box(11,-top+20,15,10,'#fdde60');
       ctx.restore();
     }
     if(!wall) return;
-    strip(z,z+size,.58,1.38,'#037a9952');
-    for(let j=.5;j<size;j+=1.2) {
-      const [x,y,k]=point(z+j,edge,66+j*6);
-      local(x-6*k,y,k*.86,-.34);
-      oval(0,0,7,10,'#fffdec',.8);
+    path([a,b,c,d],'#11fff2',3);
+    strip(z,z+size,.58,1.37,'#0ac7b566');
+    for(let i=0;i<size;i+=1.9) {
+      const [x,y,k]=point(z+i,edge,85+i*3.5);
+      local(x-6*k,y,k,-.33);
+      oval(0,0,7,11,'#fffde5',.8);
       for(let n=-1;n<=1;n++) oval(n*6-1,-13+Math.abs(n)*2,2.6,4,'white',n*.4);
       ctx.restore();
     }
-    for (let j=4;j<=11;j+=3) {
-      const [x,y,k]=point(z-j,1);
+    for(let dz=4;dz<=18;dz+=4) {
+      const [x,y,k]=point(z-dz,1);
       local(x,y,k);
-      path([[-26,0],[0,-19],[26,0]],'#007d8a',13);
-      path([[-26,0],[0,-19],[26,0]],'#fffdf0',7);
+      path([[-33,0],[0,-21],[33,0]],'#006673',17);
+      path([[-33,0],[0,-21],[33,0]],'#87fff0',10);
       ctx.restore();
     }
   }
-  function obstacle(item,z) {
-    const [x,y,k]=point(z,item.lane||0);
+  function pennant(z) {
+    const [x,y,k]=point(z,-1.68);
     local(x,y,k);
-    if (item.kind==='crate') {
-      oval(0,-1,63,13,'#773e2c66');
-      box(-45,-66,90,65,'#8e3e1c');
-      box(-42,-62,84,56,'#c25d2c');
-      for (let j=0;j<4;j++) box(-36,-57+j*14,72,10,'#ea853c');
-      path([[-45,-66],[-33,-79],[32,-79],[45,-66]],'#ffce71');
-      for (const l of [-41,34]) box(l,-63,7,59,'#fcb55a');
-      path([[-30,-13],[29,-55]],'#a44821',11);
-      path([[-30,-15],[29,-57]],'#ffbe53',8);
-      box(-46,-67,92,7,'#fff2bd');
-      oval(0,-34,16,16,'#fff8d6');
-      oval(0,-34,13,13,'#ec4830');
-      box(-8,-36,16,5,'white');
-    } else if (item.kind==='rope') {
+    box(-3,-235,6,235,'#203c4e');
+    box(-1,-234,3,233,'#ffe8b6');
+    ctx.transform(1,0,.06*Math.sin(time*6),1,0,0);
+    path([[2,-233],[54,-233],[54,-90],[28,-110],[2,-90]],'#d4321b');
+    box(3,-227,50,3,'#ffdb63');
+    ctx.font='900 33px "Microsoft JhengHei",sans-serif';
+    ctx.textAlign='center';
+    ctx.fillStyle='#fff4d6';
+    Array.from('叁肆行').forEach((c,i)=>ctx.fillText(c,28,-190+i*36));
+    ctx.restore();
+  }
+  function splash(x,y,k,amount) {
+    if (reduced) return;
+    local(x,y,k);
+    for(let j=0;j<24;j++) {
+      const f=(amount+j*.067)%1;
+      const dx=Math.sin(j*29)*f*110;
+      const dy=-(.35+(j%5)*.19)*Math.sin(f*Math.PI)*102;
+      oval(dx,dy,(1-f)*7,(1-f)*15,j%2?'#a1faff':'white',Math.sin(j*29)*f);
+    }
+    for(let i=0;i<3;i++) oval((i-1)*23,0,36,8+Math.sin(i+time*16)*6,'#eaffff');
+    ctx.restore();
+  }
+  function crab(item,z) {
+    if(s.crabLane===null || z>27) return;
+    const [x,y,k]=point(z,s.crabLane);
+    const [sx,sy]=point(z,item.side*2.45,-23);
+    const elapsed=1-z/27;
+    const jump=clamp((elapsed-.14)/.57,0,1);
+    if(elapsed<.58) splash(sx,sy,k*1.4,elapsed);
+    // Paint the target in world space from the first splash, before the crab is airborne.
+    const a=Math.max(-3,z-3.8);
+    strip(a,z+2.4,s.crabLane-.47,s.crabLane+.47,'#ff1a22a8');
+    for(let i=0;i<4;i++) {
+      const z1=a+i*1.18;
+      path([point(z1,s.crabLane-.45),point(z1+1.1,s.crabLane+.45)],'#ffefa1aa',k*5);
+    }
+    if(jump<1) {
+      local(x,y-12*k,k);
+      oval(0,-26,31,31,'#fff6ce');
+      oval(0,-26,27,27,'#d52018');
+      ctx.font='900 50px Arial';
+      ctx.textAlign='center';
+      ctx.fillStyle='white';
+      ctx.fillText('!',0,-8);
+      ctx.restore();
+      const px=sx+(x-sx)*jump, py=sy+(y-sy)*jump-178*Math.sin(jump*Math.PI)*k;
+      local(px,py,k*(1+.35*Math.sin(jump*Math.PI)),item.side*(.5-jump));
+      sprite('leap',0,0,152,138);
+      ctx.restore();
+    } else {
+      local(x,y,k);
+      oval(0,0,63,16,'#67221580');
+      sprite('snap',0,4,148,77+Math.sin(time*22)*6);
+      ctx.restore();
+    }
+  }
+
+  function obstacle(item,z) {
+    if(item.kind==='crab') return crab(item,z);
+    if(item.lanes) {
+      for(const lane of item.lanes) {
+        const [x,y,k]=point(z,lane);
+        local(x,y,k);
+        oval(0,0,60,13,'#5d271c77');
+        sprite(item.kind,0,3,106,104);
+        ctx.restore();
+      }
+      return;
+    }
+    const [x,y,k]=point(z);
+    local(x,y,k);
+    if (item.kind==='rope') {
       for (const side of [-1,1]) {
         box(164*side-9,-81,18,81,'#b52e19');
         box(164*side-9,-71,18,17,'#ffedac');
@@ -282,7 +332,7 @@ function harbor(canvas) {
     const [x,y,k]=point(z,0);
     const dir=bend.dir;
     const active=z<=Course.turnWindow;
-    local(x,y-35*k,Math.max(.45,k));
+    local(x,y-35*k,Math.max(.53,k));
     ctx.scale(dir,1);
     for(let i=-1;i<=1;i++) {
       const dx=i*81;
@@ -291,48 +341,6 @@ function harbor(canvas) {
       path([[dx-10,-29],[dx+12,-9],[dx-10,12]],s.steered?'white':'#133953',12);
     }
     ctx.restore();
-  }
-  function pennant(z, name) {
-    const [x,y,k]=point(z,-1.48);
-    local(x,y,k);
-    box(-2,-225,5,225,'#324c53');
-    box(0,-221,47,121,'#fffbe6');
-    box(3,-218,41,115,'#e85532');
-    ctx.fillStyle='#fffbe6';
-    ctx.font='900 27px "Microsoft JhengHei",sans-serif';
-    ctx.textAlign='center';
-    Array.from(name).forEach((c,i)=>ctx.fillText(c,23,-189+i*34));
-    ctx.restore();
-  }
-  function track() {
-    const objects=[];
-    const add=(z,draw)=>objects.push({z,draw});
-    for(let i=0;i<=400;i+=6) {
-      const z=i-s.pos;
-      if(z< -4 || z>56 || (s.short && i>=272 && i<282)) continue;
-      add(z,()=>bollard(z,-1,i%24===0));
-      if (Course.walls.every(at=>i<at-3 || i>at+13)) add(z,()=>bollard(z,1,false));
-    }
-    for (const at of [9,55,95,163,202,246,294,323]) {
-      const z=at-s.pos;
-      if(z> -4 && z<32) add(z,()=>pennant(z,'叁肆行'));
-    }
-    for(const [i,at] of [4,16,43,59,86,94,134,162,172,222,246,305,330].entries()) {
-      const z=at-s.pos;
-      if(z> -11 && z<52) add(z,()=>container(z,1,7,false,['#057dbe','#ec6040','#008d90'][i%3]));
-    }
-    for(const at of Course.walls) {
-      const z=at-s.pos;
-      if(z> -15 && z<49) add(z,()=>container(z,1,Course.length,true,'#087897'));
-    }
-    for (const item of Course.obstacles) {
-      const z=item.at-s.pos;
-      if(s.short && item.at===284) continue;
-      if(z>0 && z<49) add(z,()=>obstacle(item,z));
-    }
-    if (curve && curve.distance<26) add(curve.distance,()=>arrow(curve,curve.distance));
-    objects.sort((a,b)=>b.z-a.z);
-    objects.forEach(obj=>obj.draw());
   }
   function hat(x,y,scale,angle) {
     local(x,y,scale,angle);
@@ -345,142 +353,106 @@ function harbor(canvas) {
     oval(-6,-3,14,2,'#fff4ae');
     ctx.restore();
   }
+
+  function track() {
+    const objects=[];
+    const add=(z,draw)=>objects.push({z,draw});
+    for(let i=Math.floor(s.pos/6);i<=(s.pos+71)/6;i++) {
+      const z=i*6-s.pos;
+      if (s.short && i*6>Course.cut.water-6 && i*6<Course.cut.land) continue;
+      add(z,()=>rail(z,-1,i));
+      if (Course.walls.every(at=>i*6<at-4 || i*6>at+Course.wallLength)) add(z,()=>rail(z,1,i));
+      if(i%6===1) add(z,()=>pennant(z));
+    }
+    for(const at of [11,47,74,95,137,162,231,275,322,340,372,394,472,509]) {
+      const z=at-s.pos;
+      if(z> -15 && z<58) add(z,()=>container(z,false,at%2===1));
+    }
+    for(const at of Course.walls) {
+      const z=at-s.pos;
+      if(z> -Course.wallLength-6 && z<57) add(z,()=>container(z,true,false));
+    }
+    for(const item of Course.obstacles) {
+      const z=item.at-s.pos;
+      if(z>0 && z<54 && !(s.short && item.outside)) add(z,()=>obstacle(item,z));
+    }
+    if(curve && curve.distance<30) add(curve.distance,()=>arrow(curve,curve.distance));
+    objects.sort((a,b)=>b.z-a.z);
+    objects.forEach(obj=>obj.draw());
+  }
   function gull() {
-    const near=clamp(1-s.gap/21,0,1);
-    const lift=clamp(time/1.15,0,1);
+    const flyUp=clamp(time/.72,0,1);
     const escape=s.outcome==='lost'?endTime:0;
-    const lane = s.pos>273 ? s.short?0:-1 : Math.sin(time*1.3)*.85;
-    const [gx,y]=point(clamp(s.gap,0,30),lane);
-    const x=s.short ? gx-95*clamp((s.pos-266)/13,0,1)*clamp((301-s.pos)/11,0,1) : gx;
-    const size=.8+.51*near;
-    const altitude=95 + Math.sin(time*4)*6+near*34;
-    const launchX=195+Math.sin(lift*Math.PI)*80;
-    local(launchX*(1-lift)+x*lift-escape*148,490*(1-lift)+Math.min(y-altitude,435)*lift-escape*182,
-      (size+.55*(1-lift))*(1-escape*.48));
-    const beat=Math.sin(time*10)*.68;
-    for (const side of [-1,1]) {
-      local(4,-3,1,side*beat);
-      ctx.scale(side,1);
-      path([[0,-3],[27,-21],[55,-17],[30,-12],[12,8],[0,7]],'#426483');
-      path([[0,-4],[27,-22],[45,-18],[28,-14],[12,5],[0,6]],'#fffef3');
-      ctx.restore();
-    }
-    oval(0,0,19,13,'#aec8d5');
-    oval(-3,-3,18,12,'#fffef3');
-    oval(-14,-9,12,12,'white');
-    oval(-18,-10,2.3,3,'#193047');
-    path([[-24,-8],[-34,-4],[-22,-2]],'#f18d06');
-    if (s.outcome!=='won') {
-      path([[-29,-4],[-37,21],[-17,22],[-29,-4]],'#b5580c',2);
-      hat(-28,35,.94,Math.sin(time*6)*.2);
-    }
+    const lane=s.pos+s.lead>461 ? s.short?0:-1 : .85*Math.sin(time*1.7);
+    const [gx]=point(11,lane);
+    const near=clamp(1-s.gap/36,0,1);
+    const x=195+(gx-195)*flyUp-escape*164;
+    const target=Course.obstacles[s.next];
+    const lift=s.crabLane===null?0:Math.sin(Math.PI*clamp((target.at-s.pos)/27,0,1));
+    const y=469-(190-72*near)*flyUp+Math.sin(6*time)*8-escape*194-(62+near*48)*lift;
+    const size=75+near*23+68*(1-flyUp);
+    local(x,y,1,Math.sin(time*6)*.11);
+    if(s.outcome==='won' && atlas.naturalWidth) {
+      // Release the hat at the moment the runner intercepts the gull.
+      ctx.drawImage(atlas,34,437,364,206,-size/2,-size,size,size*.57);
+    } else sprite('gull',0,0,size,size*(1+.048*Math.sin(time*21)));
     ctx.restore();
   }
-  // A stride is anchored at the ground (or container), not at the sprite centre.
-  // Solve the two leg segments from the ankle back to the moving hip.
-  function leg(side, phase, hipY) {
-    const lift = Math.max(0, Math.sin(phase));
-    const footX = side*(13 + 3*lift);
-    const footY = -5 - 16*lift;
-    const hipX = side*10;
-    const dx = footX - hipX, dy = footY - hipY;
-    const distance = Math.hypot(dx,dy);
-    const offset = side*Math.sqrt(Math.max(0, 14*14 - distance*distance/4));
-    const knee = [hipX + dx/2 + offset*dy/distance, hipY + dy/2 - offset*dx/distance];
-    const joints = [[hipX,hipY],knee,[footX,footY]];
-    path(joints,'#6b3821',9);
-    path(joints,'#efa628',5);
-    local(footX,footY,1,-side*(.19+.4*lift));
-    oval(0,0,10,6,'#733a16');
-    oval(0,-1,9,5,'#ffb92c');
-    for(let toe=-1;toe<=1;toe++) {
-      oval(toe*5,2,2.9,4,'#e38d17',-.33*toe);
-      oval(toe*5,4,1.4,2,'#613921');
-    }
-    ctx.restore();
-  }
-  function runPose(phase, lean, wall) {
-    const stride=Math.sin(phase);
-    const bob=4*Math.abs(stride);
-    const shoulderSwing=.22*stride;
-    leg(-1,phase,-27-bob);
-    leg(1,phase+Math.PI,-27-bob);
-    // Rotate the body above the feet, then fan the tail and wings at their roots.
-    local(0,-30-bob,1,lean);
-    local(0,-2,1,-lean*.65+.09*stride);
-    for(const side of [-1,1]) {
-      path([[0,0],[6*side,0],[17*side,23],[0,17]],'#4d271d');
-      path([[2*side,2],[6*side,2],[14*side,19],[2*side,15]],'#875039');
-    }
-    ctx.restore();
-    oval(0,-15,28,31,'#512d21');
-    oval(0,-15,26,29,gradient(-40,15,'#df9b5a','#884127'));
-    for(const side of [-1,1]) {
-      const spread=wall?.72:.32;
-      local(18*side,-25,1,side*spread+shoulderSwing);
-      ctx.scale(side,1);
-      for(let n=0;n<4;n++) {
-        oval(6+n*4,16-n*5,9,21,'#49271e',-.44);
-        oval(6+n*4,15-n*5,7.4,19,['#684030','#784831','#875039','#a4653e'][n],-.44);
-        oval(4+n*4,10-n*4,5,9,'#f1c593',-.44);
-      }
-      ctx.restore();
-    }
-    for(const i of [-1,0,1]) oval(i*8,-7,5,8,'#c78553',i*.21);
-    // The neck counter-rotates when banking, so the head keeps looking forward.
-    local(0,-21,1,-.55*lean+(wall?.34:-.045*stride));
-    oval(0,-19,34,32,'#603019');
-    oval(0,-20,32,29,gradient(-47,9,'#f9bb77','#a3582e'));
-    for(const side of [-1,1]) for(let i=0;i<4;i++) {
-      oval(side*(26-i*4),-15+i*4,5,9,'#ffe6bd',side*.44);
-    }
-    for(let i=0;i<3;i++) {
-      const tx=-17+i*10;
-      const ty=-44-i*2;
-      ctx.fillStyle='#eda769';
-      ctx.lineWidth=1.8;
-      ctx.strokeStyle='#683719';
-      ctx.beginPath();
-      ctx.moveTo(tx,ty+2);
-      ctx.quadraticCurveTo(tx-1,ty-7,tx-8,ty-9);
-      ctx.quadraticCurveTo(tx+2,ty-11,tx+13,ty+2);
-      ctx.stroke();
-      ctx.fill();
-    }
-    ctx.restore();
-    ctx.restore();
-  }
-  function bird(end) {
-    const onWall=s.wall>=0;
+  function runner(end) {
     const [x,y]=point(0,s.x);
-    const phase=onWall ? Math.PI*s.wallTime/.21 : s.pos*2.3;
-    const py=y-s.y*121;
-    if(onWall) oval(349,py,13,36,'#12364b88',-.35);
-    else oval(x,y,42-13*s.y,11-3*s.y,'#582a275c');
-    if (!reduced) {
-      for(let i=0;i<9;i++) {
-        const a=(i/9+time*2.8)%1;
-        const side=i%2?-1:1;
-        ctx.globalAlpha=1-a;
-        if(onWall) oval(x+23+a*19,py-8+a*41,3,6,'#fff177',-.4);
-        else if (!s.air) oval(x+side*(12+29*a),y+19*a,3+7*a,3+4*a,'#fff7d5');
-        else path([[x+side*(31+a*32),py-35+a*38],[x+side*(50+a*31),py+5+a*38]],'#fffde7',2);
+    const wall=s.wall>=0;
+    const py=y-139*s.y;
+    const step=s.pos*1.79;
+    const airborne=s.air>0 && !wall;
+    const contact=wall ? point(0,1.36)[0]-12:x;
+    if(!wall && !(s.short && s.pos>=Course.cut.water && s.pos<Course.cut.land)) {
+      oval(x,y+1,47-17*s.y,12-4*s.y,'#632f2070');
+      oval(x,y+1,32-14*s.y,6,'#46241647');
+    }
+    const lean=clamp((s.lane-s.x)*.52+turn*.3,-.55,.55);
+    if(!reduced) {
+      for(let i=0;i<15;i++) {
+        const a=(i/15+time*3)%1;
+        const dir=i%2?-1:1;
+        ctx.globalAlpha=(1-a)*.83;
+        if(wall) oval(contact+12+a*17,py+a*89,4,7,'#fff487',-.5);
+        else if(!airborne) oval(x+dir*(12+54*a),y+a*56,4+6*a,4+4*a,i%3?'#fff5cd':'#fff');
+        else path([[x+dir*(50+a*17),py-24+a*34],[x+dir*(68+a*17),py+22+a*71]],'#fffde7',2);
       }
       ctx.globalAlpha=1;
     }
-    const bank=clamp((s.lane-s.x)*.38 + .2*turn,-.45,.45);
-    local(onWall?349:x,py,1,onWall?-1.08:s.air?bank:0);
-    if (s.air && wings.naturalWidth && !onWall) {
-      const frame=Math.floor(time*(s.air<.4?17:10))%4;
-      ctx.drawImage(wings,frame*128,0,128,112,-72,-105,144,126);
+    const angle=wall?-1.09:lean+(s.flash>0?Math.sin(time*52)*.25:0);
+    local(contact,py,1,angle);
+    if(airborne) {
+      const flap=Math.sin(time*19);
+      sprite('glide',0,4,150-8*flap,101+13*flap);
     } else {
-      runPose(phase,bank+(s.flash>0?Math.sin(time*46)*.24:0),onWall);
-    }
-    if(s.outcome==='won') {
-      const catchTime=clamp(end/.38,0,1);
-      hat((s.short?-105:-30)*(1-catchTime),-102-75*(1-catchTime)-Math.sin(catchTime*Math.PI)*98,1.48,.14);
+      // One left and one mirrored right step per cycle, with the airborne passing pose between.
+      const stride=wall?Math.PI*s.wallTime/.16:step;
+      const contactPhase=Math.sin(stride);
+      const pass=Math.abs(contactPhase)<.45;
+      const bob=6*(1-Math.abs(contactPhase));
+      ctx.scale(contactPhase<0 && !pass?-1:1,1);
+      sprite(pass?'step':'stride',0,1-bob,pass?104:100,108-bob*.45);
     }
     ctx.restore();
+    if(s.outcome==='won') {
+      const t=clamp(end/.36,0,1);
+      hat(x,y-102-(1-t)*182-Math.sin(t*Math.PI)*60,1.7,.13);
+    }
+  }
+  function wind() {
+    if(reduced) return;
+    const strong=Math.min(1,rush+s.swipeTime*2);
+    const opacity=.13+strong*.48;
+    for(let i=0;i<27;i++) {
+      const dir=i%2?1:-1;
+      const a=(i*.74+time*(2+.17*(i%7)))%1;
+      const x=195+dir*(112+100*a+i%11*3);
+      const y=360+(Math.sin(i*29)*320)*(a+.6);
+      const tail=.13+strong*.27;
+      path([[x,y],[x+(x-195)*tail,y+(y-310)*tail]],'rgba(255,255,255,'+opacity+')',.8+i%3);
+    }
   }
   function draw(state,elapsed,end=0) {
     s=state;
@@ -489,30 +461,34 @@ function harbor(canvas) {
     turn=reduced?0:s.corner*s.bend;
     const ahead=Course.turns[s.turn];
     curve=ahead?{dir:ahead.dir,distance:ahead.at-s.pos}:null;
+    rush=clamp(Math.max(s.gust,s.boost)*2,0,1);
+    focal=13.3-(reduced?0:1.9*rush);
+    pan=-s.x*25;
+    ctx.save();
+    if(!reduced) {
+      const roll=turn*.083+(s.lane-s.x)*.027;
+      const bump=Math.sin(time*56)*s.flash*9;
+      ctx.translate(195+bump,407+bump);
+      ctx.rotate(roll);
+      ctx.translate(-195,-407);
+    }
     skyline();
-    boardwalk();
+    deck();
     track();
     gull();
-    bird(end);
-    if (s.gust>0 && !reduced) {
-      for(let i=0;i<19;i++) {
-        const a=i*2.4;
-        const r=1+(i/19+time*3)%1;
-        path([[195+Math.sin(a)*143*r,420+Math.cos(a)*222*r],[195+Math.sin(a)*195*r,420+Math.cos(a)*349*r]],'#ffffffaa',2);
-      }
-    }
+    runner(end);
+    ctx.restore();
+    wind();
     if(s.outcome==='won') {
-      for(let i=0;i<38;i++) {
+      for(let i=0;i<42;i++) {
         const angle=i*2.41;
         const distance=(26+(i%6)*7)*end*6;
-        const x=195+Math.cos(angle)*distance;
-        const y=450+Math.sin(angle)*distance+210*end*end;
-        local(x,y,1,angle+end*9);
+        local(195+Math.cos(angle)*distance,450+Math.sin(angle)*distance+210*end*end,1,angle+end*9);
         box(-3,-6,6,12,['#ffd626','#28eac2','#ff6951','#fffcec'][i%4]);
         ctx.restore();
       }
     }
-    if(s.flash>0) box(0,0,390,844,'rgba(255,100,45,'+s.flash*.42+')');
+    if(s.flash>0) box(0,0,390,844,'rgba(255,90,35,'+s.flash*.56+')');
   }
   return draw;
 }
