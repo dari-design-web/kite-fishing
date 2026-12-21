@@ -57,16 +57,17 @@ td{padding:5px 4px;border-top:1px solid #EFE5D4;vertical-align:top}td:first-chil
 /* 感應章比對測試（v4，Dari 12/21）：獨立測試頁，蓋章散步不會連到這裡。
    每蓋一次：① 用和蓋章散步相同的規則判定；② 讀到剛好 4 個點時，照廠商示範頁的做法（800×600 座標、touchstart 當下的 4 點）送廠商 API 比對；
    ③ 把這一次的完整紀錄（手機型號、觸點、事件時間軸、兩邊結果）自動回傳到 Dari 的 Google 試算表（有設定回傳網址時）。
-   廠商代碼與回傳網址不寫在程式裡（這個 repo 是公開的）：用網址 # 後面帶入一次，之後存在這支手機。
-   網址格式：lab.html#r=<ruleCode>&s=<authStoreCode>&u=<回傳網址(encodeURIComponent)> */
+   廠商代碼不寫在程式裡（這個 repo 是公開的）：用網址 # 後面帶入一次，之後存在這支手機。回傳網址有預設值（UP_URL）。
+   網址格式：lab.html#r=<ruleCode>&s=<authStoreCode> */
 (function () {
   const $ = (id) => document.getElementById(id), pad = $('pad'), cv = $('cv'), g = cv.getContext('2d');
   const RULE = { sig: [0.5, 0.5, 0.5, 0.707, 0.707, 1], min: 120, max: 300, tol: 0.09 };      // 和蓋章散步內建的 A 章一致
   const API = 'https://api.yixuqi.cn/app/signstore/sealrule/compareSimilarity/act004', UP_KEY = 'stamp-test-2026', LS = 'kiteStampLab1';
+  const UP_URL = 'https://script.google.com/macros/s/AKfycbzU5YyWCSuwqErlWyhto0z1aIvj78fQ26sPhWrB8S6IbGzEfzG3DGJ3-Jyx-9n6MhMQ/exec';      // Dari 12/21 部署的收件端（cloud/stamp_log.gs），只收測試紀錄
   const rd = (k) => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, wr = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   /* 設定：網址 # 帶入一次就記住，然後把 # 從網址列拿掉 */
   try { const h = new URLSearchParams(location.hash.slice(1)); ['r', 's', 'u'].forEach((k) => { if (h.get(k)) wr(LS + '_' + k, h.get(k)); }); if (location.hash) history.replaceState(null, '', location.pathname); } catch (e) {}
-  const CFG = { rule: rd(LS + '_r'), store: rd(LS + '_s'), up: rd(LS + '_u') };
+  const CFG = { rule: rd(LS + '_r'), store: rd(LS + '_s'), up: rd(LS + '_u') || UP_URL };
   const presses = []; let cur = null, seq = 0;
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   function sigOf(pts) { const d = []; for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) d.push(dist(pts[i], pts[j])); d.sort((a, b) => a - b); const L = d[d.length - 1] || 1; return { d, sig: d.map((x) => x / L), size: L }; }
