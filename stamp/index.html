@@ -869,6 +869,18 @@ function matchStamp(pts, key) {      // 回傳最接近的一組；ok＝比例�
   subsets(pts, c.n).forEach((sub) => { const g = ptsSig(sub), e = sigErr(g.sig, c.sig), ok = e <= STAMP_TOL && g.size >= c.min && g.size <= c.max; if ((ok && !best.ok) || (ok === best.ok && e < best.err)) best = { ok, err: e, size: g.size, sub }; });
   return best;
 }
+/* v3.3：只讀到 3 個點時的認法。Dari 實測小米 18 Pro Max 每次都只讀到「兩個角＋正中央」這條對角線上的 3 點（209～211px，等距、成一直線），
+   第 3 點一出現手機就把觸控全部收走，第 4 點永遠等不到。所以 3 點也認，但條件比 4 點嚴：
+   ① 對角三點：一直線（中間那點偏離不到全長 3%）、兩段等長（各在 0.46～0.54）；② 直角三點（三個角，或兩個角＋中央）：等腰直角，誤差 0.03 內。
+   代價：三根手指刻意排成一樣的間距也會過；隨手按三指幾乎不會剛好符合。 */
+function matchTri3(pts, key) {
+  const c = STAMP_PATS[key]; let best = null; if (!c || pts.length < 3) return best; pts = pts.slice(-8);
+  subsets(pts, 3).forEach((sub) => { const g = ptsSig(sub), d = g.sig; if (g.size > c.max) return; let e = 9;
+    if (g.size >= c.min && Math.abs(d[0] - 0.5) <= 0.04 && Math.abs(d[1] - 0.5) <= 0.04) { const p = sub[0], q = sub[1], r = sub[2], h = Math.abs((q.x - p.x) * (r.y - p.y) - (r.x - p.x) * (q.y - p.y)) / g.size; if (h <= g.size * 0.03) e = Math.abs(d[0] - 0.5); }
+    if (e === 9 && g.size >= c.min * 0.707 && sigErr(d, [0.707, 0.707, 1]) <= 0.03) e = sigErr(d, [0.707, 0.707, 1]);
+    if (e < 9 && (!best || e < best.err)) best = { ok: true, err: e, size: g.size, sub }; });
+  return best;
+}
 function touchPts(e) { return [...e.touches].map((t) => ({ x: t.clientX, y: t.clientY })); }
 function fireworks(host, ms) {      // 煙火：畫在蓋章畫面最上層，ms 毫秒後自己收掉
   const cv = document.createElement('canvas'), k = Math.min(2, window.devicePixelRatio || 1), W = innerWidth, H = innerHeight, g = cv.getContext('2d');
@@ -926,17 +938,17 @@ function openStampPad(s) {
     const pts = touchPts(e), now = performance.now(); if (pts.length > maxN) maxN = pts.length;
     pts.forEach((q) => { const o = seen.find((z) => Math.hypot(z.x - q.x, z.y - q.y) < 14); if (o) { o.x = q.x; o.y = q.y; o.t = now; } else seen.push({ x: q.x, y: q.y, t: now }); });
     seen = seen.filter((z) => now - z.t < STAMP_KEEP); if (seen.length > maxN) maxN = Math.min(4, seen.length);
-    const m = seen.length >= 4 ? matchStamp(seen, key) : null;
+    let m = seen.length >= 4 ? matchStamp(seen, key) : null; if (!(m && m.ok) && seen.length >= 3) m = matchTri3(seen, key);      // 先認 4 點；不行再用 3 點的嚴格條件
     if (m && m.ok) {
       center = m.sub.reduce((a, q) => ({ x: a.x + q.x / m.sub.length, y: a.y + q.y / m.sub.length }), { x: 0, y: 0 });
       holdT0 = now; tick = 0; w.classList.add('sense'); raf = requestAnimationFrame(step); return; }
     if (pts.length >= 3) { msg.textContent = '感應中…'; return; }
-    if (!pts.length) { msg.textContent = maxN <= 2 ? '要用現場的印章蓋喔，手指按不算～' : maxN === 3 ? '只讀到 3 個點。握住印章、壓平，再蓋一次' : '讀到了，但不像這一站的章，抬起來再蓋一次'; maxN = 0; }
+    if (!pts.length) { msg.textContent = maxN <= 2 ? '要用現場的印章蓋喔，手指按不算～' : maxN === 3 ? '只讀到 3 個點，而且不像印章。握住印章、壓平，再蓋一次' : '讀到了，但不像這一站的章，抬起來再蓋一次'; maxN = 0; }
   };
   ['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach((k) => w.addEventListener(k, onT, { passive: false }));
 }
 function arrive(id) { const s = SPOTS.find((x) => x.id === id); if (!s) return; if (P.spots[id] && (P.days[id] || []).includes(today())) againSheet(s); else openStampPad(s); }      // v3.2：掃 QR 到站也要用感應章蓋，不再直接收章
-window.__stampTouch = { STAMP_PATS, SPOT_STAMP, ptsSig, sigErr, matchStamp, open: openStampPad };
+window.__stampTouch = { STAMP_PATS, SPOT_STAMP, ptsSig, sigErr, matchStamp, matchTri3, open: openStampPad };
 
 function FL0() { return /[?&]from=line/.test(location.search); }
 /* ===== 配樂與音效（和其他遊戲共用開關） ===== */

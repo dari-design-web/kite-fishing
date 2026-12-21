@@ -42,6 +42,12 @@ header b{font-size:17px}header span{color:#6D5A48;font-size:13px}
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   function sigOf(pts) { const d = []; for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) d.push(dist(pts[i], pts[j])); d.sort((a, b) => a - b); const L = d[d.length - 1] || 1; return { d, sig: d.map((x) => x / L), size: L }; }
   function sigErr(a, b) { if (a.length !== b.length) return 9; let e = 0; for (let i = 0; i < a.length; i++) e += (a[i] - b[i]) * (a[i] - b[i]); return Math.sqrt(e / a.length); }
+  function tri3(p) {      // 和蓋章散步 matchTri3 同一套條件：3 點時算不算這顆章
+    if (p.n !== 3) return ''; const d = p.sig, q = p.pts; if (p.size > BUILT.max) return '3 點：太大，不算';
+    if (p.size >= BUILT.min && Math.abs(d[0] - 0.5) <= 0.04 && Math.abs(d[1] - 0.5) <= 0.04) { const h = Math.abs((q[1].x - q[0].x) * (q[2].y - q[0].y) - (q[2].x - q[0].x) * (q[1].y - q[0].y)) / p.size; if (h <= p.size * 0.03) return '3 點：對角三點（兩個角＋中央）→ 蓋得過'; }
+    if (p.size >= BUILT.min * 0.707 && sigErr(d, [0.707, 0.707, 1]) <= 0.03) return '3 點：直角三點 → 蓋得過';
+    return '3 點：排法不符，蓋不過';
+  }
   function fit() { const r = pad.getBoundingClientRect(), k = window.devicePixelRatio || 1; cv.width = Math.round(r.width * k); cv.height = Math.round(r.height * k); g.setTransform(k, 0, 0, k, 0, 0); }
   function draw(pts, live) {
     const r = pad.getBoundingClientRect(); g.clearRect(0, 0, r.width, r.height);
@@ -57,7 +63,7 @@ header b{font-size:17px}header span{color:#6D5A48;font-size:13px}
     if (!c) { $('big').textContent = '還沒讀到印章'; $('sum').textContent = '同一顆章請蓋 3 次，確認每次讀到的都一樣。'; $('out').value = ''; return; }
     const L = c.last, e = L.n === 4 ? sigErr(L.sig, BUILT.sig) : 9, okB = e <= BUILT.tol && L.size >= BUILT.min && L.size <= BUILT.max;
     $('big').textContent = '讀到 ' + L.n + ' 個觸點｜最遠兩點 ' + L.size.toFixed(0) + ' px';
-    $('sum').textContent = '已蓋 ' + presses.length + ' 次，其中 ' + c.same.length + ' 次跟最後一次一樣' + (c.same.length >= 3 ? '（穩定）' : '（請多蓋幾次）') + '\n跟程式內建的排法比：' + (L.n !== 4 ? '點數不同（內建是 4 點）' : '形狀誤差 ' + e.toFixed(3) + (e <= BUILT.tol ? ' 合格' : ' 不合格') + '、大小 ' + (L.size >= BUILT.min && L.size <= BUILT.max ? '合格' : '超出 ' + BUILT.min + '～' + BUILT.max) + (okB ? ' → 就是現在六站用的章' : ' → 跟現在六站用的章不同'));
+    $('sum').textContent = '已蓋 ' + presses.length + ' 次，其中 ' + c.same.length + ' 次跟最後一次一樣' + (c.same.length >= 3 ? '（穩定）' : '（請多蓋幾次）') + '\n跟程式內建的排法比：' + (L.n === 3 ? tri3(L) : L.n !== 4 ? '點數不同（內建是 4 點）' : '形狀誤差 ' + e.toFixed(3) + (e <= BUILT.tol ? ' 合格' : ' 不合格') + '、大小 ' + (L.size >= BUILT.min && L.size <= BUILT.max ? '合格' : '超出 ' + BUILT.min + '～' + BUILT.max) + (okB ? ' → 就是現在六站用的章' : ' → 跟現在六站用的章不同'));
     const d = new Date(), pad2 = (x) => String(x).padStart(2, '0');
     $('out').value = '感應章規格 v3｜' + d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + '\n' + device() + '\n' +
       presses.map((p, i) => '第' + (i + 1) + '次｜點數 ' + p.n + '｜最遠 ' + p.size.toFixed(1) + 'px｜按住 ' + (p.ms / 1000).toFixed(1) + ' 秒｜滿點維持 ' + (p.msMax / 1000).toFixed(1) + ' 秒｜系統中斷 ' + p.cancel + ' 次｜事件 ' + p.ev + '｜點數變化 ' + p.seq.join('→') +
@@ -65,7 +71,7 @@ header b{font-size:17px}header span{color:#6D5A48;font-size:13px}
         '\n 距離(px，短到長)：' + p.d.map((x) => x.toFixed(1)).join(' ') +
         '\n 比例：' + p.sig.map((x) => x.toFixed(3)).join(' ') +
         (p.rad.length ? '\n 觸點半徑：' + p.rad.join(' ') : ''))).join('\n') +
-      '\n一致：' + c.same.length + ' / ' + presses.length + ' 次｜內建比對：' + (L.n === 4 ? '誤差 ' + e.toFixed(3) : '點數不同');
+      '\n一致：' + c.same.length + ' / ' + presses.length + ' 次｜內建比對：' + (L.n === 4 ? '誤差 ' + e.toFixed(3) : L.n === 3 ? tri3(L) : '點數不同');
   }
   function finish() {
     if (!cur) return; const c = cur; cur = null; pad.classList.remove('on');
