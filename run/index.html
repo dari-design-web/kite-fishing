@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#067ec8">
+<title>小鳶快跑｜基隆港追帽大作戰</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="game">
+  <canvas id="scene" width="780" height="1688" aria-label="在基隆港追上海鷗，搶回黃色雨帽"></canvas>
+  <section id="home">
+    <div class="brand">
+      <h1 aria-label="小鳶快跑"><span>小</span><span>鳶</span><span>快</span><span>跑</span></h1>
+      <div class="ribbon">基隆港追帽大作戰</div>
+    </div>
+    <div class="actions">
+      <button class="primary" id="start">開始追逐 <i class="go"></i></button>
+      <button class="secondary" id="how">怎麼玩？</button>
+    </div>
+  </section>
+  <div id="hud" hidden>
+    <div id="time"><i class="clock"></i><span id="seconds">28.0</span><small>秒</small></div>
+    <div id="hearts" aria-label="剩餘體力"></div>
+    <div id="progress"><div id="fill"></div><i id="rival"></i></div>
+    <div id="speed"><strong>63</strong> km/h</div>
+    <div id="feedback"></div>
+    <div id="instructions"><div id="prompt"></div>
+      <div id="energy"><b id="mode">短飛</b><span><i></i></span></div>
+    </div>
+  </div>
+  <div id="tools">
+    <button id="sound" class="round" aria-label="切換音效" aria-pressed="true"><i></i></button>
+    <button id="pause" class="round" aria-label="暫停" hidden>Ⅱ</button>
+  </div>
+  <div class="test">測試版</div>
+  <section id="dialog" hidden>
+    <div class="sheet">
+      <div id="guide" hidden>
+        <h2>搶回小鳶的雨帽</h2>
+        <p>28 秒內搶回帽子！連閃 3 次就衝刺，撞到第 3 次就出局。</p>
+        <dl>
+          <dt>← →</dt><dd>左右換道，閃開螃蟹紅區</dd>
+          <dt>↑ ↓</dt><dd>上滑短飛，下滑鑽雨棚</dd>
+          <dt>↱</dt><dd>路口亮箭頭時，順著滑</dd>
+          <dt>↑ ↑</dt><dd>靠右飛上腳印牆，踩兩步，再上滑蹬出</dd>
+        </dl>
+        <p class="minor">最後對準黃帽子。電腦可用方向鍵。</p>
+      </div>
+      <div id="result" hidden>
+        <div id="portrait"><img id="face" alt=""><i></i></div>
+        <h2 id="headline"></h2>
+        <div id="stars"></div>
+        <p id="summary"></p>
+        <p id="reason"></p>
+        <div id="best"></div>
+      </div>
+      <h2 id="paused" hidden>休息一下</h2>
+      <button class="primary" id="action">繼續跑</button>
+      <button class="secondary" id="back">回到首頁</button>
+    </div>
+  </section>
+</main>
+<script src="course.js"></script>
+<script src="harbor.js"></script>
+<script src="play.js"></script>
+</body>
+</html>
