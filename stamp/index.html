@@ -522,7 +522,7 @@ const SND_ICON = (() => {
 /* BGM-END */
 </script>
 <script>
-const CFG = { version: '3.4', showRec: false, key: 'kiteStamp1', rare: { gold: 0.1, rainbow: 0.02 }, nightFrom: 18, nightTo: 22 };      // v0.12：夜間 18:00–22:00（Dari 10/13 16:58，22:00 後閉店）；稀有機率仍是建議
+const CFG = { version: '3.5', showRec: false, key: 'kiteStamp1', rare: { gold: 0.1, rainbow: 0.02 }, nightFrom: 18, nightTo: 22 };      // v0.12：夜間 18:00–22:00（Dari 10/13 16:58，22:00 後閉店）；稀有機率仍是建議
 const FRAMES = [[53.3333, 40.4444], [25.0463, 46.1481], [18.9352, 75.4815], [44.4907, 86.7407], [75.9722, 77.4815], [80.5093, 56.037]], FRAME_R = 10.37;      // v0.8：G-50 港區小地圖六圈中心（%）；章容器 224px＝寬 20.74%（ChatGPT 地圖位置 JSON）
 const ROUTE = [[1, 2, [[[462.8, 559.4], [449.0, 561.0], [429.0, 568.0], [410.0, 578.0], [378.3, 588.2]]]], [2, 3, [[[330.7, 717.1], [339.0, 730.0], [337.8, 734.0]], [[294.0, 784.0], [285.0, 790.0], [301.0, 820.0], [313.0, 859.0], [313.0, 902.0], [299.0, 934.0], [287.3, 944.5]]]], [3, 4, [[[290.9, 1089.4], [315.0, 1109.0], [339.0, 1130.0], [360.0, 1145.0], [372.6, 1147.7]]]], [4, 5, [[[590.5, 1181.6], [615.0, 1184.0], [638.0, 1178.0], [662.0, 1171.0], [688.0, 1157.0], [709.0, 1138.0], [736.5, 1115.3]]]], [5, 6, [[[750.1, 963.3], [721.0, 929.0], [730.0, 903.0], [740.0, 879.0], [752.0, 857.0], [786.2, 827.8]]]], [6, 1, [[[797.0, 674.6], [784.0, 660.0], [760.0, 636.0], [742.0, 613.0], [718.0, 591.0], [700.0, 579.0], [686.0, 575.3]]]]];      // 每段 [起站, 終站, 可見路段（原圖像素）]；稱號帶的斷口不補線
 /* 6 個蓋章點（實際位置待 Dari 現勘）。color：每站主色（工作單 18）；title：蓋到就拿到的稱號（建議）；riddle：還沒去時的提示 */
@@ -858,11 +858,11 @@ function noteSheet() {
    流程：章放上去 → 框外出現感應特效與進度圈 → 3 秒後 → 煙火＋「蓋章完成」→ 結果卡。
    v3.3（Dari 12/21：小米、vivo、OPPO 感應不穩）：認到章一次就鎖定，3 秒照跑完，不再要求 4 個點連續 3 秒都在
    （有些手機會把靜止不動的觸點丟掉，或被系統手勢中斷）；4 個點前後 0.6 秒內出現過就算湊齊；形狀容許誤差放寬到 0.09。
-   一定要讀到 4 個點才認（3 點就認太容易用手指造假）。只讀得到 3 點的手機（實測小米 18 Pro Max）目前蓋不過，原因用 stamp/lab.html 收數據查。
+   v3.5：4 點的形狀容許誤差收緊到 0.035（Dari 用四指排出過 0.054，舊的 0.09 會被騙過）；另加 3 點的嚴格認法（見 matchTri3）。
    廠商 API（compareSimilarity）實測也是「剛好 4 個點」才比對，3 點或 5 點一律不通過。 */
 const STAMP_PATS = { A: { n: 4, sig: [0.5, 0.5, 0.5, 0.707, 0.707, 1], min: 120, max: 300 } };      // sig：6 段距離由短到長÷最長；min/max：最長那段的 CSS px 範圍（不同手機每公分 px 數不同，留寬）
 const SPOT_STAMP = { 1: 'A', 2: 'A', 3: 'A', 4: 'A', 5: 'A', 6: 'A' };
-const STAMP_TOL = 0.09, STAMP_HOLD = 3000, STAMP_KEEP = 600;      // STAMP_KEEP：剛離開的觸點保留幾毫秒（有些手機 4 個點不會同時在，前後 0.6 秒內湊齊就算）
+const STAMP_TOL = 0.035, STAMP_HOLD = 3000, STAMP_KEEP = 150;      // STAMP_TOL：實測 41 次真章誤差中位數 0.007、最大 0.021；手指排的 0.054 以上。STAMP_KEEP：剛離開的觸點保留幾毫秒
 function ptsSig(pts) { const d = []; for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) d.push(Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y)); d.sort((a, b) => a - b); const L = d[d.length - 1] || 1; return { sig: d.map((x) => x / L), size: L }; }
 function sigErr(a, b) { if (a.length !== b.length) return 9; let e = 0; for (let i = 0; i < a.length; i++) e += (a[i] - b[i]) * (a[i] - b[i]); return Math.sqrt(e / a.length); }
 function subsets(arr, k) { const out = []; (function go(st, cur) { if (cur.length === k) { out.push(cur.slice()); return; } for (let i = st; i < arr.length; i++) { cur.push(arr[i]); go(i + 1, cur); cur.pop(); } })(0, []); return out; }
@@ -870,6 +870,20 @@ function matchStamp(pts, key) {      // 回傳最接近的一組；ok＝比例�
   let best = { ok: false, err: 9, size: 0 }; const c = STAMP_PATS[key]; pts = pts.slice(-8); if (!c || pts.length < c.n) return best;
   subsets(pts, c.n).forEach((sub) => { const g = ptsSig(sub), e = sigErr(g.sig, c.sig), ok = e <= STAMP_TOL && g.size >= c.min && g.size <= c.max; if ((ok && !best.ok) || (ok === best.ok && e < best.err)) best = { ok, err: e, size: g.size, sub }; });
   return best;
+}
+/* v3.5（Dari 12/21 手指實測後同意）：只讀到 3 個點的認法——4 個點裡任意 3 個都算，共兩種形狀：
+   對角三點（兩個角＋正中央，一直線等距）、等腰直角三點（三個角，或相鄰兩角＋正中央）。
+   依據：小米 18 Pro Max、vivo X100 Pro 共 54 次蓋章，約 4 成在第 3 點落下後 0～13 毫秒就被手機系統中斷，第 4 點來不及；
+   這 22 筆的 3 點全是印章的點（間距誤差 ≤0.014、偏離直線 ≤1.1%、直角誤差 ≤0.024、27 毫秒內落下）。Dari 用三指試 10 次，沒有一次符合。
+   條件比 4 點嚴，而且三件事要同時成立：① 3 點在 40 毫秒內落下；② 排法符合（對角：兩段各 0.475～0.525、偏離直線 ≤2%；直角：誤差 ≤0.03）；
+   ③ 緊接著（0.1 秒內）被手機系統中斷。不會中斷的手機（例如 Samsung）一定讀得到第 4 點，走不到這條路，所以三指在那些手機上無論如何都不會過。 */
+function matchTri3(P, key) {
+  const c = STAMP_PATS[key]; if (!c || P.length !== 3) return null; const g = ptsSig(P), d = g.sig, h = Math.abs((P[1].x - P[0].x) * (P[2].y - P[0].y) - (P[2].x - P[0].x) * (P[1].y - P[0].y)) / g.size;
+  const diag = g.size >= c.min && g.size <= c.max && Math.abs(d[0] - 0.5) <= 0.025 && Math.abs(d[1] - 0.5) <= 0.025 && h <= g.size * 0.02;
+  const right = !diag && g.size >= c.min * 0.707 && g.size <= c.max && sigErr(d, [0.707, 0.707, 1]) <= 0.03;
+  if (!diag && !right) return null;
+  let a = P[0], b = P[1]; [[P[0], P[2]], [P[1], P[2]]].forEach((q) => { if (Math.hypot(q[0].x - q[1].x, q[0].y - q[1].y) > Math.hypot(a.x - b.x, a.y - b.y)) { a = q[0]; b = q[1]; } });
+  return { kind: diag ? 'diag' : 'right', c: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };      // 最長那一段的中點當蓋章位置
 }
 function touchPts(e) { return [...e.touches].map((t) => ({ x: t.clientX, y: t.clientY })); }
 function fireworks(host, ms) {      // 煙火：畫在蓋章畫面最上層，ms 毫秒後自己收掉
@@ -898,7 +912,7 @@ function openStampPad(s) {
     '<div class="pad" id="spPad"><span class="ghost"></span><span class="padTxt">印章蓋這裡</span></div></div>' +
     '<p class="msg" id="spMsg">等你蓋章…</p>' + (own ? '<button class="lnk" type="button" id="spSee">看看這個章</button>' : '');
   document.body.appendChild(w);
-  const msg = w.querySelector('#spMsg'), prog = w.querySelector('.prog rect'); let done = false, holdT0 = 0, raf = 0, maxN = 0, center = null, tick = 0, seen = [], stale = {};
+  const msg = w.querySelector('#spMsg'), prog = w.querySelector('.prog rect'); let done = false, holdT0 = 0, raf = 0, maxN = 0, center = null, tick = 0, seen = [], stale = {}, gT0 = 0, pend3 = null, cut = false;
   const buzz = (v) => { try { navigator.vibrate && navigator.vibrate(v); } catch (e) {} };
   const close = () => { done = true; cancelAnimationFrame(raf); w.remove(); };
   const hit = () => {
@@ -931,19 +945,23 @@ function openStampPad(s) {
     const now = performance.now(), live = [...e.touches].filter((t) => { const k = t.clientX.toFixed(1) + ',' + t.clientY.toFixed(1); if (stale[t.identifier] === k) return false; delete stale[t.identifier]; return true; });
     if (e.type === 'touchcancel') { stale = {}; [...e.touches].forEach((t) => { stale[t.identifier] = t.clientX.toFixed(1) + ',' + t.clientY.toFixed(1); }); }
     const pts = e.type === 'touchcancel' ? [] : live.map((t) => ({ x: t.clientX, y: t.clientY })); if (pts.length > maxN) maxN = pts.length;
+    const latch = (c) => { center = c; pend3 = null; holdT0 = now; tick = 0; w.classList.add('sense'); raf = requestAnimationFrame(step); };
+    if (e.type === 'touchcancel') { cut = true; if (pend3 && now - pend3.t <= 100) { latch(pend3.c); return; } }      // 3 點符合、緊接著被系統中斷 → 認定是印章
+    if (pts.length && !gT0) gT0 = now;      // 這一次按下的起點（算落下花多久）
     pts.forEach((q) => { const o = seen.find((z) => Math.hypot(z.x - q.x, z.y - q.y) < 14); if (o) { o.x = q.x; o.y = q.y; o.t = now; } else seen.push({ x: q.x, y: q.y, t: now }); });
     seen = seen.filter((z) => now - z.t < STAMP_KEEP); if (seen.length > maxN) maxN = Math.min(4, seen.length);
-    const m = seen.length >= 4 ? matchStamp(seen, key) : null;      // 一定要 4 個點（Dari 12/21：3 點就認太容易造假）
-    if (m && m.ok) {
-      center = m.sub.reduce((a, q) => ({ x: a.x + q.x / m.sub.length, y: a.y + q.y / m.sub.length }), { x: 0, y: 0 });
-      holdT0 = now; tick = 0; w.classList.add('sense'); raf = requestAnimationFrame(step); return; }
+    const m = seen.length >= 4 ? matchStamp(seen, key) : null;
+    if (m && m.ok) { latch(m.sub.reduce((a, q) => ({ x: a.x + q.x / m.sub.length, y: a.y + q.y / m.sub.length }), { x: 0, y: 0 })); return; }
+    if (pts.length === 3) { if (!pend3 && now - gT0 <= 40) { const m3 = matchTri3(pts, key); if (m3) pend3 = { c: m3.c, t: now }; } } else pend3 = null;
     if (pts.length >= 3) { msg.textContent = '感應中…'; return; }
-    if (!pts.length) { msg.textContent = maxN <= 2 ? '要用現場的印章蓋喔，手指按不算～' : maxN === 3 ? '只讀到 3 個點，要 4 個才算。握住印章、壓平，再蓋一次' : '讀到了，但不像這一站的章，抬起來再蓋一次'; maxN = 0; }
+    if (!pts.length) { gT0 = 0;
+      msg.textContent = maxN <= 2 ? '要用現場的印章蓋喔，手指按不算～' : cut ? '差一點！手機把這次感應中斷了，請再蓋一次' : maxN === 3 ? '只讀到 3 個點，把印章壓平再蓋一次' : '讀到了，但不像這一站的章，抬起來再蓋一次';
+      maxN = 0; cut = false; }
   };
   ['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach((k) => w.addEventListener(k, onT, { passive: false }));
 }
 function arrive(id) { const s = SPOTS.find((x) => x.id === id); if (!s) return; if (P.spots[id] && (P.days[id] || []).includes(today())) againSheet(s); else openStampPad(s); }      // v3.2：掃 QR 到站也要用感應章蓋，不再直接收章
-window.__stampTouch = { STAMP_PATS, SPOT_STAMP, ptsSig, sigErr, matchStamp, open: openStampPad };
+window.__stampTouch = { STAMP_PATS, SPOT_STAMP, ptsSig, sigErr, matchStamp, matchTri3, open: openStampPad };
 
 function FL0() { return /[?&]from=line/.test(location.search); }
 /* ===== 配樂與音效（和其他遊戲共用開關） ===== */
