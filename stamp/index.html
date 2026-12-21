@@ -522,7 +522,7 @@ const SND_ICON = (() => {
 /* BGM-END */
 </script>
 <script>
-const CFG = { version: '3.3', showRec: false, key: 'kiteStamp1', rare: { gold: 0.1, rainbow: 0.02 }, nightFrom: 18, nightTo: 22 };      // v0.12：夜間 18:00–22:00（Dari 10/13 16:58，22:00 後閉店）；稀有機率仍是建議
+const CFG = { version: '3.4', showRec: false, key: 'kiteStamp1', rare: { gold: 0.1, rainbow: 0.02 }, nightFrom: 18, nightTo: 22 };      // v0.12：夜間 18:00–22:00（Dari 10/13 16:58，22:00 後閉店）；稀有機率仍是建議
 const FRAMES = [[53.3333, 40.4444], [25.0463, 46.1481], [18.9352, 75.4815], [44.4907, 86.7407], [75.9722, 77.4815], [80.5093, 56.037]], FRAME_R = 10.37;      // v0.8：G-50 港區小地圖六圈中心（%）；章容器 224px＝寬 20.74%（ChatGPT 地圖位置 JSON）
 const ROUTE = [[1, 2, [[[462.8, 559.4], [449.0, 561.0], [429.0, 568.0], [410.0, 578.0], [378.3, 588.2]]]], [2, 3, [[[330.7, 717.1], [339.0, 730.0], [337.8, 734.0]], [[294.0, 784.0], [285.0, 790.0], [301.0, 820.0], [313.0, 859.0], [313.0, 902.0], [299.0, 934.0], [287.3, 944.5]]]], [3, 4, [[[290.9, 1089.4], [315.0, 1109.0], [339.0, 1130.0], [360.0, 1145.0], [372.6, 1147.7]]]], [4, 5, [[[590.5, 1181.6], [615.0, 1184.0], [638.0, 1178.0], [662.0, 1171.0], [688.0, 1157.0], [709.0, 1138.0], [736.5, 1115.3]]]], [5, 6, [[[750.1, 963.3], [721.0, 929.0], [730.0, 903.0], [740.0, 879.0], [752.0, 857.0], [786.2, 827.8]]]], [6, 1, [[[797.0, 674.6], [784.0, 660.0], [760.0, 636.0], [742.0, 613.0], [718.0, 591.0], [700.0, 579.0], [686.0, 575.3]]]]];      // 每段 [起站, 終站, 可見路段（原圖像素）]；稱號帶的斷口不補線
 /* 6 個蓋章點（實際位置待 Dari 現勘）。color：每站主色（工作單 18）；title：蓋到就拿到的稱號（建議）；riddle：還沒去時的提示 */
@@ -898,7 +898,7 @@ function openStampPad(s) {
     '<div class="pad" id="spPad"><span class="ghost"></span><span class="padTxt">印章蓋這裡</span></div></div>' +
     '<p class="msg" id="spMsg">等你蓋章…</p>' + (own ? '<button class="lnk" type="button" id="spSee">看看這個章</button>' : '');
   document.body.appendChild(w);
-  const msg = w.querySelector('#spMsg'), prog = w.querySelector('.prog rect'); let done = false, holdT0 = 0, raf = 0, maxN = 0, center = null, tick = 0, seen = [];
+  const msg = w.querySelector('#spMsg'), prog = w.querySelector('.prog rect'); let done = false, holdT0 = 0, raf = 0, maxN = 0, center = null, tick = 0, seen = [], stale = {};
   const buzz = (v) => { try { navigator.vibrate && navigator.vibrate(v); } catch (e) {} };
   const close = () => { done = true; cancelAnimationFrame(raf); w.remove(); };
   const hit = () => {
@@ -925,7 +925,12 @@ function openStampPad(s) {
   const onT = (e) => {
     if (e.target.closest && e.target.closest('button') && e.touches.length <= 1) return;      // 讓返回、連結按鈕照常可點
     if (e.cancelable) e.preventDefault(); if (done || holdT0) return;      // 已經認到章：鎖定，3 秒讀完就完成（章拿起來或觸點被手機丟掉都不取消）
-    const pts = touchPts(e), now = performance.now(); if (pts.length > maxN) maxN = pts.length;
+    /* v3.4：手機系統把觸控收走（touchcancel）之後，有些瀏覽器的 touches 會留著已經不存在的舊觸點（vivo X100 Pro 在 LINE 內實測），
+       所以中斷當下還留著的觸點記成「失效」，位置沒變就不算；位置變了代表是新的觸點。 */
+    if (e.type === 'touchstart') [...e.changedTouches].forEach((t) => { delete stale[t.identifier]; });      // 重新按下的觸點一定是新的（就算位置剛好一樣）
+    const now = performance.now(), live = [...e.touches].filter((t) => { const k = t.clientX.toFixed(1) + ',' + t.clientY.toFixed(1); if (stale[t.identifier] === k) return false; delete stale[t.identifier]; return true; });
+    if (e.type === 'touchcancel') { stale = {}; [...e.touches].forEach((t) => { stale[t.identifier] = t.clientX.toFixed(1) + ',' + t.clientY.toFixed(1); }); }
+    const pts = e.type === 'touchcancel' ? [] : live.map((t) => ({ x: t.clientX, y: t.clientY })); if (pts.length > maxN) maxN = pts.length;
     pts.forEach((q) => { const o = seen.find((z) => Math.hypot(z.x - q.x, z.y - q.y) < 14); if (o) { o.x = q.x; o.y = q.y; o.t = now; } else seen.push({ x: q.x, y: q.y, t: now }); });
     seen = seen.filter((z) => now - z.t < STAMP_KEEP); if (seen.length > maxN) maxN = Math.min(4, seen.length);
     const m = seen.length >= 4 ? matchStamp(seen, key) : null;      // 一定要 4 個點（Dari 12/21：3 點就認太容易造假）

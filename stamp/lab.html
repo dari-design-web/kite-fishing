@@ -33,7 +33,7 @@ td{padding:5px 4px;border-top:1px solid #EFE5D4;vertical-align:top}td:first-chil
 </style>
 </head>
 <body>
-<header><b>感應章比對測試</b><span>測試用・v4</span></header>
+<header><b>感應章比對測試</b><span>測試用・v5</span></header>
 <div class="card">
   <label for="phone">① 先填這支手機的型號（例：小米 18 Pro Max）</label>
   <input id="phone" type="text" autocomplete="off" maxlength="40" placeholder="手機型號">
@@ -43,7 +43,7 @@ td{padding:5px 4px;border-top:1px solid #EFE5D4;vertical-align:top}td:first-chil
 <div class="card">
   <table>
     <tr><td>讀到</td><td id="rRead">—</td></tr>
-    <tr><td>我的規則（4 點）</td><td id="rMine">—</td></tr>
+    <tr><td>我的規則（同蓋章散步）</td><td id="rMine">—</td></tr>
     <tr><td>廠商 API</td><td id="rApi">—</td></tr>
     <tr><td>回傳</td><td id="rUp">—</td></tr>
   </table>
@@ -54,8 +54,11 @@ td{padding:5px 4px;border-top:1px solid #EFE5D4;vertical-align:top}td:first-chil
 <div class="btns"><button type="button" class="c" id="reset">清除這支手機的蓋章紀錄（重新測蓋章用）</button></div>
 <textarea id="out" readonly aria-label="全部測試數據"></textarea>
 <script>
-/* 感應章比對測試（v4，Dari 12/21）：獨立測試頁，蓋章散步不會連到這裡。
+/* 感應章比對測試（v5，Dari 12/21）：獨立測試頁，蓋章散步不會連到這裡。
    每蓋一次：① 用和蓋章散步相同的規則判定；② 讀到剛好 4 個點時，照廠商示範頁的做法（800×600 座標、touchstart 當下的 4 點）送廠商 API 比對；
+   v5：「我的規則」改成和蓋章散步完全相同的判法（過程中任何一刻湊齊 4 點且排法、大小符合就算，4 點前後 0.6 秒內出現過即可），
+       不再用最後平均的座標；手機系統中斷（touchcancel）就當這一次結束、單獨記一筆，並記下 4 個點落下花了幾毫秒；
+       中斷後瀏覽器殘留的舊觸點不算。失敗的每一次（1、2、3 點）也都會記錄、回傳。
    ③ 把這一次的完整紀錄（手機型號、觸點、事件時間軸、兩邊結果）自動回傳到 Dari 的 Google 試算表（有設定回傳網址時）。
    廠商代碼不寫在程式裡（這個 repo 是公開的）：用網址 # 後面帶入一次，之後存在這支手機。回傳網址有預設值（UP_URL）。
    網址格式：lab.html#r=<ruleCode>&s=<authStoreCode> */
@@ -68,11 +71,16 @@ td{padding:5px 4px;border-top:1px solid #EFE5D4;vertical-align:top}td:first-chil
   /* 設定：網址 # 帶入一次就記住，然後把 # 從網址列拿掉 */
   try { const h = new URLSearchParams(location.hash.slice(1)); ['r', 's', 'u'].forEach((k) => { if (h.get(k)) wr(LS + '_' + k, h.get(k)); }); if (location.hash) history.replaceState(null, '', location.pathname); } catch (e) {}
   const CFG = { rule: rd(LS + '_r'), store: rd(LS + '_s'), up: rd(LS + '_u') || UP_URL };
-  const presses = []; let cur = null, seq = 0;
+  const presses = []; let cur = null, seq = 0, stale = {};
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   function sigOf(pts) { const d = []; for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) d.push(dist(pts[i], pts[j])); d.sort((a, b) => a - b); const L = d[d.length - 1] || 1; return { d, sig: d.map((x) => x / L), size: L }; }
   function sigErr(a, b) { if (a.length !== b.length) return 9; let e = 0; for (let i = 0; i < a.length; i++) e += (a[i] - b[i]) * (a[i] - b[i]); return Math.sqrt(e / a.length); }
-  function mine(pts) { if (pts.length !== 4) return { ok: false, why: '點數 ' + pts.length + '（要 4）' }; const s = sigOf(pts), e = sigErr(s.sig, RULE.sig), okS = s.size >= RULE.min && s.size <= RULE.max; return { ok: e <= RULE.tol && okS, err: +e.toFixed(4), size: +s.size.toFixed(1), why: e > RULE.tol ? '形狀不符' : okS ? '' : '大小超出 ' + RULE.min + '～' + RULE.max }; }
+  function subsets(arr, k) { const out = []; (function go(st, c) { if (c.length === k) { out.push(c.slice()); return; } for (let i = st; i < arr.length; i++) { c.push(arr[i]); go(i + 1, c); c.pop(); } })(0, []); return out; }
+  function match4(pts) {      // 和蓋章散步的 matchStamp 相同：最多取最近 8 點，找 4 點組合
+    let best = null; if (pts.length < 4) return best;
+    subsets(pts.slice(-8), 4).forEach((sub) => { const g = sigOf(sub), e = sigErr(g.sig, RULE.sig), ok = e <= RULE.tol && g.size >= RULE.min && g.size <= RULE.max; if (!best || (ok && !best.ok) || (ok === best.ok && e < best.err)) best = { ok, err: e, size: g.size }; });
+    return best;
+  }
   function fit() { const r = pad.getBoundingClientRect(), k = window.devicePixelRatio || 1; cv.width = Math.round(r.width * k); cv.height = Math.round(r.height * k); g.setTransform(k, 0, 0, k, 0, 0); }
   function draw(P, live) {
     const r = pad.getBoundingClientRect(); g.clearRect(0, 0, r.width, r.height); g.lineWidth = 1.5; g.strokeStyle = 'rgba(201,71,58,.45)'; g.textAlign = 'center';
@@ -87,11 +95,11 @@ td{padding:5px 4px;border-top:1px solid #EFE5D4;vertical-align:top}td:first-chil
   }
   const cls = (v) => v === true ? 'ok' : v === false ? 'no' : 'na';
   function show(p) {
-    $('rRead').textContent = p.n + ' 個點｜點數變化 ' + p.seq.join('→') + '｜滿點 ' + (p.msMax / 1000).toFixed(1) + ' 秒｜系統中斷 ' + p.cancel + ' 次';
-    $('rMine').innerHTML = '<span class="' + cls(p.mine.ok) + '">' + (p.mine.ok ? '通過' : '不通過') + '</span>' + (p.mine.err != null ? '（誤差 ' + p.mine.err.toFixed(3) + '、大小 ' + p.mine.size.toFixed(0) + '）' : '') + (p.mine.why ? ' ' + p.mine.why : '');
+    $('rRead').textContent = '最多 ' + p.n + ' 個點｜落下花 ' + p.land + ' 毫秒｜滿點 ' + (p.msMax / 1000).toFixed(1) + ' 秒' + (p.byCancel ? '｜被手機系統中斷' : '') + '｜點數變化 ' + p.seq.join('→');
+    $('rMine').innerHTML = '<span class="' + cls(p.mine.ok) + '">' + (p.mine.ok ? '通過' : '不通過') + '</span>' + (p.mine.err != null ? '（誤差 ' + p.mine.err.toFixed(3) + '、大小 ' + p.mine.size.toFixed(0) + (p.mine.ok ? '、第 ' + p.mine.at + ' 毫秒認到' : '') + '）' : '') + (p.mine.why ? ' ' + p.mine.why : '');
     const a = p.api; $('rApi').innerHTML = !a.sent ? '<span class="na">沒送</span> ' + a.why : a.pending ? '<span class="na">比對中…</span>' : a.err ? '<span class="na">連不上</span> ' + a.err : '<span class="' + cls(a.matched === true) + '">' + (a.matched === true ? '通過' : '不通過') + '</span>（' + (a.code || '') + (a.msg ? '：' + a.msg : '') + '，' + a.ms + ' ms）';
     $('rUp').innerHTML = p.up === 'ok' ? '<span class="ok">已回傳</span>' : p.up === 'fail' ? '<span class="no">回傳失敗</span>（請按「複製全部數據」）' : p.up === 'wait' ? '<span class="na">回傳中…</span>' : '<span class="na">未設定回傳網址</span>（請按「複製全部數據」）';
-    $('hist').textContent = presses.slice(-12).map((q) => '#' + q.i + ' ' + q.n + ' 點｜我 ' + (q.mine.ok ? '✓' : '✗') + '｜廠商 ' + (!q.api.sent ? '—' : q.api.pending ? '…' : q.api.matched === true ? '✓' : q.api.err ? '?' : '✗')).join('\n');
+    $('hist').textContent = presses.slice(-12).map((q) => '#' + q.i + ' ' + q.n + ' 點' + (q.byCancel ? '（中斷）' : '') + '｜我 ' + (q.mine.ok ? '✓' : '✗') + '｜廠商 ' + (!q.api.sent ? '—' : q.api.pending ? '…' : q.api.matched === true ? '✓' : q.api.err ? '?' : '✗')).join('\n');
     $('out').value = JSON.stringify({ phone: $('phone').value.trim(), ua: navigator.userAgent, presses: presses.map(lean) });
     status();
   }
@@ -110,29 +118,39 @@ td{padding:5px 4px;border-top:1px solid #EFE5D4;vertical-align:top}td:first-chil
       .then((r) => r.json().then((j) => { p.api = { sent: true, tp, http: r.status, matched: j.matched === true, code: j.code || '', msg: j.errorMessage || '', ms: Date.now() - t0 }; }))
       .catch((e) => { p.api = { sent: true, tp, err: String(e && e.message || e), ms: Date.now() - t0 }; });
   }
-  function finish() {
+  function finish(byCancel) {
     if (!cur) return; const c = cur; cur = null; pad.classList.remove('on'); if (c.maxN < 1) return;
-    const rect = pad.getBoundingClientRect(), pts = c.ids.map((id) => ({ x: c.sum[id].x / c.cnt, y: c.sum[id].y / c.cnt })), s = pts.length > 1 ? sigOf(pts) : { d: [], sig: [], size: 0 };
-    const p = { i: ++seq, t: new Date().toISOString(), n: pts.length, seq: c.seq, ms: Math.round(performance.now() - c.t0), msMax: Math.round((c.dropped ? c.tMaxEnd : performance.now()) - c.tMax), cancel: c.cancel, ev: c.ev,
-      pad: [Math.round(rect.width), Math.round(rect.height)], pts: pts.map((q) => [+q.x.toFixed(1), +q.y.toFixed(1)]), d: s.d.map((x) => +x.toFixed(1)), sig: s.sig.map((x) => +x.toFixed(3)), mine: mine(pts), api: { sent: false, why: '不是剛好 4 點（廠商只收 4 點）' }, tl: c.tl };
-    presses.push(p); if (presses.length > 40) presses.shift(); draw(pts, false);
+    const rect = pad.getBoundingClientRect(), pts = c.ids.map((id) => ({ x: c.sum[id].x / c.cnt, y: c.sum[id].y / c.cnt })), s = pts.length > 1 ? sigOf(pts) : { d: [], sig: [], size: 0 }, now = performance.now();
+    const m = c.hit || c.best, mineR = c.hit ? { ok: true, err: +c.hit.err.toFixed(4), size: +c.hit.size.toFixed(1), at: c.hit.at, why: '' } : m ? { ok: false, err: +m.err.toFixed(4), size: +m.size.toFixed(1), why: m.err > RULE.tol ? '形狀不符' : '大小超出 ' + RULE.min + '～' + RULE.max } : { ok: false, why: '最多只讀到 ' + c.maxN + ' 點（要 4）' };
+    const p = { i: ++seq, t: new Date().toISOString(), n: c.maxN, seq: c.seq, ms: Math.round(now - c.t0), land: Math.round(c.tMax - c.t0), msMax: Math.round((c.dropped ? c.tMaxEnd : now) - c.tMax), cancel: c.cancel, byCancel: !!byCancel, ev: c.ev,
+      pad: [Math.round(rect.width), Math.round(rect.height)], pts: pts.map((q) => [+q.x.toFixed(1), +q.y.toFixed(1)]), d: s.d.map((x) => +x.toFixed(1)), sig: s.sig.map((x) => +x.toFixed(3)), mine: mineR, api: { sent: false, why: '沒有出現剛好 4 點（廠商只收 4 點）' }, tl: c.tl };
+    presses.push(p); if (presses.length > 60) presses.shift(); draw(pts, false);
     (c.first4 ? askApi(p, c.first4, rect) : Promise.resolve()).then(() => { show(p); upload(p); }); show(p);
   }
   function onT(e) {
     if (e.cancelable) e.preventDefault(); if (pad.classList.contains('off')) return;
-    const rect = pad.getBoundingClientRect(), ts = [...e.touches].map((t) => ({ id: t.identifier, x: t.clientX - rect.left, y: t.clientY - rect.top })), now = performance.now();
-    if (!cur) cur = { t0: now, maxN: 0, ids: [], sum: {}, cnt: 0, seq: [], cancel: 0, ev: 0, tMax: now, tMaxEnd: now, dropped: false, tl: [], first4: null };
-    cur.ev++; if (e.type === 'touchcancel') cur.cancel++;
-    if (cur.tl.length < 60) cur.tl.push([Math.round(now - cur.t0), e.type.slice(5, 6), ts.map((t) => [t.id, Math.round(t.x), Math.round(t.y)])]);      // 時間軸：毫秒、事件(s/m/e/c)、當下所有觸點
+    const rect = pad.getBoundingClientRect(), now = performance.now(), isC = e.type === 'touchcancel';
+    /* 系統中斷後殘留的舊觸點（位置沒變）不算；位置變了就是新的觸點 */
+    if (e.type === 'touchstart') [...e.changedTouches].forEach((t) => { delete stale[t.identifier]; });      // 重新按下的觸點一定是新的（就算位置剛好一樣）
+    const raw = [...e.touches].map((t) => ({ id: t.identifier, x: t.clientX - rect.left, y: t.clientY - rect.top, k: t.clientX.toFixed(1) + ',' + t.clientY.toFixed(1) }));
+    const ts = isC ? [] : raw.filter((t) => { if (stale[t.id] === t.k) return false; delete stale[t.id]; return true; });
+    if (isC) { stale = {}; raw.forEach((t) => { stale[t.id] = t.k; }); }
+    if (!cur) { if (!ts.length && !isC) return; cur = { t0: now, maxN: 0, ids: [], sum: {}, cnt: 0, seq: [], cancel: 0, ev: 0, tMax: now, tMaxEnd: now, dropped: false, tl: [], tlT: -999, first4: null, seen: [], hit: null, best: null }; }
+    cur.ev++; if (isC) cur.cancel++;
+    if (cur.tl.length < 150 && (e.type !== 'touchmove' || now - cur.tlT >= 150)) { cur.tlT = now; cur.tl.push([Math.round(now - cur.t0), e.type.slice(5, 6), (isC ? raw : ts).map((t) => [t.id, Math.round(t.x), Math.round(t.y)])]); }      // 時間軸：毫秒、事件(s/m/e/c)、當下觸點；移動每 0.15 秒記一次
     if (cur.seq[cur.seq.length - 1] !== ts.length) cur.seq.push(ts.length);
     if (cur.maxN && ts.length < cur.maxN && !cur.dropped) { cur.tMaxEnd = now; cur.dropped = true; }
-    if (!ts.length) { finish(); return; }
-    pad.classList.add('on');
+    /* 我的規則：和蓋章散步一樣，觸點保留 0.6 秒，任何一刻湊齊就算 */
+    ts.forEach((q) => { const o = cur.seen.find((z) => Math.hypot(z.x - q.x, z.y - q.y) < 14); if (o) { o.x = q.x; o.y = q.y; o.t = now; } else cur.seen.push({ x: q.x, y: q.y, t: now }); });
+    cur.seen = cur.seen.filter((z) => now - z.t < 600);
+    if (!cur.hit) { const m = match4(cur.seen); if (m) { if (m.ok) cur.hit = Object.assign({ at: Math.round(now - cur.t0) }, m); else if (!cur.best || m.err < cur.best.err) cur.best = m; } }
     if (ts.length === 4 && !cur.first4) cur.first4 = ts.map((t) => ({ x: t.x, y: t.y }));
+    if (!ts.length) { finish(isC); return; }
+    pad.classList.add('on');
     const ids = ts.map((t) => t.id).sort((a, b) => a - b), key = ids.join(',');
     if (ts.length > cur.maxN || (ts.length === cur.maxN && key !== cur.ids.join(','))) { cur.maxN = ts.length; cur.ids = ids; cur.sum = {}; cur.cnt = 0; cur.tMax = now; cur.dropped = false; }
     if (ts.length === cur.maxN) { ts.forEach((t) => { const q = cur.sum[t.id] || (cur.sum[t.id] = { x: 0, y: 0 }); q.x += t.x; q.y += t.y; }); cur.cnt++; }
-    draw(ts, true); $('rRead').textContent = '感應中：' + ts.length + ' 個點';
+    draw(ts, true); $('rRead').textContent = '感應中：' + ts.length + ' 個點' + (cur.hit ? '（已認到印章）' : '');
   }
   ['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach((k) => pad.addEventListener(k, onT, { passive: false }));
   $('phone').value = rd(LS + '_phone'); $('phone').addEventListener('input', () => { wr(LS + '_phone', $('phone').value.trim()); status(); });
@@ -144,7 +162,7 @@ td{padding:5px 4px;border-top:1px solid #EFE5D4;vertical-align:top}td:first-chil
   $('clr').onclick = () => { presses.length = 0; fit(); ['rRead', 'rMine', 'rApi', 'rUp'].forEach((id) => { $(id).textContent = '—'; }); $('hist').textContent = ''; $('out').value = ''; $('say').textContent = '這頁的紀錄清掉了（已回傳的不受影響）。'; status(); };
   $('reset').onclick = () => { let ok = true; try { localStorage.removeItem('kiteStamp1'); } catch (e) { ok = false; } $('say').textContent = ok ? '這支手機的蓋章紀錄清掉了，六站都可以重蓋。' : '清不掉（這個瀏覽器不能存資料）。'; };
   window.addEventListener('resize', fit); fit(); status();
-  window.__lab = { presses, mine, CFG: { api: !!(CFG.rule && CFG.store), up: !!CFG.up } };
+  window.__lab = { presses, match4, CFG: { api: !!(CFG.rule && CFG.store), up: !!CFG.up } };
 })();
 </script>
 </body>
