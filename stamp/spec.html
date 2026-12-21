@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>感應章規格讀取</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;background:#F6F0E5;color:#3E2B1D;font:15px/1.5 'Noto Sans TC','PingFang TC','Microsoft JhengHei',system-ui,sans-serif;-webkit-text-size-adjust:100%}
+header{display:flex;align-items:center;justify-content:space-between;padding:calc(8px + env(safe-area-inset-top,0px)) 14px 8px}
+header b{font-size:17px}header a{color:#2F7F86;font-size:14px}
+#pad{position:relative;margin:0 10px;height:46vh;min-height:300px;border-radius:18px;border:3px dashed #C9473A;background:#FFF8EC;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overflow:hidden}
+#pad.on{background:#FFE9C4}
+#cv{position:absolute;inset:0;width:100%;height:100%}
+#tip{position:absolute;left:0;right:0;bottom:10px;margin:0;text-align:center;font-weight:700;color:#C9473A;pointer-events:none}
+#big{margin:10px 14px 0;font-size:19px;font-weight:800}
+#sum{margin:2px 14px 0;font-size:14px;color:#6D5A48;white-space:pre-wrap}
+.btns{display:flex;gap:8px;margin:10px 10px 0}
+.btns button{flex:1;font:inherit;font-weight:700;border:0;border-radius:12px;padding:12px 6px;background:#2F7F86;color:#fff}
+.btns button.b{background:#C9473A}.btns button.c{background:#fff;color:#6D5A48;border:1.5px solid #C9A27A;flex:0 0 76px}
+#say{margin:8px 14px 0;min-height:22px;font-weight:700;color:#2F7F86}
+#out{display:block;width:calc(100% - 20px);margin:8px 10px 24px;height:230px;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;border:1.5px solid #C9A27A;border-radius:10px;padding:8px;background:#fff;color:#3E2B1D}
+</style>
+</head>
+<body>
+<header><b>感應章規格讀取</b><a href="./">回蓋章散步</a></header>
+<div id="pad"><canvas id="cv"></canvas><p id="tip">把印章平平蓋在這一塊，停 1 秒再拿起來</p></div>
+<p id="big">還沒讀到印章</p>
+<p id="sum">同一顆章請蓋 3 次，確認每次讀到的都一樣。</p>
+<div class="btns"><button type="button" id="copy">複製數據</button><button type="button" class="b" id="apply">套用到這支手機</button><button type="button" class="c" id="clr">清除</button></div>
+<p id="say"></p>
+<textarea id="out" readonly aria-label="讀到的規格數據"></textarea>
+<script>
+/* 感應章規格讀取（v1，Dari 12/21）：把實體感應章蓋在螢幕上，讀出觸點數、各點位置與間距。
+   「套用到這支手機」會把排法存到這支手機（kiteStampPat1），蓋章散步就會認這顆章；數據請複製或截圖給 Claude 寫進程式。 */
+(function () {
+  const $ = (id) => document.getElementById(id), pad = $('pad'), cv = $('cv'), g = cv.getContext('2d');
+  const BUILT = { sig: [0.5, 0.5, 0.5, 0.707, 0.707, 1], min: 60, max: 190 }, KEY = 'kiteStampPat1', presses = [];
+  let cur = null;
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  function sigOf(pts) { const d = []; for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) d.push(dist(pts[i], pts[j])); d.sort((a, b) => a - b); const L = d[d.length - 1] || 1; return { d, sig: d.map((x) => x / L), size: L }; }
+  function sigErr(a, b) { if (a.length !== b.length) return 9; let e = 0; for (let i = 0; i < a.length; i++) e += (a[i] - b[i]) * (a[i] - b[i]); return Math.sqrt(e / a.length); }
+  function fit() { const r = pad.getBoundingClientRect(), k = window.devicePixelRatio || 1; cv.width = Math.round(r.width * k); cv.height = Math.round(r.height * k); g.setTransform(k, 0, 0, k, 0, 0); }
+  function draw(pts, live) {
+    const r = pad.getBoundingClientRect(); g.clearRect(0, 0, r.width, r.height);
+    const P = pts.map((p) => ({ x: p.x - r.left, y: p.y - r.top }));
+    g.lineWidth = 1.5; g.strokeStyle = 'rgba(201,71,58,.45)'; g.fillStyle = '#6D5A48'; g.font = '11px system-ui'; g.textAlign = 'center';
+    if (!live) for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) { g.beginPath(); g.moveTo(P[i].x, P[i].y); g.lineTo(P[j].x, P[j].y); g.stroke(); g.fillText(dist(P[i], P[j]).toFixed(0), (P[i].x + P[j].x) / 2, (P[i].y + P[j].y) / 2 - 3); }
+    P.forEach((p, i) => { g.beginPath(); g.arc(p.x, p.y, 13, 0, 7); g.fillStyle = live ? 'rgba(201,71,58,.5)' : '#C9473A'; g.fill(); g.fillStyle = '#fff'; g.font = 'bold 13px system-ui'; g.fillText(String(i + 1), p.x, p.y + 4.5); });
+  }
+  function device() { const s = window.screen || {}; return '螢幕 ' + innerWidth + '×' + innerHeight + ' CSS px｜倍率 ' + (window.devicePixelRatio || 1) + '｜實體 ' + (s.width || '?') + '×' + (s.height || '?') + '\n手機 ' + navigator.userAgent; }
+  function consistency() { const last = presses[presses.length - 1]; if (!last) return null; const same = presses.filter((p) => p.n === last.n && sigErr(p.sig, last.sig) <= 0.08 && Math.abs(p.size - last.size) <= last.size * 0.15); return { last, same }; }
+  function report() {
+    const c = consistency();
+    if (!c) { $('big').textContent = '還沒讀到印章'; $('sum').textContent = '同一顆章請蓋 3 次，確認每次讀到的都一樣。'; $('out').value = ''; return; }
+    const L = c.last, e = L.n === 4 ? sigErr(L.sig, BUILT.sig) : 9, okB = e <= 0.10 && L.size >= BUILT.min && L.size <= BUILT.max;
+    $('big').textContent = '讀到 ' + L.n + ' 個觸點｜最遠兩點 ' + L.size.toFixed(0) + ' px';
+    $('sum').textContent = '已蓋 ' + presses.length + ' 次，其中 ' + c.same.length + ' 次跟最後一次一樣' + (c.same.length >= 3 ? '（穩定，可以套用）' : '（請多蓋幾次）') + '\n跟程式內建的排法比：' + (L.n !== 4 ? '點數不同（內建是 4 點）' : '形狀誤差 ' + e.toFixed(3) + (e <= 0.10 ? ' 合格' : ' 不合格') + '、大小 ' + (L.size >= BUILT.min && L.size <= BUILT.max ? '合格' : '超出 60～190') + (okB ? ' → 應該蓋得過' : ''));
+    const d = new Date(), pad2 = (x) => String(x).padStart(2, '0');
+    $('out').value = '感應章規格 v1｜' + d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + '\n' + device() + '\n' +
+      presses.map((p, i) => '第' + (i + 1) + '次｜點數 ' + p.n + '｜最遠 ' + p.size.toFixed(1) + 'px｜按住 ' + (p.ms / 1000).toFixed(1) + ' 秒｜點數變化 ' + p.seq.join('→') +
+        '\n 座標(px，第1點為原點)：' + p.pts.map((q) => '(' + (q.x - p.pts[0].x).toFixed(1) + ',' + (q.y - p.pts[0].y).toFixed(1) + ')').join(' ') +
+        '\n 距離(px，短到長)：' + p.d.map((x) => x.toFixed(1)).join(' ') +
+        '\n 比例：' + p.sig.map((x) => x.toFixed(3)).join(' ') +
+        (p.rad.length ? '\n 觸點半徑：' + p.rad.join(' ') : '')).join('\n') +
+      '\n一致：' + c.same.length + ' / ' + presses.length + ' 次｜內建比對：' + (L.n === 4 ? '誤差 ' + e.toFixed(3) : '點數不同');
+  }
+  function finish() {
+    if (!cur) return; const c = cur; cur = null; pad.classList.remove('on');
+    if (c.maxN < 1) return;
+    const ids = c.ids, pts = ids.map((id) => ({ x: c.sum[id].x / c.cnt, y: c.sum[id].y / c.cnt }));
+    if (pts.length < 2) { draw(pts, false); $('say').textContent = '只讀到 1 個點，這是手指或章沒壓平。'; return; }
+    const s = sigOf(pts); presses.push({ n: pts.length, pts, d: s.d, sig: s.sig, size: s.size, ms: performance.now() - c.t0, seq: c.seq, rad: ids.map((id) => c.rad[id]).filter((x) => x) });
+    if (presses.length > 8) presses.shift();
+    draw(pts, false); $('say').textContent = ''; report();
+  }
+  function onT(e) {
+    e.preventDefault(); const ts = [...e.touches];
+    if (!cur) cur = { t0: performance.now(), maxN: 0, ids: [], sum: {}, rad: {}, cnt: 0, seq: [] };
+    if (cur.seq[cur.seq.length - 1] !== ts.length) cur.seq.push(ts.length);
+    if (!ts.length) { finish(); return; }
+    pad.classList.add('on');
+    const ids = ts.map((t) => t.identifier).sort((a, b) => a - b), key = ids.join(',');
+    if (ts.length > cur.maxN || (ts.length === cur.maxN && key !== cur.ids.join(','))) { cur.maxN = ts.length; cur.ids = ids; cur.sum = {}; cur.cnt = 0; }      // 點數變多（或換了一組點）就重新累計
+    if (ts.length === cur.maxN) { ts.forEach((t) => { const q = cur.sum[t.identifier] || (cur.sum[t.identifier] = { x: 0, y: 0 }); q.x += t.clientX; q.y += t.clientY; if (t.radiusX) cur.rad[t.identifier] = Math.round(t.radiusX); }); cur.cnt++; }
+    draw(ts.map((t) => ({ x: t.clientX, y: t.clientY })), true);
+    $('big').textContent = '感應中：' + ts.length + ' 個觸點';
+  }
+  ['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach((k) => pad.addEventListener(k, onT, { passive: false }));
+  $('copy').onclick = () => {
+    const t = $('out').value; if (!t) { $('say').textContent = '還沒有數據，先蓋章。'; return; }
+    const fb = () => { $('out').focus(); $('out').select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) {} $('say').textContent = ok ? '已複製，貼給 Claude 就可以。' : '複製不了，請直接截圖這一頁。'; };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(() => { $('say').textContent = '已複製，貼給 Claude 就可以。'; }, fb); else fb();
+  };
+  $('apply').onclick = () => {
+    const c = consistency(); if (!c) { $('say').textContent = '還沒有數據，先蓋章。'; return; }
+    if (c.last.n < 3) { $('say').textContent = '至少要 3 個觸點才能套用。'; return; }
+    if (c.last.n > 6) { $('say').textContent = '觸點超過 6 個，先把數據給 Claude 看。'; return; }
+    if (c.same.length < 2) { $('say').textContent = '請同一顆章再蓋一次，兩次一樣才套用。'; return; }
+    const k = c.same.length, avg = { n: c.last.n, sig: c.last.sig.map((_, i) => c.same.reduce((a, p) => a + p.sig[i], 0) / k), size: c.same.reduce((a, p) => a + p.size, 0) / k, at: Date.now() };
+    let ok = true; try { localStorage.setItem(KEY, JSON.stringify({ A: avg })); } catch (e) { ok = false; }
+    $('say').textContent = ok ? '已套用（' + k + ' 次的平均）。按右上「回蓋章散步」，點任一站試蓋。' : '這支手機存不了資料。';
+  };
+  $('clr').onclick = () => { presses.length = 0; fit(); report(); $('say').textContent = '已清除畫面上的紀錄。'; };
+  window.addEventListener('resize', fit); fit(); report();
+  window.__spec = { presses, sigOf, sigErr };
+})();
+</script>
+</body>
+</html>
