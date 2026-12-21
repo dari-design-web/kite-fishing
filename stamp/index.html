@@ -132,14 +132,6 @@ summary{font-weight:700;font-size:14px;cursor:pointer}
 .tools button{font:inherit;font-size:12.5px;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--paper)}
 .tools button[aria-pressed="true"]{background:#2B3A40;color:#fff}
 /* 跳出畫面 */
-.tp{position:fixed;inset:0;z-index:25;background:#F6F0E5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center;touch-action:none;-webkit-user-select:none;user-select:none}
-.tp h3{margin:0;font-size:20px;color:#3E2B1D}.tp p{margin:0;font-size:13.5px;line-height:1.55;color:#6D5A48;max-width:320px}
-.tp .pad{position:relative;width:min(78vw,300px);aspect-ratio:1;border-radius:50%;border:3px dashed #C9A27A;background:radial-gradient(circle,#FFF8EC,#F3E4CC);display:flex;align-items:center;justify-content:center;color:#B08A63;font-weight:700;font-size:15px;transition:transform .15s,background .2s}
-.tp .pad.on{transform:scale(.97);background:radial-gradient(circle,#FFE9C4,#F2C98E)}
-.tp .dot{position:fixed;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:rgba(201,71,58,.35);border:2px solid #C9473A;pointer-events:none}
-.tp .sim{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:340px}.tp .sim button{font:inherit;font-size:12.5px;border:1.5px solid #C9A27A;background:#fff;border-radius:999px;padding:4px 10px;color:#6D5A48}
-.tp .x{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:14px;font-size:15px;border:0;background:none;color:#6D5A48;padding:8px}
-.tp svg{width:64px;height:64px}
 /* v3.0：實體感應章蓋章畫面（.sp）與登錄工具 */
 .sp{position:fixed;inset:0;z-index:26;background:radial-gradient(circle at 50% 46%,#FFF8EC,#F1E2C8 70%,#E6D2B0);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overflow:hidden}
 .sp .x{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));left:10px;font:inherit;font-size:15px;border:0;background:none;color:#6D5A48;padding:10px}
@@ -148,13 +140,11 @@ summary{font-weight:700;font-size:14px;cursor:pointer}
 .sp .pad{position:relative;width:min(74vw,280px);aspect-ratio:1;border-radius:28px;border:3px dashed var(--c);background:rgba(255,255,255,.55);display:flex;align-items:center;justify-content:center;transition:transform .12s,background .12s}
 .sp .pad.on{transform:scale(.97);background:rgba(255,255,255,.9)}
 .sp .ghost{position:relative;width:140px;height:140px;border-radius:22px;border:2px solid var(--c);opacity:.45;animation:spGhost 1.6s ease-in-out infinite}
-.sp .ghost i{position:absolute;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;background:var(--c)}
 .sp .padTxt{position:absolute;bottom:12px;left:0;right:0;font-size:14px;font-weight:700;color:var(--c)}
 .sp .msg{min-height:44px;font-weight:700;color:#3E2B1D}
 .sp .lnk{font:inherit;font-size:13.5px;border:0;background:none;color:#2F7F86;text-decoration:underline;padding:8px}
 .sp .dev{font-size:11px;line-height:1.45;color:#6D5A48;background:rgba(255,255,255,.75);border-radius:8px;padding:6px 8px;max-width:340px;text-align:left;word-break:break-all;white-space:pre-wrap}
 .sp .simb{font:inherit;font-size:12.5px;border:1.5px solid #C9A27A;background:#fff;border-radius:999px;padding:4px 12px;color:#6D5A48}
-.sp .tdot{position:fixed;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:var(--c);opacity:.5;pointer-events:none}
 .sp.hit{animation:spShake .34s}
 .sp .flash{position:fixed;inset:0;background:#fff;pointer-events:none;animation:spFlash .45s forwards}
 .sp .fx{position:fixed;width:0;height:0;pointer-events:none;z-index:2}
@@ -322,9 +312,9 @@ summary{font-weight:700;font-size:14px;cursor:pointer}
     <a class="btn light" href="../travel/" id="toTravel">回小鳶的小屋</a>
   </div>
   <details id="devBox" hidden>
-    <summary>測試：模擬掃 QR／感應印章</summary>
+    <summary>感應章測試工具</summary>
     <div class="tools" id="tools"></div>
-    <p class="note" style="margin-top:8px">正式版是在現場掃 QR，網址會帶點的編號（例如 <code>?spot=3</code>）。原型 <span id="ver"></span>：彩色章、夜間章、港區小地圖都已換上 ChatGPT（G-50）的暫用正式圖；稱號名稱、稀有機率、夜間時間、祕密章條件都是建議，等 Dari 決定。蓋章只存在這支手機。</p>
+    <p class="note" style="margin-top:8px">測試方法：點上面地圖的任一站，把感應章蓋在框框裡。蓋不過時，用「登錄感應章」蓋三次讓這支手機記住。版本 <span id="ver"></span>。</p>
   </details>
 </div>
 <div class="ov" id="ov" hidden><div class="sheet" id="sheet"></div></div>
@@ -854,34 +844,6 @@ function noteSheet() {
     $('ov').hidden = true; renderNotes(); sfx('pop');
   };
 }
-/* ===== v0.13（C-106，D65⑨）：感應印章測試模式 =====
-   正式版想法：館內每站放一顆實體感應章，章底有 3 個導電點，每顆的三角形排法不同；章壓在手機螢幕上，網頁讀到 3 個觸控點，
-   用三角形的邊長比例認出是哪一站。現在用三根手指模擬（排法對不準時，取最接近的那一站），電腦上可用下面的按鈕模擬。 */
-const STAMP_TRI = { 1: [0.45, 0.62], 2: [0.55, 0.88], 3: [0.72, 0.76], 4: [0.5, 1], 5: [0.86, 0.95], 6: [0.34, 0.96] };      // 三邊由短到長，除以最長邊
-function triSig(pts) { const d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y); const L = [d(pts[0], pts[1]), d(pts[1], pts[2]), d(pts[0], pts[2])].sort((a, b) => a - b); return [L[0] / L[2], L[1] / L[2], L[2]]; }
-function matchTri(sig) { let best = 1, bd = 9; for (const id in STAMP_TRI) { const t = STAMP_TRI[id], e = Math.hypot(t[0] - sig[0], t[1] - sig[1]); if (e < bd) { bd = e; best = +id; } } return { id: best, err: bd }; }
-function triSvg(id) { const t = STAMP_TRI[id], c = 1, a = t[0], b = t[1]; const x = (b * b + c * c - a * a) / (2 * c), y = Math.sqrt(Math.max(0, b * b - x * x)); const s = 52, ox = 6, oy = 58; const P = [[0, 0], [c, 0], [x, y]].map((q) => [ox + q[0] * s, oy - q[1] * s]); return '<svg viewBox="0 0 64 64"><polygon points="' + P.map((q) => q.join(',')).join(' ') + '" fill="#F2C98E" stroke="#C9473A" stroke-width="2"/>' + P.map((q) => '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="5" fill="#C9473A"/>').join('') + '</svg>'; }
-function openTouchPad() {
-  const w = document.createElement('div'); w.className = 'tp';
-  w.innerHTML = '<button class="x" type="button">✕ 關閉</button><h3>感應印章（測試）</h3><p>正式版：把館內的實體印章壓在螢幕上，就會蓋出那一站的章。<br>現在請用<b>三根手指</b>一起按住圓圈，停一下。<br><small>建議：大人扶穩手機，小朋友來蓋。</small></p><div class="pad" id="tpPad">把章放這裡</div><p id="tpMsg">還沒感應到</p><div class="sim">' + SPOTS.map((s) => '<button type="button" data-id="' + s.id + '">模擬第 ' + s.id + ' 顆章</button>').join('') + '</div>';
-  document.body.appendChild(w);
-  const pad = w.querySelector('#tpPad'), msg = w.querySelector('#tpMsg'); let hold = 0, done = false, dots = [];
-  const close = () => { w.remove(); };
-  const clearDots = () => { dots.forEach((d) => d.remove()); dots = []; };
-  const fire = (id, note) => { if (done) return; done = true; sfx('stamp'); try { navigator.vibrate && navigator.vibrate(40); } catch (e) {} pad.innerHTML = '<span style="font-size:22px;color:#C9473A">章收好啦！</span>'; msg.innerHTML = triSvg(id) + '<br>感應到：<b>第 ' + id + ' 站「' + SPOTS.find((s) => s.id === id).name + '」</b>' + (note || ''); setTimeout(() => { close(); scan(id); }, 650); };
-  w.querySelector('.x').onclick = close;
-  w.querySelectorAll('.sim button').forEach((b) => (b.onclick = () => fire(+b.dataset.id, '')));
-  const onT = (e) => {
-    e.preventDefault(); clearDots();
-    const ts = [...e.touches]; ts.forEach((t) => { const d = document.createElement('i'); d.className = 'dot'; d.style.left = t.clientX + 'px'; d.style.top = t.clientY + 'px'; w.appendChild(d); dots.push(d); });
-    pad.classList.toggle('on', ts.length >= 3);
-    clearTimeout(hold);
-    if (ts.length >= 3) { msg.textContent = '感應中…'; const pts = ts.slice(0, 3).map((t) => ({ x: t.clientX, y: t.clientY })); hold = setTimeout(() => { const sig = triSig(pts); if (sig[2] < 30) { msg.textContent = '手指太靠近了，張開一點再試'; return; } const m = matchTri(sig); fire(m.id, m.err > 0.12 ? '<br><small>（手指排法不準，先算最接近的那一站）</small>' : ''); }, 350); }
-    else msg.textContent = ts.length ? '再多一根手指（要三根）' : (done ? msg.textContent : '還沒讀到，請抬起來再放一次');
-  };
-  ['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach((k) => w.addEventListener(k, onT, { passive: false }));
-}
-window.__touchStamp = { triSig, matchTri, STAMP_TRI, open: openTouchPad };
 /* ===== v3.0（Dari 12/21）：實體感應章打卡 =====
    Dari 買的感應章：章面 2.2×2.2 公分，底部 4 個導電點（正方形的三個角＋正中央）。章壓在螢幕上，網頁會讀到 4 個觸控點；
    用「兩兩距離除以最長那一段」的比例認章（不受手機螢幕大小和章的方向影響），再用最長那一段的長度擋掉手指亂按。
@@ -904,17 +866,16 @@ function touchPts(e) { return [...e.touches].map((t) => ({ x: t.clientX, y: t.cl
 function openStampPad(s) {
   const own = !!P.spots[s.id], key = SPOT_STAMP[s.id], w = document.createElement('div'); w.className = 'sp'; w.style.setProperty('--c', s.color);
   w.innerHTML = '<button class="x" type="button">‹ 返回</button><div class="top"><span class="no">第 ' + s.id + ' 站</span><h3>' + (own ? s.name + '章・再蓋一次' : s.riddle) + '</h3><p>' + (own ? '換一天再蓋，章會升級。' : '找到這一站的小鳶印章，') + '把印章<b>平平地蓋在框框裡</b>，手要握住印章。</p></div>' +
-    '<div class="pad" id="spPad"><span class="ghost"><i style="left:24%;top:24%"></i><i style="left:76%;top:24%"></i><i style="left:50%;top:50%"></i><i style="left:24%;top:76%"></i></span><span class="padTxt">印章蓋這裡</span></div>' +
+    '<div class="pad" id="spPad"><span class="ghost"></span><span class="padTxt">印章蓋這裡</span></div>' +
     '<p class="msg" id="spMsg">等你蓋章…</p>' + (own ? '<button class="lnk" type="button" id="spSee">看看這個章</button>' : '') +
-    (DEV ? '<div class="dev" id="spDev">測試資訊：還沒讀到觸控點</div><button class="simb" type="button" id="spSim">模擬蓋章（測試用）</button>' : '');
+    (DEV ? '<div class="dev" id="spDev">測試資訊：還沒讀到觸控點</div>' : '');
   document.body.appendChild(w);
-  const pad = w.querySelector('#spPad'), msg = w.querySelector('#spMsg'), dev = w.querySelector('#spDev'); let done = false, dots = [], best = null, maxN = 0, miss = 0;
+  const pad = w.querySelector('#spPad'), msg = w.querySelector('#spMsg'), dev = w.querySelector('#spDev'); let done = false, best = null, maxN = 0, miss = 0;
   const close = () => { w.remove(); };
-  const clearDots = () => { dots.forEach((d) => d.remove()); dots = []; };
   const diag = (pts, m) => { const g = ptsSig(pts); window.__stampDiag = { n: pts.length, size: Math.round(g.size), sig: g.sig.map((x) => +x.toFixed(3)), err: +m.err.toFixed(3), ok: m.ok, src: m.src, dpr: window.devicePixelRatio, vw: innerWidth };
     if (dev) dev.textContent = '測試資訊｜點數 ' + pts.length + '｜最長 ' + Math.round(g.size) + 'px｜誤差 ' + m.err.toFixed(3) + (m.ok ? ' ✓' + m.src : ' ✗') + '\n比例 ' + g.sig.map((x) => x.toFixed(2)).join(' ') + '\n螢幕寬 ' + innerWidth + '｜倍率 ' + window.devicePixelRatio; };
   const hit = (cx, cy) => {
-    if (done) return; done = true; clearDots(); cx = Math.max(100, Math.min(innerWidth - 100, cx)); cy = Math.max(120, Math.min(innerHeight - 120, cy));
+    if (done) return; done = true; cx = Math.max(100, Math.min(innerWidth - 100, cx)); cy = Math.max(120, Math.min(innerHeight - 120, cy));
     scan(s.id, { fx: (v, next) => {
       w.classList.add('hit', 'fin'); try { navigator.vibrate && navigator.vibrate([45, 30, 70]); } catch (e) {} sfx('stamp'); setTimeout(() => sfx('chime'), 260);
       const fl = document.createElement('div'); fl.className = 'flash'; w.appendChild(fl);
@@ -928,11 +889,10 @@ function openStampPad(s) {
   };
   w.querySelector('.x').onclick = close;
   if (own) w.querySelector('#spSee').onclick = () => { close(); showStory(s, false, []); };
-  if (DEV) w.querySelector('#spSim').onclick = () => { const r = pad.getBoundingClientRect(); hit(r.left + r.width / 2, r.top + r.height / 2); };
   const onT = (e) => {
     if (e.target.closest && e.target.closest('button') && e.touches.length <= 1) return;      // 讓返回、連結按鈕照常可點
-    e.preventDefault(); if (done) return; clearDots();
-    const pts = touchPts(e); pts.forEach((t) => { const d = document.createElement('i'); d.className = 'tdot'; d.style.left = t.x + 'px'; d.style.top = t.y + 'px'; w.appendChild(d); dots.push(d); });
+    e.preventDefault(); if (done) return;
+    const pts = touchPts(e);      // Dari 12/21：蓋章時不畫出觸控點位
     pad.classList.toggle('on', pts.length >= 3);
     if (pts.length >= 3) { const m = matchStamp(pts, key); if (pts.length >= maxN) { maxN = pts.length; best = { pts, m }; diag(pts, m); }      // 抬起來時點會一個一個少，測試資訊只留點數最多的那一刻
       if (m.ok) { const c = m.sub.reduce((a, q) => ({ x: a.x + q.x / m.sub.length, y: a.y + q.y / m.sub.length }), { x: 0, y: 0 }); hit(c.x, c.y); return; }
@@ -950,14 +910,14 @@ function openStampLearn() {
   const w = document.createElement('div'); w.className = 'sp'; w.style.setProperty('--c', '#C9473A'); const caps = [];
   w.innerHTML = '<button class="x" type="button">‹ 關閉</button><div class="top"><span class="no">測試工具</span><h3>登錄感應章</h3><p>把印章蓋在框框裡再拿起來，<b>連續 3 次</b>。完成後請把下面的數字截圖傳給 Claude。</p></div><div class="pad" id="spPad"><span class="padTxt">印章蓋這裡（0 / 3）</span></div><p class="msg" id="spMsg">等你蓋第 1 次…</p><div class="dev" id="spDev">還沒有資料</div><button class="simb" type="button" id="spClr">清除這支手機的登錄</button>';
   document.body.appendChild(w);
-  const msg = w.querySelector('#spMsg'), dev = w.querySelector('#spDev'), txt = w.querySelector('.padTxt'); let cur = null, dots = [];
+  const msg = w.querySelector('#spMsg'), dev = w.querySelector('#spDev'), txt = w.querySelector('.padTxt'); let cur = null;
   const show = () => { const L = readJ(LEARN_KEY); dev.textContent = (caps.length ? caps.map((c, i) => '第' + (i + 1) + '次｜點數 ' + c.n + '｜最長 ' + Math.round(c.size) + 'px｜比例 ' + c.sig.map((x) => x.toFixed(2)).join(' ')).join('\n') + '\n' : '') + (L && L.A ? '已登錄｜點數 ' + L.A.n + '｜最長 ' + Math.round(L.A.size) + 'px｜比例 ' + L.A.sig.map((x) => x.toFixed(3)).join(' ') + '\n' : '這支手機還沒有登錄\n') + '螢幕寬 ' + innerWidth + '｜倍率 ' + window.devicePixelRatio; };
   show(); w.querySelector('.x').onclick = () => w.remove();
   w.querySelector('#spClr').onclick = () => { try { localStorage.removeItem(LEARN_KEY); } catch (e) {} caps.length = 0; txt.textContent = '印章蓋這裡（0 / 3）'; msg.textContent = '已清除，等你蓋第 1 次…'; show(); };
   const onT = (e) => {
     if (e.target.closest && e.target.closest('button') && e.touches.length <= 1) return;
-    e.preventDefault(); dots.forEach((d) => d.remove()); dots = [];
-    const pts = touchPts(e); pts.forEach((t) => { const d = document.createElement('i'); d.className = 'tdot'; d.style.left = t.x + 'px'; d.style.top = t.y + 'px'; w.appendChild(d); dots.push(d); });
+    e.preventDefault();
+    const pts = touchPts(e);      // Dari 12/21：蓋章時不畫出觸控點位
     if (pts.length >= 3 && (!cur || pts.length >= cur.length)) cur = pts.slice(0, 6);
     if (pts.length) { msg.textContent = '讀到 ' + pts.length + ' 個點…'; return; }
     if (!cur) { msg.textContent = '點數不夠（要 3 個以上），再蓋一次'; return; }
@@ -975,19 +935,11 @@ window.__stampTouch = { STAMP_PATS, SPOT_STAMP, ptsSig, sigErr, matchStamp, open
 
 /* ===== 測試工具 ===== */
 function FL0() { return /[?&]from=line/.test(location.search); }
-function renderTools() {
-  $('tools').innerHTML = SPOTS.map((s) => '<button type="button" data-s="' + s.id + '">掃第 ' + s.id + ' 點</button>').join('') +
-    ['gold', 'rainbow', 'night'].map((v) => '<button type="button" data-f="' + v + '" aria-pressed="' + (forceVar === v) + '">下次蓋' + VAR_NAME[v] + '</button>').join('') +
-    '<button type="button" data-s="learn">登錄感應章（實體章）</button><button type="button" data-s="touch">感應印章（三指模擬）</button><button type="button" data-s="day">模擬隔天（可再蓋）</button><button type="button" data-s="all">全部蓋好</button><button type="button" data-s="clear">清除紀錄</button>';
+function renderTools() {      // v3.0（Dari 12/21）：測試工具只留感應章要用的兩顆
+  $('tools').innerHTML = '<button type="button" data-s="learn">登錄感應章</button><button type="button" data-s="clear">清除蓋章紀錄（重新測）</button>';
   $('tools').querySelectorAll('button').forEach((b) => (b.onclick = () => {
-    if (b.dataset.f) { forceVar = forceVar === b.dataset.f ? '' : b.dataset.f; renderTools(); return; }
-    const v = b.dataset.s;
-    if (v === 'learn') { openStampLearn(); return; }
-    if (v === 'touch') { openTouchPad(); return; }
-    if (v === 'clear') { P = blank(); save(); render(); return; }
-    if (v === 'day') { for (const id in P.days) P.days[id] = P.days[id].map((x) => x === today() ? 'old-' + Math.random() : x); save(); render(); return; }
-    if (v === 'all') { SPOTS.forEach((s) => { if (!P.spots[s.id]) { P.spots[s.id] = Date.now(); P.order.push(s.id); P.days[s.id] = [today()]; } }); syncTitles(); save(); render(); checkDone(); return; }
-    try { if (forceVar) sessionStorage.setItem('kiteForceVar', forceVar); } catch (e) {} location.href = '?spot=' + v + (FL0() ? '&from=line' : '');      // v1.0：測試也走「先見朋友再蓋章」
+    if (b.dataset.s === 'learn') { openStampLearn(); return; }
+    P = blank(); save(); render();
   }));
 }
 /* ===== 配樂與音效（和其他遊戲共用開關） ===== */
