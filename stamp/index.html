@@ -314,7 +314,7 @@ summary{font-weight:700;font-size:14px;cursor:pointer}
   <details id="devBox" hidden>
     <summary>感應章測試工具</summary>
     <div class="tools" id="tools"></div>
-    <p class="note" style="margin-top:8px">測試方法：點上面地圖的任一站，把感應章蓋在框框裡。蓋不過時，用「登錄感應章」蓋三次讓這支手機記住。版本 <span id="ver"></span>。</p>
+    <p class="note" style="margin-top:8px">測試方法：點上面地圖的任一站，把感應章蓋在框框裡。蓋不過時，按「讀印章規格」讀出這顆章的點位。版本 <span id="ver"></span>。</p>
   </details>
 </div>
 <div class="ov" id="ov" hidden><div class="sheet" id="sheet"></div></div>
@@ -513,7 +513,7 @@ const SND_ICON = (() => {
 /* BGM-END */
 </script>
 <script>
-const CFG = { version: '3.0', showRec: false, key: 'kiteStamp1', rare: { gold: 0.1, rainbow: 0.02 }, nightFrom: 18, nightTo: 22 };      // v0.12：夜間 18:00–22:00（Dari 10/13 16:58，22:00 後閉店）；稀有機率仍是建議
+const CFG = { version: '3.1', showRec: false, key: 'kiteStamp1', rare: { gold: 0.1, rainbow: 0.02 }, nightFrom: 18, nightTo: 22 };      // v0.12：夜間 18:00–22:00（Dari 10/13 16:58，22:00 後閉店）；稀有機率仍是建議
 const FRAMES = [[53.3333, 40.4444], [25.0463, 46.1481], [18.9352, 75.4815], [44.4907, 86.7407], [75.9722, 77.4815], [80.5093, 56.037]], FRAME_R = 10.37;      // v0.8：G-50 港區小地圖六圈中心（%）；章容器 224px＝寬 20.74%（ChatGPT 地圖位置 JSON）
 const ROUTE = [[1, 2, [[[462.8, 559.4], [449.0, 561.0], [429.0, 568.0], [410.0, 578.0], [378.3, 588.2]]]], [2, 3, [[[330.7, 717.1], [339.0, 730.0], [337.8, 734.0]], [[294.0, 784.0], [285.0, 790.0], [301.0, 820.0], [313.0, 859.0], [313.0, 902.0], [299.0, 934.0], [287.3, 944.5]]]], [3, 4, [[[290.9, 1089.4], [315.0, 1109.0], [339.0, 1130.0], [360.0, 1145.0], [372.6, 1147.7]]]], [4, 5, [[[590.5, 1181.6], [615.0, 1184.0], [638.0, 1178.0], [662.0, 1171.0], [688.0, 1157.0], [709.0, 1138.0], [736.5, 1115.3]]]], [5, 6, [[[750.1, 963.3], [721.0, 929.0], [730.0, 903.0], [740.0, 879.0], [752.0, 857.0], [786.2, 827.8]]]], [6, 1, [[[797.0, 674.6], [784.0, 660.0], [760.0, 636.0], [742.0, 613.0], [718.0, 591.0], [700.0, 579.0], [686.0, 575.3]]]]];      // 每段 [起站, 終站, 可見路段（原圖像素）]；稱號帶的斷口不補線
 /* 6 個蓋章點（實際位置待 Dari 現勘）。color：每站主色（工作單 18）；title：蓋到就拿到的稱號（建議）；riddle：還沒去時的提示 */
@@ -848,7 +848,7 @@ function noteSheet() {
    Dari 買的感應章：章面 2.2×2.2 公分，底部 4 個導電點（正方形的三個角＋正中央）。章壓在螢幕上，網頁會讀到 4 個觸控點；
    用「兩兩距離除以最長那一段」的比例認章（不受手機螢幕大小和章的方向影響），再用最長那一段的長度擋掉手指亂按。
    現在六站都先用同一顆章（SPOT_STAMP 全部是 'A'）；之後每站訂做不同點位的章，在 STAMP_PATS 加一組、SPOT_STAMP 改對應就好。
-   內建數字是照 Dari 的照片估的（斜邊約 1.8 公分）；實機若對不上，用測試工具「登錄感應章」蓋三次，這支手機就會記住實際讀到的排法。 */
+   內建數字是照 Dari 的照片估的（斜邊約 1.8 公分）；實機若對不上，到 stamp/spec.html 讀出實際點位，「套用到這支手機」後這支手機就會認這顆章。 */
 const STAMP_PATS = { A: { n: 4, sig: [0.5, 0.5, 0.5, 0.707, 0.707, 1], min: 60, max: 190 } };      // sig：6 段距離由短到長÷最長；min/max：最長那段的 CSS px 範圍
 const SPOT_STAMP = { 1: 'A', 2: 'A', 3: 'A', 4: 'A', 5: 'A', 6: 'A' };
 const STAMP_TOL = 0.10, LEARN_KEY = 'kiteStampPat1';
@@ -868,7 +868,7 @@ function openStampPad(s) {
   w.innerHTML = '<button class="x" type="button">‹ 返回</button><div class="top"><span class="no">第 ' + s.id + ' 站</span><h3>' + (own ? s.name + '章・再蓋一次' : s.riddle) + '</h3><p>' + (own ? '換一天再蓋，章會升級。' : '找到這一站的小鳶印章，') + '把印章<b>平平地蓋在框框裡</b>，手要握住印章。</p></div>' +
     '<div class="pad" id="spPad"><span class="ghost"></span><span class="padTxt">印章蓋這裡</span></div>' +
     '<p class="msg" id="spMsg">等你蓋章…</p>' + (own ? '<button class="lnk" type="button" id="spSee">看看這個章</button>' : '') +
-    (DEV ? '<div class="dev" id="spDev">測試資訊：還沒讀到觸控點</div>' : '');
+    (DEV ? '<div class="dev" id="spDev">測試資訊：還沒讀到觸控點</div><a class="lnk" href="spec.html">讀印章規格</a>' : '');
   document.body.appendChild(w);
   const pad = w.querySelector('#spPad'), msg = w.querySelector('#spMsg'), dev = w.querySelector('#spDev'); let done = false, best = null, maxN = 0, miss = 0;
   const close = () => { w.remove(); };
@@ -890,7 +890,7 @@ function openStampPad(s) {
   w.querySelector('.x').onclick = close;
   if (own) w.querySelector('#spSee').onclick = () => { close(); showStory(s, false, []); };
   const onT = (e) => {
-    if (e.target.closest && e.target.closest('button') && e.touches.length <= 1) return;      // 讓返回、連結按鈕照常可點
+    if (e.target.closest && e.target.closest('button,a') && e.touches.length <= 1) return;      // 讓返回、連結按鈕照常可點
     e.preventDefault(); if (done) return;
     const pts = touchPts(e);      // Dari 12/21：蓋章時不畫出觸控點位
     pad.classList.toggle('on', pts.length >= 3);
@@ -905,40 +905,14 @@ function openStampPad(s) {
   };
   ['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach((k) => w.addEventListener(k, onT, { passive: false }));
 }
-/* 測試工具：登錄感應章。用實體章蓋三次，把這支手機實際讀到的點位排法記下來（只存在這支手機），之後蓋章畫面內建排法或登錄排法對得上都算。 */
-function openStampLearn() {
-  const w = document.createElement('div'); w.className = 'sp'; w.style.setProperty('--c', '#C9473A'); const caps = [];
-  w.innerHTML = '<button class="x" type="button">‹ 關閉</button><div class="top"><span class="no">測試工具</span><h3>登錄感應章</h3><p>把印章蓋在框框裡再拿起來，<b>連續 3 次</b>。完成後請把下面的數字截圖傳給 Claude。</p></div><div class="pad" id="spPad"><span class="padTxt">印章蓋這裡（0 / 3）</span></div><p class="msg" id="spMsg">等你蓋第 1 次…</p><div class="dev" id="spDev">還沒有資料</div><button class="simb" type="button" id="spClr">清除這支手機的登錄</button>';
-  document.body.appendChild(w);
-  const msg = w.querySelector('#spMsg'), dev = w.querySelector('#spDev'), txt = w.querySelector('.padTxt'); let cur = null;
-  const show = () => { const L = readJ(LEARN_KEY); dev.textContent = (caps.length ? caps.map((c, i) => '第' + (i + 1) + '次｜點數 ' + c.n + '｜最長 ' + Math.round(c.size) + 'px｜比例 ' + c.sig.map((x) => x.toFixed(2)).join(' ')).join('\n') + '\n' : '') + (L && L.A ? '已登錄｜點數 ' + L.A.n + '｜最長 ' + Math.round(L.A.size) + 'px｜比例 ' + L.A.sig.map((x) => x.toFixed(3)).join(' ') + '\n' : '這支手機還沒有登錄\n') + '螢幕寬 ' + innerWidth + '｜倍率 ' + window.devicePixelRatio; };
-  show(); w.querySelector('.x').onclick = () => w.remove();
-  w.querySelector('#spClr').onclick = () => { try { localStorage.removeItem(LEARN_KEY); } catch (e) {} caps.length = 0; txt.textContent = '印章蓋這裡（0 / 3）'; msg.textContent = '已清除，等你蓋第 1 次…'; show(); };
-  const onT = (e) => {
-    if (e.target.closest && e.target.closest('button') && e.touches.length <= 1) return;
-    e.preventDefault();
-    const pts = touchPts(e);      // Dari 12/21：蓋章時不畫出觸控點位
-    if (pts.length >= 3 && (!cur || pts.length >= cur.length)) cur = pts.slice(0, 6);
-    if (pts.length) { msg.textContent = '讀到 ' + pts.length + ' 個點…'; return; }
-    if (!cur) { msg.textContent = '點數不夠（要 3 個以上），再蓋一次'; return; }
-    const g = ptsSig(cur), c = { n: cur.length, sig: g.sig, size: g.size }; cur = null;
-    if (caps.length && (caps[0].n !== c.n || sigErr(caps[0].sig, c.sig) > 0.08)) { caps.length = 0; msg.textContent = '這次讀到的跟前面不一樣，從第 1 次重來'; txt.textContent = '印章蓋這裡（0 / 3）'; show(); return; }
-    caps.push(c); txt.textContent = '印章蓋這裡（' + caps.length + ' / 3）'; sfx('pop');
-    if (caps.length < 3) { msg.textContent = '好，再蓋第 ' + (caps.length + 1) + ' 次'; show(); return; }
-    const avg = { n: c.n, sig: c.sig.map((_, i) => (caps[0].sig[i] + caps[1].sig[i] + caps[2].sig[i]) / 3), size: (caps[0].size + caps[1].size + caps[2].size) / 3, at: Date.now() };
-    let ok = true; try { localStorage.setItem(LEARN_KEY, JSON.stringify({ A: avg })); } catch (x) { ok = false; }
-    msg.textContent = ok ? '登錄好了！回護照點任一站試蓋。請把這頁截圖給 Claude' : '這支手機存不了資料'; caps.length = 0; show();
-  };
-  ['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach((k) => w.addEventListener(k, onT, { passive: false }));
-}
-window.__stampTouch = { STAMP_PATS, SPOT_STAMP, ptsSig, sigErr, matchStamp, open: openStampPad, learn: openStampLearn };
+window.__stampTouch = { STAMP_PATS, SPOT_STAMP, ptsSig, sigErr, matchStamp, open: openStampPad };
 
 /* ===== 測試工具 ===== */
 function FL0() { return /[?&]from=line/.test(location.search); }
 function renderTools() {      // v3.0（Dari 12/21）：測試工具只留感應章要用的兩顆
-  $('tools').innerHTML = '<button type="button" data-s="learn">登錄感應章</button><button type="button" data-s="clear">清除蓋章紀錄（重新測）</button>';
+  $('tools').innerHTML = '<button type="button" data-s="spec">讀印章規格</button><button type="button" data-s="clear">清除蓋章紀錄（重新測）</button>';
   $('tools').querySelectorAll('button').forEach((b) => (b.onclick = () => {
-    if (b.dataset.s === 'learn') { openStampLearn(); return; }
+    if (b.dataset.s === 'spec') { location.href = 'spec.html'; return; }
     P = blank(); save(); render();
   }));
 }
