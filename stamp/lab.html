@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>感應章比對測試</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;background:#F6F0E5;color:#3E2B1D;font:15px/1.5 'Noto Sans TC','PingFang TC','Microsoft JhengHei',system-ui,sans-serif;-webkit-text-size-adjust:100%}
+header{display:flex;align-items:baseline;justify-content:space-between;padding:calc(8px + env(safe-area-inset-top,0px)) 14px 6px}
+header b{font-size:17px}header span{color:#6D5A48;font-size:12px}
+.card{margin:0 10px 8px;padding:10px 12px;border-radius:14px;background:#fff;border:1.5px solid #E3D3BC}
+.card label{display:block;font-size:13px;font-weight:700;color:#6D5A48;margin-bottom:4px}
+.card input{width:100%;font:inherit;font-size:16px;padding:9px 10px;border:1.5px solid #C9A27A;border-radius:10px;background:#FFFDF8}
+.st{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;font-size:12px}
+.st span{padding:2px 9px;border-radius:999px;background:#EFE5D4;color:#6D5A48}.st span.on{background:#D7EFE6;color:#1F6B55}
+#padBox{position:relative;margin:0 auto 8px;width:calc(100% - 20px);max-width:480px}
+#pad{position:relative;width:100%;aspect-ratio:800/600;border-radius:16px;border:3px dashed #C9473A;background:#FFF8EC;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overflow:hidden}
+#pad.on{background:#FFE9C4}#pad.off{opacity:.45}
+#cv{position:absolute;inset:0;width:100%;height:100%}
+#tip{position:absolute;left:0;right:0;bottom:8px;margin:0;text-align:center;font-weight:700;color:#C9473A;pointer-events:none;font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td{padding:5px 4px;border-top:1px solid #EFE5D4;vertical-align:top}td:first-child{width:38%;color:#6D5A48;font-weight:700}
+.ok{color:#1F6B55;font-weight:800}.no{color:#C9473A;font-weight:800}.na{color:#9A8A78;font-weight:700}
+#hist{font-size:12.5px;color:#6D5A48;white-space:pre-wrap;margin:6px 0 0}
+.btns{display:flex;gap:8px;margin:0 10px 8px}
+.btns button{flex:1;font:inherit;font-weight:700;border:0;border-radius:12px;padding:11px 6px;background:#2F7F86;color:#fff}
+.btns button.c{background:#fff;color:#6D5A48;border:1.5px solid #C9A27A}
+#say{margin:0 14px 8px;min-height:20px;font-weight:700;color:#2F7F86;font-size:14px}
+#out{display:block;width:calc(100% - 20px);margin:0 10px 28px;height:170px;font:11.5px/1.45 ui-monospace,Menlo,Consolas,monospace;border:1.5px solid #C9A27A;border-radius:10px;padding:8px;background:#fff;color:#3E2B1D}
+</style>
+</head>
+<body>
+<header><b>感應章比對測試</b><span>測試用・v4</span></header>
+<div class="card">
+  <label for="phone">① 先填這支手機的型號（例：小米 18 Pro Max）</label>
+  <input id="phone" type="text" autocomplete="off" maxlength="40" placeholder="手機型號">
+  <div class="st"><span id="stApi">廠商 API：未設定</span><span id="stUp">自動回傳：未設定</span><span id="stCnt">已測 0 次</span></div>
+</div>
+<div id="padBox"><div id="pad" class="off"><canvas id="cv"></canvas><p id="tip">先填手機型號</p></div></div>
+<div class="card">
+  <table>
+    <tr><td>讀到</td><td id="rRead">—</td></tr>
+    <tr><td>我的規則（4 點）</td><td id="rMine">—</td></tr>
+    <tr><td>廠商 API</td><td id="rApi">—</td></tr>
+    <tr><td>回傳</td><td id="rUp">—</td></tr>
+  </table>
+  <p id="hist"></p>
+</div>
+<p id="say"></p>
+<div class="btns"><button type="button" id="copy">複製全部數據</button><button type="button" class="c" id="clr">清除這頁紀錄</button></div>
+<div class="btns"><button type="button" class="c" id="reset">清除這支手機的蓋章紀錄（重新測蓋章用）</button></div>
+<textarea id="out" readonly aria-label="全部測試數據"></textarea>
+<script>
+/* 感應章比對測試（v4，Dari 12/21）：獨立測試頁，蓋章散步不會連到這裡。
+   每蓋一次：① 用和蓋章散步相同的規則判定；② 讀到剛好 4 個點時，照廠商示範頁的做法（800×600 座標、touchstart 當下的 4 點）送廠商 API 比對；
+   ③ 把這一次的完整紀錄（手機型號、觸點、事件時間軸、兩邊結果）自動回傳到 Dari 的 Google 試算表（有設定回傳網址時）。
+   廠商代碼不寫在程式裡（這個 repo 是公開的）：用網址 # 後面帶入一次，之後存在這支手機。回傳網址有預設值（UP_URL）。
+   網址格式：lab.html#r=<ruleCode>&s=<authStoreCode> */
+(function () {
+  const $ = (id) => document.getElementById(id), pad = $('pad'), cv = $('cv'), g = cv.getContext('2d');
+  const RULE = { sig: [0.5, 0.5, 0.5, 0.707, 0.707, 1], min: 120, max: 300, tol: 0.09 };      // 和蓋章散步內建的 A 章一致
+  const API = 'https://api.yixuqi.cn/app/signstore/sealrule/compareSimilarity/act004', UP_KEY = 'stamp-test-2026', LS = 'kiteStampLab1';
+  const UP_URL = 'https://script.google.com/macros/s/AKfycbzU5YyWCSuwqErlWyhto0z1aIvj78fQ26sPhWrB8S6IbGzEfzG3DGJ3-Jyx-9n6MhMQ/exec';      // Dari 12/21 部署的收件端（cloud/stamp_log.gs），只收測試紀錄
+  const rd = (k) => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, wr = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  /* 設定：網址 # 帶入一次就記住，然後把 # 從網址列拿掉 */
+  try { const h = new URLSearchParams(location.hash.slice(1)); ['r', 's', 'u'].forEach((k) => { if (h.get(k)) wr(LS + '_' + k, h.get(k)); }); if (location.hash) history.replaceState(null, '', location.pathname); } catch (e) {}
+  const CFG = { rule: rd(LS + '_r'), store: rd(LS + '_s'), up: rd(LS + '_u') || UP_URL };
+  const presses = []; let cur = null, seq = 0;
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  function sigOf(pts) { const d = []; for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) d.push(dist(pts[i], pts[j])); d.sort((a, b) => a - b); const L = d[d.length - 1] || 1; return { d, sig: d.map((x) => x / L), size: L }; }
+  function sigErr(a, b) { if (a.length !== b.length) return 9; let e = 0; for (let i = 0; i < a.length; i++) e += (a[i] - b[i]) * (a[i] - b[i]); return Math.sqrt(e / a.length); }
+  function mine(pts) { if (pts.length !== 4) return { ok: false, why: '點數 ' + pts.length + '（要 4）' }; const s = sigOf(pts), e = sigErr(s.sig, RULE.sig), okS = s.size >= RULE.min && s.size <= RULE.max; return { ok: e <= RULE.tol && okS, err: +e.toFixed(4), size: +s.size.toFixed(1), why: e > RULE.tol ? '形狀不符' : okS ? '' : '大小超出 ' + RULE.min + '～' + RULE.max }; }
+  function fit() { const r = pad.getBoundingClientRect(), k = window.devicePixelRatio || 1; cv.width = Math.round(r.width * k); cv.height = Math.round(r.height * k); g.setTransform(k, 0, 0, k, 0, 0); }
+  function draw(P, live) {
+    const r = pad.getBoundingClientRect(); g.clearRect(0, 0, r.width, r.height); g.lineWidth = 1.5; g.strokeStyle = 'rgba(201,71,58,.45)'; g.textAlign = 'center';
+    if (!live) for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) { g.beginPath(); g.moveTo(P[i].x, P[i].y); g.lineTo(P[j].x, P[j].y); g.stroke(); g.fillStyle = '#6D5A48'; g.font = '11px system-ui'; g.fillText(dist(P[i], P[j]).toFixed(0), (P[i].x + P[j].x) / 2, (P[i].y + P[j].y) / 2 - 3); }
+    P.forEach((p, i) => { g.beginPath(); g.arc(p.x, p.y, 12, 0, 7); g.fillStyle = live ? 'rgba(201,71,58,.5)' : '#C9473A'; g.fill(); g.fillStyle = '#fff'; g.font = 'bold 12px system-ui'; g.fillText(String(i + 1), p.x, p.y + 4); });
+  }
+  function status() {
+    $('stApi').textContent = '廠商 API：' + (CFG.rule && CFG.store ? '已設定' : '未設定'); $('stApi').className = CFG.rule && CFG.store ? 'on' : '';
+    $('stUp').textContent = '自動回傳：' + (CFG.up ? '已設定' : '未設定'); $('stUp').className = CFG.up ? 'on' : '';
+    $('stCnt').textContent = '已測 ' + presses.length + ' 次';
+    const ready = !!$('phone').value.trim(); pad.classList.toggle('off', !ready); $('tip').textContent = ready ? '把印章平平蓋在這一塊，放 3 秒再拿起來' : '先填手機型號';
+  }
+  const cls = (v) => v === true ? 'ok' : v === false ? 'no' : 'na';
+  function show(p) {
+    $('rRead').textContent = p.n + ' 個點｜點數變化 ' + p.seq.join('→') + '｜滿點 ' + (p.msMax / 1000).toFixed(1) + ' 秒｜系統中斷 ' + p.cancel + ' 次';
+    $('rMine').innerHTML = '<span class="' + cls(p.mine.ok) + '">' + (p.mine.ok ? '通過' : '不通過') + '</span>' + (p.mine.err != null ? '（誤差 ' + p.mine.err.toFixed(3) + '、大小 ' + p.mine.size.toFixed(0) + '）' : '') + (p.mine.why ? ' ' + p.mine.why : '');
+    const a = p.api; $('rApi').innerHTML = !a.sent ? '<span class="na">沒送</span> ' + a.why : a.pending ? '<span class="na">比對中…</span>' : a.err ? '<span class="na">連不上</span> ' + a.err : '<span class="' + cls(a.matched === true) + '">' + (a.matched === true ? '通過' : '不通過') + '</span>（' + (a.code || '') + (a.msg ? '：' + a.msg : '') + '，' + a.ms + ' ms）';
+    $('rUp').innerHTML = p.up === 'ok' ? '<span class="ok">已回傳</span>' : p.up === 'fail' ? '<span class="no">回傳失敗</span>（請按「複製全部數據」）' : p.up === 'wait' ? '<span class="na">回傳中…</span>' : '<span class="na">未設定回傳網址</span>（請按「複製全部數據」）';
+    $('hist').textContent = presses.slice(-12).map((q) => '#' + q.i + ' ' + q.n + ' 點｜我 ' + (q.mine.ok ? '✓' : '✗') + '｜廠商 ' + (!q.api.sent ? '—' : q.api.pending ? '…' : q.api.matched === true ? '✓' : q.api.err ? '?' : '✗')).join('\n');
+    $('out').value = JSON.stringify({ phone: $('phone').value.trim(), ua: navigator.userAgent, presses: presses.map(lean) });
+    status();
+  }
+  const lean = (p) => { const o = Object.assign({}, p); delete o.up; return o; };
+  function upload(p) {
+    if (!CFG.up) { p.up = ''; show(p); return; }
+    p.up = 'wait'; show(p);
+    fetch(CFG.up, { method: 'POST', body: JSON.stringify(Object.assign({ k: UP_KEY, phone: $('phone').value.trim(), ua: navigator.userAgent, scr: [innerWidth, innerHeight, window.devicePixelRatio || 1, (screen || {}).width || 0, (screen || {}).height || 0] }, lean(p))) })
+      .then((r) => r.json()).then((j) => { p.up = j && j.ok ? 'ok' : 'fail'; show(p); }, () => { p.up = 'fail'; show(p); });
+  }
+  function askApi(p, frame, rect) {      // 照廠商示範頁：touchstart 當下剛好 4 點，換算成 800×600
+    if (!(CFG.rule && CFG.store)) { p.api = { sent: false, why: '未設定廠商代碼' }; return Promise.resolve(); }
+    const tp = frame.map((q) => [Math.round(q.x / rect.width * 800), Math.round(q.y / rect.height * 600)]), t0 = Date.now();
+    p.api = { sent: true, pending: true, tp };
+    return fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ruleCode: CFG.rule, authStoreCode: CFG.store, coordinateSystem: 3, touchPoints: tp }) })
+      .then((r) => r.json().then((j) => { p.api = { sent: true, tp, http: r.status, matched: j.matched === true, code: j.code || '', msg: j.errorMessage || '', ms: Date.now() - t0 }; }))
+      .catch((e) => { p.api = { sent: true, tp, err: String(e && e.message || e), ms: Date.now() - t0 }; });
+  }
+  function finish() {
+    if (!cur) return; const c = cur; cur = null; pad.classList.remove('on'); if (c.maxN < 1) return;
+    const rect = pad.getBoundingClientRect(), pts = c.ids.map((id) => ({ x: c.sum[id].x / c.cnt, y: c.sum[id].y / c.cnt })), s = pts.length > 1 ? sigOf(pts) : { d: [], sig: [], size: 0 };
+    const p = { i: ++seq, t: new Date().toISOString(), n: pts.length, seq: c.seq, ms: Math.round(performance.now() - c.t0), msMax: Math.round((c.dropped ? c.tMaxEnd : performance.now()) - c.tMax), cancel: c.cancel, ev: c.ev,
+      pad: [Math.round(rect.width), Math.round(rect.height)], pts: pts.map((q) => [+q.x.toFixed(1), +q.y.toFixed(1)]), d: s.d.map((x) => +x.toFixed(1)), sig: s.sig.map((x) => +x.toFixed(3)), mine: mine(pts), api: { sent: false, why: '不是剛好 4 點（廠商只收 4 點）' }, tl: c.tl };
+    presses.push(p); if (presses.length > 40) presses.shift(); draw(pts, false);
+    (c.first4 ? askApi(p, c.first4, rect) : Promise.resolve()).then(() => { show(p); upload(p); }); show(p);
+  }
+  function onT(e) {
+    if (e.cancelable) e.preventDefault(); if (pad.classList.contains('off')) return;
+    const rect = pad.getBoundingClientRect(), ts = [...e.touches].map((t) => ({ id: t.identifier, x: t.clientX - rect.left, y: t.clientY - rect.top })), now = performance.now();
+    if (!cur) cur = { t0: now, maxN: 0, ids: [], sum: {}, cnt: 0, seq: [], cancel: 0, ev: 0, tMax: now, tMaxEnd: now, dropped: false, tl: [], first4: null };
+    cur.ev++; if (e.type === 'touchcancel') cur.cancel++;
+    if (cur.tl.length < 60) cur.tl.push([Math.round(now - cur.t0), e.type.slice(5, 6), ts.map((t) => [t.id, Math.round(t.x), Math.round(t.y)])]);      // 時間軸：毫秒、事件(s/m/e/c)、當下所有觸點
+    if (cur.seq[cur.seq.length - 1] !== ts.length) cur.seq.push(ts.length);
+    if (cur.maxN && ts.length < cur.maxN && !cur.dropped) { cur.tMaxEnd = now; cur.dropped = true; }
+    if (!ts.length) { finish(); return; }
+    pad.classList.add('on');
+    if (ts.length === 4 && !cur.first4) cur.first4 = ts.map((t) => ({ x: t.x, y: t.y }));
+    const ids = ts.map((t) => t.id).sort((a, b) => a - b), key = ids.join(',');
+    if (ts.length > cur.maxN || (ts.length === cur.maxN && key !== cur.ids.join(','))) { cur.maxN = ts.length; cur.ids = ids; cur.sum = {}; cur.cnt = 0; cur.tMax = now; cur.dropped = false; }
+    if (ts.length === cur.maxN) { ts.forEach((t) => { const q = cur.sum[t.id] || (cur.sum[t.id] = { x: 0, y: 0 }); q.x += t.x; q.y += t.y; }); cur.cnt++; }
+    draw(ts, true); $('rRead').textContent = '感應中：' + ts.length + ' 個點';
+  }
+  ['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach((k) => pad.addEventListener(k, onT, { passive: false }));
+  $('phone').value = rd(LS + '_phone'); $('phone').addEventListener('input', () => { wr(LS + '_phone', $('phone').value.trim()); status(); });
+  $('copy').onclick = () => {
+    const t = $('out').value; if (!t) { $('say').textContent = '還沒有數據，先蓋章。'; return; }
+    const fb = () => { $('out').focus(); $('out').select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) {} $('say').textContent = ok ? '已複製，貼給 Claude 就可以。' : '複製不了，請直接截圖。'; };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(() => { $('say').textContent = '已複製，貼給 Claude 就可以。'; }, fb); else fb();
+  };
+  $('clr').onclick = () => { presses.length = 0; fit(); ['rRead', 'rMine', 'rApi', 'rUp'].forEach((id) => { $(id).textContent = '—'; }); $('hist').textContent = ''; $('out').value = ''; $('say').textContent = '這頁的紀錄清掉了（已回傳的不受影響）。'; status(); };
+  $('reset').onclick = () => { let ok = true; try { localStorage.removeItem('kiteStamp1'); } catch (e) { ok = false; } $('say').textContent = ok ? '這支手機的蓋章紀錄清掉了，六站都可以重蓋。' : '清不掉（這個瀏覽器不能存資料）。'; };
+  window.addEventListener('resize', fit); fit(); status();
+  window.__lab = { presses, mine, CFG: { api: !!(CFG.rule && CFG.store), up: !!CFG.up } };
+})();
+</script>
+</body>
+</html>
