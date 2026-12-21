@@ -25,7 +25,7 @@ header b{font-size:17px}header span{color:#6D5A48;font-size:13px}
 </head>
 <body>
 <header><b>感應章規格讀取</b><span>測試用</span></header>
-<div id="pad"><canvas id="cv"></canvas><p id="tip">把印章平平蓋在這一塊，停 1 秒再拿起來</p></div>
+<div id="pad"><canvas id="cv"></canvas><p id="tip">把印章平平蓋在這一塊，放 3 秒再拿起來</p></div>
 <p id="big">還沒讀到印章</p>
 <p id="sum">同一顆章請蓋 3 次，確認每次讀到的都一樣。</p>
 <div class="btns"><button type="button" id="copy">複製數據</button><button type="button" class="c" id="clr">清除</button></div>
@@ -37,7 +37,7 @@ header b{font-size:17px}header span{color:#6D5A48;font-size:13px}
    把實體感應章蓋在螢幕上，讀出觸點數、各點位置與間距；數據複製或截圖給 Claude，由 Claude 寫進蓋章散步的 STAMP_PATS。 */
 (function () {
   const $ = (id) => document.getElementById(id), pad = $('pad'), cv = $('cv'), g = cv.getContext('2d');
-  const BUILT = { sig: [0.5, 0.5, 0.5, 0.707, 0.707, 1], min: 120, max: 300, tol: 0.07 }, presses = [];      // 和蓋章散步內建的 A 章一致
+  const BUILT = { sig: [0.5, 0.5, 0.5, 0.707, 0.707, 1], min: 120, max: 300, tol: 0.09 }, presses = [];      // 和蓋章散步內建的 A 章一致
   let cur = null;
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   function sigOf(pts) { const d = []; for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) d.push(dist(pts[i], pts[j])); d.sort((a, b) => a - b); const L = d[d.length - 1] || 1; return { d, sig: d.map((x) => x / L), size: L }; }
@@ -51,7 +51,7 @@ header b{font-size:17px}header span{color:#6D5A48;font-size:13px}
     P.forEach((p, i) => { g.beginPath(); g.arc(p.x, p.y, 13, 0, 7); g.fillStyle = live ? 'rgba(201,71,58,.5)' : '#C9473A'; g.fill(); g.fillStyle = '#fff'; g.font = 'bold 13px system-ui'; g.fillText(String(i + 1), p.x, p.y + 4.5); });
   }
   function device() { const s = window.screen || {}; return '螢幕 ' + innerWidth + '×' + innerHeight + ' CSS px｜倍率 ' + (window.devicePixelRatio || 1) + '｜實體 ' + (s.width || '?') + '×' + (s.height || '?') + '\n手機 ' + navigator.userAgent; }
-  function consistency() { const last = presses[presses.length - 1]; if (!last) return null; const same = presses.filter((p) => p.n === last.n && sigErr(p.sig, last.sig) <= 0.08 && Math.abs(p.size - last.size) <= last.size * 0.15); return { last, same }; }
+  function consistency() { const last = presses[presses.length - 1]; if (!last) return null; const same = presses.filter((p) => p.n === last.n && p.n > 1 && sigErr(p.sig, last.sig) <= 0.08 && Math.abs(p.size - last.size) <= last.size * 0.15); return { last, same }; }
   function report() {
     const c = consistency();
     if (!c) { $('big').textContent = '還沒讀到印章'; $('sum').textContent = '同一顆章請蓋 3 次，確認每次讀到的都一樣。'; $('out').value = ''; return; }
@@ -59,31 +59,32 @@ header b{font-size:17px}header span{color:#6D5A48;font-size:13px}
     $('big').textContent = '讀到 ' + L.n + ' 個觸點｜最遠兩點 ' + L.size.toFixed(0) + ' px';
     $('sum').textContent = '已蓋 ' + presses.length + ' 次，其中 ' + c.same.length + ' 次跟最後一次一樣' + (c.same.length >= 3 ? '（穩定）' : '（請多蓋幾次）') + '\n跟程式內建的排法比：' + (L.n !== 4 ? '點數不同（內建是 4 點）' : '形狀誤差 ' + e.toFixed(3) + (e <= BUILT.tol ? ' 合格' : ' 不合格') + '、大小 ' + (L.size >= BUILT.min && L.size <= BUILT.max ? '合格' : '超出 ' + BUILT.min + '～' + BUILT.max) + (okB ? ' → 就是現在六站用的章' : ' → 跟現在六站用的章不同'));
     const d = new Date(), pad2 = (x) => String(x).padStart(2, '0');
-    $('out').value = '感應章規格 v2｜' + d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + '\n' + device() + '\n' +
-      presses.map((p, i) => '第' + (i + 1) + '次｜點數 ' + p.n + '｜最遠 ' + p.size.toFixed(1) + 'px｜按住 ' + (p.ms / 1000).toFixed(1) + ' 秒｜點數變化 ' + p.seq.join('→') +
-        '\n 座標(px，第1點為原點)：' + p.pts.map((q) => '(' + (q.x - p.pts[0].x).toFixed(1) + ',' + (q.y - p.pts[0].y).toFixed(1) + ')').join(' ') +
+    $('out').value = '感應章規格 v3｜' + d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + '\n' + device() + '\n' +
+      presses.map((p, i) => '第' + (i + 1) + '次｜點數 ' + p.n + '｜最遠 ' + p.size.toFixed(1) + 'px｜按住 ' + (p.ms / 1000).toFixed(1) + ' 秒｜滿點維持 ' + (p.msMax / 1000).toFixed(1) + ' 秒｜系統中斷 ' + p.cancel + ' 次｜事件 ' + p.ev + '｜點數變化 ' + p.seq.join('→') +
+        (p.n < 2 ? '' : '\n 座標(px，第1點為原點)：' + p.pts.map((q) => '(' + (q.x - p.pts[0].x).toFixed(1) + ',' + (q.y - p.pts[0].y).toFixed(1) + ')').join(' ') +
         '\n 距離(px，短到長)：' + p.d.map((x) => x.toFixed(1)).join(' ') +
         '\n 比例：' + p.sig.map((x) => x.toFixed(3)).join(' ') +
-        (p.rad.length ? '\n 觸點半徑：' + p.rad.join(' ') : '')).join('\n') +
+        (p.rad.length ? '\n 觸點半徑：' + p.rad.join(' ') : ''))).join('\n') +
       '\n一致：' + c.same.length + ' / ' + presses.length + ' 次｜內建比對：' + (L.n === 4 ? '誤差 ' + e.toFixed(3) : '點數不同');
   }
   function finish() {
     if (!cur) return; const c = cur; cur = null; pad.classList.remove('on');
     if (c.maxN < 1) return;
     const ids = c.ids, pts = ids.map((id) => ({ x: c.sum[id].x / c.cnt, y: c.sum[id].y / c.cnt }));
-    if (pts.length < 2) { draw(pts, false); $('say').textContent = '只讀到 1 個點，這是手指或章沒壓平。'; return; }
-    const s = sigOf(pts); presses.push({ n: pts.length, pts, d: s.d, sig: s.sig, size: s.size, ms: performance.now() - c.t0, seq: c.seq, rad: ids.map((id) => c.rad[id]).filter((x) => x) });
-    if (presses.length > 8) presses.shift();
-    draw(pts, false); $('say').textContent = ''; report();
+    const s = pts.length > 1 ? sigOf(pts) : { d: [], sig: [], size: 0 }; presses.push({ n: pts.length, pts, d: s.d, sig: s.sig, size: s.size, ms: performance.now() - c.t0, seq: c.seq, cancel: c.cancel, ev: c.ev, msMax: c.tMaxEnd - c.tMax, rad: ids.map((id) => c.rad[id]).filter((x) => x) });
+    if (presses.length > 10) presses.shift();
+    draw(pts, false); $('say').textContent = pts.length < 2 ? '只讀到 1 個點（手指，或章沒被讀到）。' : ''; report();
   }
   function onT(e) {
-    e.preventDefault(); const ts = [...e.touches];
-    if (!cur) cur = { t0: performance.now(), maxN: 0, ids: [], sum: {}, rad: {}, cnt: 0, seq: [] };
+    if (e.cancelable) e.preventDefault(); const ts = [...e.touches];
+    if (!cur) cur = { t0: performance.now(), maxN: 0, ids: [], sum: {}, rad: {}, cnt: 0, seq: [], cancel: 0, ev: 0, tMax: 0, tMaxEnd: 0 };
+    cur.ev++; if (e.type === 'touchcancel') cur.cancel++;
+    if (cur.maxN && ts.length < cur.maxN && !cur.dropped) { cur.tMaxEnd = performance.now(); cur.dropped = true; }      // 滿點維持：從湊齊到第一次掉點
     if (cur.seq[cur.seq.length - 1] !== ts.length) cur.seq.push(ts.length);
     if (!ts.length) { finish(); return; }
     pad.classList.add('on');
     const ids = ts.map((t) => t.identifier).sort((a, b) => a - b), key = ids.join(',');
-    if (ts.length > cur.maxN || (ts.length === cur.maxN && key !== cur.ids.join(','))) { cur.maxN = ts.length; cur.ids = ids; cur.sum = {}; cur.cnt = 0; }      // 點數變多（或換了一組點）就重新累計
+    if (ts.length > cur.maxN || (ts.length === cur.maxN && key !== cur.ids.join(','))) { cur.maxN = ts.length; cur.ids = ids; cur.sum = {}; cur.cnt = 0; cur.tMax = performance.now(); cur.dropped = false; }      // 點數變多（或換了一組點）就重新累計
     if (ts.length === cur.maxN) { ts.forEach((t) => { const q = cur.sum[t.identifier] || (cur.sum[t.identifier] = { x: 0, y: 0 }); q.x += t.clientX; q.y += t.clientY; if (t.radiusX) cur.rad[t.identifier] = Math.round(t.radiusX); }); cur.cnt++; }
     draw(ts.map((t) => ({ x: t.clientX, y: t.clientY })), true);
     $('big').textContent = '感應中：' + ts.length + ' 個觸點';
