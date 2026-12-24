@@ -205,6 +205,8 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #sessionPick[hidden]{display:none}
 .card .stgTitle{font-family:var(--display);font-size:15px;color:var(--muted);margin:-6px 0 0}h1 #lbSlot .klb-btn{min-height:44px!important}
 .dexline .chips span{font-size:12px}
+.combo.low{top:calc(100% + 44px)}      /* D2：鯨鯊長條出現時，連抓籤移到長條下方，不再疊字 */
+#againBtn{min-height:56px}      /* D4：再玩一局 45 → 56px */
 </style>
 
 <style>/* QA 10/21：問卷與測試紀錄只在 ?test=1 顯示；開始／再玩一局釘在卡片底部，小手機也看得到 */
@@ -258,7 +260,7 @@ body:not(.qa) #ask, body:not(.qa) #copyBtn{display:none!important}
       <div class="dexline" id="dexLine"></div>
       <div class="chips" aria-label="怎麼玩">      <!-- D174：玩法改成四張小卡，長說明收進「更多說明」 -->
         <div id="howRule"><i><img src="shared/assets/icons/a02.webp" alt=""></i><b>越深越高分</b><span>小卷成群、白帶魚扭著游</span></div>
-        <div><i><img src="shared/assets/icons/a01.webp" alt=""></i><b>點魚</b><span>小鳶抓魚</span></div>
+        <div><i><img src="shared/assets/icons/a01.webp" alt=""></i><b>水裡點</b><span>天上魚群用劃的・一群一筆</span></div>
         <div><i><img class="big" src="shared/assets/icons/a03.webp" alt=""></i><b>連抓加分</b><span><em class="ph">連3條起，</em><em class="ph">每條+20</em></span></div>
         <div><i><img src="shared/assets/icons/a04.webp" alt=""></i><b>鯨鯊加倍</b><span><em class="ph">能量滿，</em><em class="ph">按右下</em></span></div>
       </div>
@@ -352,7 +354,7 @@ const BGM = (() => {
     photo_room:    { key: 67, scale: 'major', bpm: 92, prog: [0, 5, 3, 4, 0, 5, 3, 4], lead: 'pluck', bass: 'long', bw: 'sine', pad: 1, arp: 8, drum: { c: '....x...' }, dens: 0.7, seed: 179, g: 1.5 }
   };
   const FILE = {};      // 場景 → false（確定沒有音樂檔）
-  let ac = null, out = null, bus = null, timer = null, cur = null, step = 0, next = 0, audio = null, song = null, noise = null, amb = [];
+  let ac = null, out = null, bus = null, timer = null, cur = null, step = 0, next = 0, audio = null, song = null, noise = null, amb = [], rate = 1;      /* FISH-NEXT：rate＝鯨鯊時段加快 5% */
   const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
   function rng(s) { return () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; }; }
   /* ====== 作曲：同一個種子每次寫出一樣的曲子。前四小節是 A 句，後四小節重複 A 句、最後一小節回到主音 ====== */
@@ -435,7 +437,7 @@ const BGM = (() => {
   const SONG = {};
   function song_(name, part) { const key = name + (part ? '_B' : ''); return SONG[key] || (SONG[key] = compose(TR[name], part)); }
   function tick() {
-    const T = TR[cur]; if (!T || !ac) return; const A = song_(cur, 0), e = 60 / T.bpm / 2;
+    const T = TR[cur]; if (!T || !ac) return; const A = song_(cur, 0), e = 60 / T.bpm / 2 / rate;
     while (next < ac.currentTime + 0.2) { const S = Math.floor(step / A.len) % 2 ? song_(cur, 1) : A, sw = step % 2 ? (T.swing || 0) * e : 0; schedule(ac, out, T, S, step, next + sw, e); next += e; step++; }
   }
   /* v3：空間殘響（程式產生的房間回音，不用外部檔案） */
@@ -473,7 +475,7 @@ const BGM = (() => {
     if (FILE[name] !== false && typeof Audio !== 'undefined') {
       const a = new Audio(); let failed = false; a.loop = true; a.volume = 0.9; a.preload = 'auto';
       const fail = () => { if (failed) return; failed = true; FILE[name] = false; if (audio === a) { audio = null; if (cur === name) synth(name); } };
-      a.onerror = fail; a.src = BASE + name + '.mp3'; audio = a;
+      a.onerror = fail; a.src = BASE + name + '.mp3'; audio = a; try { a.defaultPlaybackRate = rate; a.playbackRate = rate; } catch (x) {}
       const p = a.play(); if (p && p.catch) p.catch((x) => { if (!x || x.name !== 'NotAllowedError') fail(); });
       return;
     }
@@ -500,7 +502,8 @@ const BGM = (() => {
     for (let i = 0, t = 0.05; t < sec; i++, t += e) schedule(c, g, T, S, i, t + (i % 2 ? (T.swing || 0) * e : 0), e);
     return c.startRendering().then((b) => { const x = b.getChannelData(0); let s = 0; for (let i = 0; i < x.length; i++) s += x[i] * x[i]; return Math.sqrt(s / x.length); });
   }
-  return { play, stop, sfx, measure, tracks: Object.keys(TR), TR, get on() { return !!(timer || audio); }, get cur() { return cur; } };
+  function setRate(r) { rate = r || 1; if (audio) try { audio.playbackRate = rate; } catch (x) {} }
+  return { play, stop, sfx, measure, setRate, tracks: Object.keys(TR), TR, get on() { return !!(timer || audio); }, get cur() { return cur; }, get rate() { return rate; } };
 })();
 /* 音樂與暫停圖示（C-81）：開＝音符、關＝音符加圓圈斜線；暫停＝紅色正方形，暫停中＝綠色播放箭頭 */
 const SND_ICON = (() => {
@@ -534,6 +537,7 @@ const CONFIG = {
   kite: { patrolSpeed: 70, diveSpeed: 820, riseSpeed: 620, cooldown: 0.12, hitPad: 16, stun: 1.0 },
   // 漁獲（小卷是頭足類不是魚，程式裡為了方便統稱 fish）：kg 重量、speed 速度範圍、r 命中半徑、depth 出現深度、sprite 素材檔名（沒有檔案時用程式畫的佔位圖）、sw/sh 顯示尺寸
   fish: {
+    dingxiang: { name: '丁香魚', kg: 0.1, speed: [50, 70], r: 10, depth: [230, 300], sprite: 'fish_dingxiang', sw: 30, sh: 18.5, color: '#E3EEF2', fin: '#B9CED8', schoolOnly: true, fact: '丁香魚是銀白色的小魚，常一大群在近岸水面游動；曬乾的丁香魚是台灣常見的小菜。' },      /* FISH-NEXT：基隆港躍浪魚群（只從魚群出現；圖用 fish_small 縮小換色） */
     saba:     { name: '鯖魚',   kg: 0.3, speed: [38, 58],   r: 12, depth: [235, 330], sprite: 'fish_small',    sw: 35, sh: 22, color: '#DCEBF2', fin: '#9FC3D6', fact: '花腹鯖也叫「花飛」，是八斗子地區常見的漁獲。' },
     squid:    { name: '小卷',   kg: 0.2, speed: [46, 62],   r: 11, depth: [240, 350], sprite: 'fish_squid',    sw: 38, sh: 20, school: [4, 5], move: 'jet', fact: '小卷屬於鎖管類，會被光吸引，是八斗子地區棒受網的主要漁獲。' },
     grunt:    { name: '黃雞魚', kg: 1.0, speed: [80, 110],  r: 16, depth: [300, 460], sprite: 'fish_mid',      sw: 46, sh: 29, color: '#F6D873', fin: '#D9A93A', fact: '幼魚身上有三條暗色縱帶，長大後會變得不明顯。' },
@@ -578,9 +582,9 @@ const CONFIG = {
   // D118：關卡（選關畫面）。第 1 關基隆港＝原本的捕魚；後面三關和 ChatGPT 討論中，先顯示「製作中」
   /* D119：第 2～4 關照 G83 v2 設計，每關只多一個新判斷。sp＝這一關的魚（圖鑑、結算都用這份）；phases／rare 沒寫就用第 1 關的 */
   stages: [
-    { id: 'keelung', name: '基隆港', note: '60 秒內，看你能幫小鳶拿到幾分。天色會從早上、傍晚到夜晚輪著換。', sp: ['saba', 'squid', 'grunt', 'hairtail', 'bream', 'amber'], how: ['六種漁獲', '越深分數越高。小卷成群，白帶魚扭著游'], tip: '點水裡的魚，小鳶會俯衝去抓' },
+    { id: 'keelung', name: '基隆港', note: '60 秒內，看你能幫小鳶拿到幾分。天色會從早上、傍晚到夜晚輪著換。天上跳起一排魚時，手指劃過去一次抓整排！', sp: ['dingxiang', 'saba', 'squid', 'grunt', 'hairtail', 'bream', 'amber'], how: ['七種漁獲', '越深分數越高。天上跳起的魚群用劃的'], tip: '點水裡的魚，小鳶會俯衝去抓' },
     { id: 's2', name: '八斗子', full: '八斗子・追光', rule: 'lamp', note: '漁船的集魚燈會慢慢移動，燈圈裡的魚游得比較慢。可以等燈照過來，也可以先抓燈外的大魚。', how: ['集魚燈', '燈圈裡的魚游得慢、比較好點；燈外常有更大的魚'], tip: '燈裡的魚游得慢，試著點牠！',
-      sp: ['squid', 'huashen', 'zhenshen', 'jialie', 'zhengjian', 'mahi'], rare: { type: 'mahi', at: [24, 50] },
+      sp: ['dingxiang', 'squid', 'huashen', 'zhenshen', 'jialie', 'zhengjian', 'mahi'], rare: { type: 'mahi', at: [24, 50] },
       lamp: { r: 82, y: 340, speed: 24, slow: 0.42 },
       phases: [
         { from: 0,  to: 10, every: 1.10, speedMul: 0.85, w: { huashen: 1 } },
@@ -589,7 +593,7 @@ const CONFIG = {
         { from: 45, to: 60, every: 0.58, speedMul: 1.05, w: { huashen: 3, squid: 1.4, zhenshen: 3, jialie: 3, zhengjian: 2 } }
       ] },
     { id: 's3', name: '和平島', full: '和平島・礁岸', rule: 'reef', note: '魚會躲在礁石後面，從石頭旁游出來。等牠完全游出來再點，小鳶就能俯衝抓到。', how: ['礁岸', '魚躲在礁石後面點不到，游出來再點'], tip: '等牠游出石頭旁，再點牠！',
-      sp: ['douzai', 'doubang', 'suodi', 'xiangyu', 'lobster'], rare: { type: 'lobster', at: [22, 46] },
+      sp: ['dingxiang', 'douzai', 'doubang', 'suodi', 'xiangyu', 'lobster'], rare: { type: 'lobster', at: [22, 46] },
       reefs: [{ x: 50, y: 330, rx: 64, ry: 62 }, { x: 312, y: 420, rx: 66, ry: 66 }, { x: 168, y: 560, rx: 92, ry: 52 }], fromReef: 0.6, leave: 1.7,
       phases: [
         { from: 0,  to: 10, every: 1.25, speedMul: 0.85, w: { doubang: 1 } },
@@ -598,7 +602,7 @@ const CONFIG = {
         { from: 45, to: 60, every: 0.65, speedMul: 1.05, w: { doubang: 3, douzai: 1.6, suodi: 3, xiangyu: 3 } }
       ] },
     { id: 's4', name: '基隆嶼', full: '基隆嶼・躍浪', rule: 'jump', covers: [{ x: 150, y: 522, rx: 92, ry: 40, kind: 'wreck', knock: true }, { x: 318, y: 462, rx: 42, ry: 54, kind: 'reef_a' }, { x: 40, y: 478, rx: 34, ry: 42, kind: 'reef_b' }], note: '看到水花，飛魚就要跳出水面了！在牠跳起來時點一下。海底有礁石和沉船，魚會躲進去；點沉船敲一下，躲著的魚會被嚇出來！', how: ['躍浪飛魚', '水花冒出來，飛魚會沿著淡淡的弧線跳起來；跳起來時可以點，掉回水裡也還能抓'], how2: ['沉船與礁石', '魚躲進礁石、沉船時點不到（會冒泡泡）；點一下沉船，裡面的魚會被嚇出來 2 秒'], tip: '看到水花，準備點跳起的魚！',
-      sp: ['flying', 'baimao', 'juwei', 'yingge', 'shuangdai', 'sailfish'], rare: { type: 'sailfish', at: [24, 50] },
+      sp: ['dingxiang', 'flying', 'baimao', 'juwei', 'yingge', 'shuangdai', 'sailfish'], rare: { type: 'sailfish', at: [24, 50] },
       jump: { first: 2.5, every: [3.2, 4.6], hint: 1.0, dur: 1.7, h: [48, 66], dx: [80, 120] },
       phases: [
         { from: 0,  to: 10, every: 1.25, speedMul: 0.85, w: { baimao: 1 } },
@@ -608,13 +612,48 @@ const CONFIG = {
       ] }
   ],
   // D118：鯨鯊改成絕招：抓魚累積能量（小魚 1、白帶魚以上 2、大物 3），滿 need 按鈕亮，按下去鯨鯊出來 dur 秒、分數 ×mult
-  ult: { need: 10, dur: 10, mult: 2 },
+  ult: { need: 10, dur: 10, mult: 2, kiteMul: 1.3 },      /* r3：kiteMul＝鯨鯊時段小鳶俯衝、回升速度 ×1.3（鯨鯊帶起的氣勢，10 秒裡動作更密；深水魚都受驚游走，多出來的動作是抓淺水小魚＋劃頂浪，分數不膨脹，見 r3 紀錄 §2） */
   rare: { type: 'amber', at: [24, 50] },     // 大物：固定在這幾秒各出現一條
   event: { mult: 2 },      // （D118 起鯨鯊改由絕招鍵叫出來，見 ult）
   flash: 0.45,                               // 鯨鯊登場閃光的最高不透明度（0 到 1）；手機開啟減少動態效果時最多 0.2
   combo: { from: 3, bonus: 0.2 },            // 連抓：連續命中第 from 條起，每條多 bonus 公斤（不乘鯨鯊倍率）
   ranks: [[0, '港邊新手'], [15, '海風學徒'], [30, '俯衝好手'], [50, '基隆鳶王']],  // 結算稱號：達到幾公斤
-  diveSpriteAngle: 35           // kite_dive.png 本身朝右下的角度（度），繪製時扣回，讓喙對準目標
+  diveSpriteAngle: 35,          // kite_dive.png 本身朝右下的角度（度），繪製時扣回，讓喙對準目標
+  /* FISH-NEXT r2（Dari 試玩後：「天上劃每隻的成績要跟海裡原本的相同，頂多每隻分數重新調整」）：
+     分數表只有一張，海裡俯衝、天上一劃、魚王、海鷗搶回都照這張；同一種魚永遠同價。鯨鯊 ×2、今日幸運魚 ×1.5 照常（天上也乘）。
+     一劃多條「不」加倍：第 1 條和第 5 條一樣價錢，爽感靠停頓、升音、連搶字卡、整群收網（演出）。
+     沒列在這裡的魚＝正式版原價（kg×100）。kg 只管重量感（鯨鯊能量、重擊回饋、音高、機器人的判斷），不再直接當分數。
+     r2 曾把海裡的魚降價（黃雞魚 90、白帶魚 120、赤鯮 220，第 2–4 關也降）來抵天上的分數；r3 依總監決定全部改回正式版價格，丁香魚 10 分（見捕魚升級_r3_製作紀錄）。
+     maxScore、階梯、每日規則都沒動 */
+  /* r3（總監決定 1）：海裡的魚全部回到正式版價格（第 1–4 關都是，表裡不列＝kg×100）。天上四關都是丁香魚——丁香魚只出現在天上，自己的價格就是表上這一格；
+     海裡天上「同一種魚同價」照舊成立（第 2–4 關天上原本的小卷／豆仔魚／飛魚改成丁香魚，就不用為了天上去砍海裡的價錢） */
+  price: { dingxiang: 10 },
+  /* FISH-NEXT（升級企劃 §1.2 A／B／C）：躍浪魚群＋一劃掠爪。水裡點（俯衝抓一條）、天上劃（一筆抓整排）。
+     r2：天上每條魚照上面的分數表（不再是 3×n）；不加連抓、不充鯨鯊能量（跟 r1 一樣，見 r2 紀錄 §2）。maxScore、階梯、每日規則都沒動 */
+  school: {
+    on: true,
+    tutorAt: [2.5, 8], tutorN: 3, earlyAt: [15],      // 魚躍出水面的時間：教學兩群（固定 3 條水平一線）＋第 15 秒一群（還沒成功劃到就照樣帶提示＝補一群）。r3：r2 是 13／17.5 兩群
+    stageAt: { s4: { tutorAt: [6.5, 12], earlyAt: [18] } },   // r2（審查 P1）：第 4 關第 2.5 秒先跳單隻飛魚（點），教學魚群（劃）往後排；有教學群在畫面上時不跳單隻飛魚，兩句指令不同時出現
+    kiteMulAt: { s3: 1, s4: 1.2 },                      // r3：第 3、4 關鯨鯊時段小鳶的加速另外定（第 3 關 ×1.3 時普通 +35%、×1.0 時 +2%；第 4 關 ×1.3 時 +17～38%、×1.15 時 −17%、×1.0 時 −24%，定 ×1.2；各 2–6 對，見 r3 紀錄 §6）
+    every: [11, 14], lastGap: 3,                        // r3（總監決定 2）：平常的魚群間隔 7–9 秒 → 11–14 秒（加教學一局約 4–5 群，r2 約 9 群），變成「時機」不是固定收入；最後 3 秒不出
+    n: [3, 5], nLate: [4, 5], lateFrom: 30,             // 條數（第 30 秒後 4–5）
+    forms: { line: 0.30, diag: 0.42, arc: 0.28 },       // 隊形：一線／斜線／沿拋物線一串（不出 cluster／spray）。r3：一線 0.45→0.30（橫著亂劃最容易整排帶走的就是一線）
+    warn: 1.0, air: 1.7, h: [66, 100], dx: [80, 140], gap: 42, topY: 92,   // 預警水花 1 秒→空中 1.7 秒；頂點高度（邏輯 px，頂點不高過 y=92，避開分數列與鯨鯊長條）
+    apexSlow: 0.4, apexBand: 0.2, arcLag: 0.16,         // 頂點附近時間 ×0.4（多停約 0.3 秒）；arc 每條晚 0.16 秒起跳
+    tutorApex: [0.25, 0.3],                             // 教學群：頂點附近時間 ×0.25、範圍加寬（多停約 0.6 秒，新手早一點或晚一點劃都還抓得到）
+    tutorHitK: 1.6,                                     // r2（審查：教學群新手有出手只 63% 劃到 ≥2 條）：教學群判定半徑 r×1.6（平常 r×1.15），上下偏一點也算；有虛線指引的教學群刻意放寬
+    scale: { dingxiang: 1, squid: 0.85, douzai: 1.2, flying: 0.95 },   // 空中魚群的大小（和平島豆仔魚在夕陽天空太小，放大）
+    perfectMin: 5,                                      // r3（總監決定 5）：「整群收網」只給一筆抓滿全群、而且 ≥5 條的群（r2 是 ≥4 條）
+    perfectPts: 0,                                      // r2：整群收網的固定加分（分，不乘鯨鯊、不乘幸運魚）。預設 0＝只記紀錄（結算「整群收網 K 次」），不加分
+    oneStroke: true,                                    // r3（總監決定 4）：一群只吃一筆——這一筆劃到某群以後，那群沒劃到的魚受驚、立刻鑽回水裡。亂劃先碰到哪幾條就只有那幾條
+    pant: 0.3,                                          // r3（總監決定 4）：一筆一條都沒劃到（空劃）＝小鳶喘一下，0.3 秒不能劃也不能俯衝（這期間點的位置照樣排隊，喘完就去）
+    underWin: 0.18, underUp: 14, underBand: 90,         // r2（審查 P1）水面下 90px 內按下、往上 ≥14px 而且穿過水面＝改判成一筆。r3（總監決定 7）：判定窗 0.12 → 0.18 秒
+    armPx: 22, strokeMax: 0.6, hitR: 11.5, hitK: 1.15,  // 一筆累積 ≥22 邏輯 px（≈390 寬的 24px）才判定；最長 0.6 秒；判定半徑 r×1.15（r3：1.3→1.15，劃線要有一點準度）
+    hs: 40, hs3: 60, hsStrokeCap: 200, hsSecCap: 200,   // 每條停頓 40ms、第 3 條起 60ms；一筆上限、每秒上限 200ms
+    partMax: 150, stainMax: 30, stainLife: 3, trailLife: 0.18,
+    whale: { count: 5, first: 0.8, every: 1.8, warn: 0.5, n: [6, 6], h: [76, 92], airMul: 1.2, waitMax: 0.9, deepCut: 0.4, deepFlee: 'all' },   // r3（總監決定 3）：鯨鯊頂浪 5 群、每 1.8 秒一群、每群 6 條（r2：3 群／3.2 秒／5–6 條）；頂點壓低到 y≈108–124，跳分不進鯨鯊橫條；天上還有平常魚群時最多等 0.9 秒（5 群要在 10 秒內出完）；鯨鯊時段深水魚少生 40%（改生淺水小魚）；deepFlee 'all'：鯨鯊一出來，畫面上的深水魚受驚快速游走，鯨鯊時段生出來的深水魚也游得快（只有少生 40% 時，機器人照樣抓得到深水魚、鯨鯊時段的俯衝分幾乎沒少，見 r3 紀錄 §2）
+    guideT: 40, guideOk: 2                              // 教學只在前 40 秒、還沒成功（一筆 ≥2 條）2 次時出現
+  }
 };
 /* 素材：assets/ 裡的同名檔案。拿掉其中一行，那一項就會退回程式畫的佔位圖（全部朝右、透明背景） */
 /* D119：第 2～4 關的 G84 圖交了以後，在 STAGE_ART 加檔名（放 assets/stages/），沒列的就用程式畫的佔位圖。
@@ -631,16 +670,18 @@ const stage = $('stage'), cv = $('world'), ctx = cv.getContext('2d');
 const { W, H } = CONFIG;
 const SPECIES = Object.keys(CONFIG.fish);
 /* v0.21（C-138，工作單 21 ②回訪理由）：每天換一種「今日幸運魚」，抓到分數 ×1.5（大物不算）；倍數是建議。測試可用 ?lucky=魚代號 指定 */
-const luckyOf = (sid) => { const st = sid === 'cruise' ? CRUISE_ST : CONFIG.stages.find((x) => x.id === sid) || CONFIG.stages[0], pool = st.sp.filter((k) => !CONFIG.fish[k].rare), q = (location.search.match(/[?&]lucky=(\w+)/) || [])[1]; if (q && pool.includes(q)) return q; const d = new Date(), n = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000); return pool[n % pool.length]; }, LUCKY_MUL = 1.5;      // D119：每一關各有一種今日幸運魚
+const luckyOf = (sid) => { const st = sid === 'cruise' ? CRUISE_ST : CONFIG.stages.find((x) => x.id === sid) || CONFIG.stages[0], pool = st.sp.filter((k) => !CONFIG.fish[k].rare && !CONFIG.fish[k].schoolOnly), q = (location.search.match(/[?&]lucky=(\w+)/) || [])[1]; if (q && pool.includes(q)) return q; const d = new Date(), n = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000); return pool[n % pool.length]; }, LUCKY_MUL = 1.5;      // D119：每一關各有一種今日幸運魚
 const PAL = { body: '#A66F45', wing: '#865B3D', cream: '#F5DDB7', gold: '#F4BB42', tip: '#56534D', blush: '#F4AF91', line: '#402B20' };
 const rand = (a, b) => a + Math.random() * (b - a);
 const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 const img = {};
 ASSET_FILES.rip_a = 'cruise/rip_a.png'; ASSET_FILES.rip_b = 'cruise/rip_b.png';      /* D435：GPT 1420 水紋兩態（未探查／已探查） */
 if (window.USE_ASSETS !== false) for (const k in STAGE_ART) ASSET_FILES[k] = 'stages/' + STAGE_ART[k];
-if (window.USE_ASSETS !== false) for (const k in ASSET_FILES) { const im = new Image(); im.onload = () => { img[k] = im; if (k === 's3_reef_front') reefMaskFrom(im); }; im.src = 'assets/' + ASSET_FILES[k]; }
+function makeDingxiang(im) { try { const w = im.naturalWidth, h = im.naturalHeight, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(im, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(220,238,246,.45)'; g.fillRect(0, 0, w, h); const lg = g.createLinearGradient(0, h * 0.4, 0, h * 0.6); lg.addColorStop(0, 'rgba(255,206,110,0)'); lg.addColorStop(0.5, 'rgba(255,206,110,.6)'); lg.addColorStop(1, 'rgba(255,206,110,0)'); g.fillStyle = lg; g.fillRect(w * 0.16, 0, w * 0.66, h); img.fish_dingxiang = c; const o = new Image(); o.onload = () => { img.fish_dingxiang = o; }; o.src = c.toDataURL('image/png'); } catch (e) {} }      /* FISH-NEXT：丁香魚配色（程式畫，等 GPT 美術） */
+if (window.USE_ASSETS !== false) for (const k in ASSET_FILES) { const im = new Image(); im.onload = () => { img[k] = im; if (k === 's3_reef_front') reefMaskFrom(im); if (k === 'fish_small') makeDingxiang(im); }; im.src = 'assets/' + ASSET_FILES[k]; }
 
 const PTS = (v) => Math.round(v * 100);      // v0.11（D44）：畫面只顯示分數，內部仍用原本的重量數值計算，1 公斤 = 100 分
+const VAL = (k) => { const p = (CONFIG.price || {})[k]; return p != null ? p / 100 : CONFIG.fish[k].kg; };      /* FISH-NEXT r2：每條魚的分數（公斤單位）＝分數表；沒列的照正式版 kg。海裡、天上、魚王、海鷗都用這個 */
 let mode = 'start', t = 0, last = 0, clock = 0, spawnAcc = 0, kg = 0, soundOn = (() => { try { return localStorage.getItem('kiteBgm') !== '0'; } catch (e) { return true; } })(), ac = null;
 let hitStop = 0, camShake = 0, fxs = [];      /* D542：捕魚打擊感（命中停頓、鏡頭震動、撞擊爆圈／大水花，沿用撲擊海漂 GPT 1505 特效） */
 const FXI = { impact: { im: Object.assign(new Image(), { src: 'assets/fx_impact.webp' }), ay: 0.5 }, splash: { im: Object.assign(new Image(), { src: 'assets/fx_splash_big.webp' }), ay: 184 / 256 } }, SPEEDI = Object.assign(new Image(), { src: 'assets/fx_speedline.webp' });
@@ -670,7 +711,7 @@ function obsHit(o) {
   if (o.hp > 0) { say('再撞一下！', o.x, o.y - 52, '#FFE08A'); return; }
   obsts.splice(obsts.indexOf(o), 1); stats.obs = (stats.obs || 0) + 1; const I = OBSI[o.k];
   I.fr.forEach((im, i) => { const a = i / 4 * 6.28 + Math.random() * 0.5, v = 160 + Math.random() * 120; ofrags.push({ im, x: o.x, y: o.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 10, t: 0 }); });
-  const pool = (LVL().sp || Object.keys(CONFIG.fish)).filter((k) => CONFIG.fish[k] && !CONFIG.fish[k].rare && !CONFIG.fish[k].jump && !CONFIG.fish[k].school), p = phaseAt(t);
+  const pool = (LVL().sp || Object.keys(CONFIG.fish)).filter((k) => CONFIG.fish[k] && !CONFIG.fish[k].rare && !CONFIG.fish[k].jump && !CONFIG.fish[k].school && !CONFIG.fish[k].schoolOnly), p = phaseAt(t);      /* r3：丁香魚只在天上，撞開障礙不會游出丁香魚（跟正式版同一批魚） */
   for (let i = 0; i < 3 && pool.length; i++) { const n0 = things.length; spawn(p, pool[Math.floor(Math.random() * pool.length)]); for (let j = n0; j < things.length; j++) { const f = things[j]; f.x = o.x + (i - 1) * 30 + (j - n0) * 14; f.y = f.y0 = o.y + rand(-20, 20); f.vx = Math.abs(f.vx) * (i === 1 ? (Math.random() < 0.5 ? 1 : -1) : i - 1 || 1); } }
   say('撞開了！魚游出來了', o.x, o.y - 50, '#9FF0C8'); stars(o.x, o.y, 8, 70, '#FFFFFF');
 }
@@ -695,9 +736,9 @@ function kingHit() {
   fxAdd('impact', k.x, k.y, k.hp > 0 ? 150 : 200, 0.34); hitStop = calm ? 0 : 0.14; camShake = k.hp > 0 ? 10 : 14; try { if (navigator.vibrate) navigator.vibrate(k.hp > 0 ? 40 : [40, 30, 70]); } catch (e) {}
   stars(k.x, k.y, 10, 90, '#FFE08A'); bubbles(k.x, k.y, 10); beep(130, 0.25, 'square', 0.08, -60);
   if (k.hp > 0) { k.hurt = 0.9; k.vx = (k.x < kite.x ? -1 : 1) * 170; k.y += (Math.random() < 0.5 ? -1 : 1) * 40; say('魚王 還差 ' + k.hp + ' 下！', k.x, k.y - 60, '#FFE08A'); return; }
-  k.caught = 1; kg += def.kg; stats.hits++; stats.counts[rr.type] = (stats.counts[rr.type] || 0) + 1; stats.king = 1; kite.carry = rr.type; flash = Math.max(flash, 0.5); jingle([523, 659, 784, 1047, 1319], 90);
+  k.caught = 1; kg += VAL(rr.type); clog(rr.type, 1, 'k'); stats.hits++; stats.counts[rr.type] = (stats.counts[rr.type] || 0) + 1; stats.king = 1; kite.carry = rr.type; flash = Math.max(flash, 0.5); jingle([523, 659, 784, 1047, 1319], 90);
   const el = $('kg'); el.textContent = PTS(kg) + ' 分'; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
-  say('👑 抓到魚王！+' + PTS(def.kg), W / 2, CONFIG.surfaceY + 70, '#FFE08A', true);
+  say('👑 抓到魚王！+' + PTS(VAL(rr.type)), W / 2, CONFIG.surfaceY + 70, '#FFE08A', true);
 }
 function drawKingBanner() { const k = king; if (!k) return;
   if (k.banner > 0 && KING_BANNER.complete && KING_BANNER.naturalWidth) { const a = Math.min(1, k.banner / 0.4, (2.2 - k.banner) / 0.25), bw = Math.min(W - 30, 320), bh = bw / 4; ctx.globalAlpha = Math.max(0, a); ctx.drawImage(KING_BANNER, (W - bw) / 2, CONFIG.skyY - 20, bw, bh); ctx.fillStyle = '#FFE08A'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = "900 " + Math.round(bh * 0.3) + "px 'Noto Sans TC',sans-serif"; ctx.fillText('魚王來了！撞 3 下抓到牠', W / 2, CONFIG.skyY - 20 + bh * 0.57); ctx.globalAlpha = 1; ctx.textBaseline = 'alphabetic'; }
@@ -709,11 +750,11 @@ function drawKing() {
   if (!k.caught && mode === 'play') { ctx.strokeStyle = 'rgba(255,224,138,' + (0.5 + 0.4 * Math.sin(clock * 8)) + ')'; ctx.lineWidth = 2.5; ctx.setLineDash([7, 5]); ctx.beginPath(); ctx.ellipse(k.x, k.y, 96, 50, 0, 0, 6.2832); ctx.stroke(); ctx.setLineDash([]);
     for (let i = 0; i < 3; i++) { ctx.fillStyle = i < 3 - k.hp ? 'rgba(255,255,255,.35)' : '#FFE08A'; ctx.beginPath(); ctx.arc(k.x - 16 + i * 16, k.y - 58, 5, 0, 6.2832); ctx.fill(); } }
 }
-function gullSpawn() { const L = Math.random() < 0.5; gulls.push({ x: L ? -40 : W + 40, y: CONFIG.skyY + 24, vx: L ? 140 : -140, vy: 0, st: 'in', at: 0, tg: null, carry: null, face: L ? 1 : -1 }); if (!stats.gullTold) { stats.gullTold = 1; sayClear('海鷗來搶魚了！點海鷗，小鳶去攔', W / 2, CONFIG.skyY + 70, '#FFE08A', { slow: true }); } beep(1100, 0.1, 'sine', 0.04, 300); setTimeout(() => beep(1250, 0.12, 'sine', 0.04, 300), 120); }
+function gullSpawn() { const L = Math.random() < 0.5; gulls.push({ x: L ? -40 : W + 40, y: CONFIG.skyY + 24, vx: L ? 140 : -140, vy: 0, st: 'in', at: 0, tg: null, carry: null, face: L ? 1 : -1 }); if (!stats.gullTold) { stats.gullTold = 1; sayClear('海鷗來搶魚了！點海鷗，小鳶去攔', W / 2, CONFIG.surfaceY + 44, '#FFE08A', { slow: true, avoid: [[0, W, 60, CONFIG.surfaceY + 6]] }); }      /* r3：提示放水面下，不壓天上的魚群 */ beep(1100, 0.1, 'sine', 0.04, 300); setTimeout(() => beep(1250, 0.12, 'sine', 0.04, 300), 120); }
 function gullUpdate(dt) {
-  if (!cr && gullIdx < GULL_AT.length && t >= GULL_AT[gullIdx]) { gullIdx++; gullSpawn(); }
+  if (!cr && gullIdx < GULL_AT.length && t >= GULL_AT[gullIdx] && (!gullHold() || t > GULL_AT[gullIdx] + 12)) { gullIdx++; if (t < CONFIG.duration - 5) gullSpawn(); }      /* r3：鯨鯊頂浪時海鷗晚一點來（不跟頂浪魚群擠在天上） */
   for (let i = gulls.length - 1; i >= 0; i--) { const g = gulls[i]; g.at += dt;
-    if (g.st === 'in') { if (!g.tg || !things.includes(g.tg)) { g.tg = null; let bd = 1e9; for (const o of things) { const d = CONFIG.fish[o.type]; if (!d || d.rare || o.hid || o.jp || o.y > CONFIG.surfaceY + 70 || o.x < 20 || o.x > W - 20) continue; const q = Math.abs(o.x - g.x); if (q < bd) { bd = q; g.tg = o; } } }
+    if (g.st === 'in') { if (!g.tg || !things.includes(g.tg)) { g.tg = null; let bd = 1e9; for (const o of things) { const d = CONFIG.fish[o.type]; if (!d || d.rare || o.hid || o.jp || o.sjp || o.y > CONFIG.surfaceY + 70 || o.x < 20 || o.x > W - 20) continue; const q = Math.abs(o.x - g.x); if (q < bd) { bd = q; g.tg = o; } } }
       if (!g.tg) { if (g.at > 3) { g.st = 'out'; g.vy = -90; } }
       else { const dx = g.tg.x - g.x; g.vx = Math.sign(dx) * 140; if (Math.abs(dx) < 24) { g.st = 'dive'; g.at = 0; } } }
     else if (g.st === 'dive') { if (!things.includes(g.tg)) { g.st = 'in'; g.vy = 0; continue; } const dx = g.tg.x - g.x, dy = g.tg.y - g.y, d = Math.hypot(dx, dy); if (d < 16) { things.splice(things.indexOf(g.tg), 1); g.carry = g.tg.type; g.tg = null; g.st = 'out'; g.at = 0; g.vx = (g.x < W / 2 ? -1 : 1) * 110; g.vy = -150; splash(g.x); stats.gullLost = (stats.gullLost || 0) + 1; sayClear('被海鷗叼走了！快點牠搶回來', g.x, CONFIG.surfaceY + 34, '#FFB0A0'); } else { g.vx = dx / d * 190; g.vy = dy / d * 190; } }
@@ -722,11 +763,12 @@ function gullUpdate(dt) {
     g.x += g.vx * dt; g.y += g.vy * dt; if (g.vx) g.face = g.vx > 0 ? 1 : -1;
     if (g.st !== 'in' && g.st !== 'dive' && (g.x < -80 || g.x > W + 80 || g.y < -80)) gulls.splice(i, 1); }
 }
+function gullHold() { return typeof schOn === 'function' && schOn() && (EVENT() || schools.some((q) => q.whale && !q.done)); }
 function gullHitTest(x, y) { return gulls.find((g) => g.st !== 'hit' && Math.hypot(g.x - x, g.y - y) < 42); }
 function gullCaught(g) {
   g.st = 'hit'; g.at = 0; g.vx = (g.x < kite.x ? -1 : 1) * 200; g.vy = -160; stats.gulls = (stats.gulls || 0) + 1;
   let gain = 0.5, txt = '趕走海鷗 +' + PTS(0.5);
-  if (g.carry) { const def = CONFIG.fish[g.carry]; gain += def.kg; stats.hits++; stats.counts[g.carry] = (stats.counts[g.carry] || 0) + 1; kite.carry = g.carry; txt = '搶回來了！' + def.name + ' +' + PTS(gain); g.carry = null; }
+  if (g.carry) { const def = CONFIG.fish[g.carry]; gain += VAL(g.carry); clog(g.carry, 1, 'g'); stats.hits++; stats.counts[g.carry] = (stats.counts[g.carry] || 0) + 1; kite.carry = g.carry; txt = '搶回來了！' + def.name + ' +' + PTS(gain); g.carry = null; }
   kg += gain; const el = $('kg'); el.textContent = PTS(kg) + ' 分'; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
   floats = floats.filter((f) => !/海鷗叼走/.test(f.text)); say(txt, g.x, Math.max(84, g.y - 30), '#9FF0C8'); stars(g.x, g.y, 8, 70, '#FFFFFF'); fxAdd('impact', g.x, g.y, 110, 0.3); hitStop = calm ? 0 : 0.08; camShake = 6; beep(900, 0.08, 'square', 0.06, -300); beep(620, 0.14, 'triangle', 0.06, 200);
 }
@@ -734,9 +776,10 @@ function drawGulls() { for (const g of gulls) { const im = g.st === 'hit' ? GULL
   ctx.save(); ctx.translate(g.x, g.y); ctx.scale(g.face, 1); ctx.drawImage(im, f * fh, 0, fh, fh, -sz / 2, -sz / 2, sz, sz); ctx.restore();
   if (g.st !== 'hit' && mode === 'play') { ctx.strokeStyle = 'rgba(255,224,138,' + (0.55 + 0.35 * Math.sin(clock * 10)) + ')'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.arc(g.x, g.y, 30, 0, 6.2832); ctx.stroke(); ctx.setLineDash([]); } } }
 let things = [], floats = [], rings = [], parts = [], shark = null, kite, stats, firstCatchDone = false, rareIdx = 0, flash = 0, sparkAcc = 0, prevKiteY = 0;
-let dex = {}; try { dex = JSON.parse(localStorage.getItem('kiteFishingDex2') || '{}'); } catch (e) {}
+const DEX_KEY = 'kiteFishingDex2', PROG_KEY = 'kiteFishingProg1';      /* 2026-12-24 升級版轉正：沿用正式版的圖鑑／進度 */
+let dex = {}; try { dex = JSON.parse(localStorage.getItem(DEX_KEY) || '{}'); } catch (e) {}
 let session = 'noon', lvl = 'keelung', todStart = 0, todIdx = 0, todFade = 0, prevBg = null, energy = 0, prog = { played: {}, best: {} };      // 場次與進度（玩過幾局、每一場最佳公斤數）
-try { const q = JSON.parse(localStorage.getItem('kiteFishingProg1') || 'null'); if (q) prog = Object.assign({ played: {}, best: {} }, q); } catch (e) {}
+try { const q = JSON.parse(localStorage.getItem(PROG_KEY) || 'null'); if (q) prog = Object.assign({ played: {}, best: {} }, q); } catch (e) {}
 const SES = () => CONFIG.sessions[todIdx] || CONFIG.sessions[0];      // D118：目前的天色
 /* D418（GPT D417 方向「港灣巡航」）：可切換的捕魚模式（試玩）。一局 60 秒分港邊、礁岩、外海三段，每段開始從兩張魚群預告選一條航線；魚都是現有的魚。分數照原公式，先不送點數存摺（等 Dari）；結算回顧這趟遇見／抓到的魚，鯨鯊陪小鳶游回港口 */
 const CRUISE = { segLen: 20, segs: [
@@ -909,7 +952,7 @@ function giveBento() {
   } catch (e) {}
   return got;
 }
-const saveProg = () => { try { localStorage.setItem('kiteFishingProg1', JSON.stringify(prog)); } catch (e) {} };
+const saveProg = () => { try { localStorage.setItem(PROG_KEY, JSON.stringify(prog)); } catch (e) {} };
 const answers = {};
 
 function fit() {
@@ -945,6 +988,7 @@ function reset() {
   prevKiteY = kite.y;
   stats = { taps: 0, dives: 0, hits: 0, misses: 0, blocked: 0, skyTaps: 0, trash: 0, sharkTaps: 0, counts: {}, kgInEvent: 0, combo: 0, bestCombo: 0, comboBonus: 0, newDex: [] }; comboBadge();
   for (const k of SPECIES) stats.counts[k] = 0;
+  schReset();      /* FISH-NEXT */
   $('kg').textContent = '0 分'; $('kg').classList.remove('x2');
   for (const k in answers) delete answers[k];
   for (const b of document.querySelectorAll('.yn button')) b.setAttribute('aria-pressed', 'false');
@@ -964,9 +1008,12 @@ function spawn(p0, forced) {
   const keys = Object.keys(p.w); let roll = Math.random() * keys.reduce((s, k) => s + p.w[k], 0), type = keys[0];
   for (const k of keys) { roll -= p.w[k]; if (roll <= 0) { type = k; break; } }
   if (forced) type = forced;
+  if (!forced && type !== 'trash' && EVENT() && typeof schOn === 'function' && schOn()) { const d0 = CONFIG.fish[type]; if (d0 && !d0.rare && d0.depth[0] >= 280 && Math.random() < (CONFIG.school.whale.deepCut || 0)) {      /* r3（總監決定 3）：鯨鯊時段深水魚少生（deepCut），那一格改生淺水的小魚——鯨鯊把小魚趕到淺水，10 秒裡的主動作讓給頂浪 */
+    stats.deepCut = (stats.deepCut || 0) + 1; const sh = keys.filter((k) => k !== 'trash' && CONFIG.fish[k] && !CONFIG.fish[k].rare && CONFIG.fish[k].depth[0] < 280); if (!sh.length) return; let r2 = Math.random() * sh.reduce((a, k) => a + p.w[k], 0); type = sh[sh.length - 1]; for (const k of sh) { r2 -= p.w[k]; if (r2 <= 0) { type = k; break; } } } }
   const dir = Math.random() < 0.5 ? 1 : -1;
   if (type === 'trash') { const d = CONFIG.trash; things.push({ type, x: dir > 0 ? -30 : W + 30, y: rand(d.depth[0], d.depth[1]), vx: dir * rand(d.speed[0], d.speed[1]) * p.speedMul, r: d.r, ph: rand(0, 6.28), move: '' }); return; }
-  const def = CONFIG.fish[type], sp = rand(def.speed[0], def.speed[1]) * p.speedMul, y = rand(def.depth[0], def.depth[1]);
+  const def = CONFIG.fish[type], y = rand(def.depth[0], def.depth[1]); let sp = rand(def.speed[0], def.speed[1]) * p.speedMul;
+  if (!forced && CONFIG.school.whale.deepFlee === 'all' && EVENT() && typeof schOn === 'function' && schOn() && !def.rare && def.depth[0] >= 280) sp = Math.max(sp * 2.2, 260);      /* r3：鯨鯊時段生出來的深水魚也是受驚的，游得快 */
   const n0 = things.length;
   if (def.school) {            // 小卷：一次來一群，同步一縮一放地前進
     const n = Math.round(rand(def.school[0], def.school[1])), ph = rand(0, 6.28);
@@ -982,9 +1029,9 @@ function spawn(p0, forced) {
 /* ====== 特效粒子 ====== */
 function comboBadge() { const c = $('combo'); if (!c) return; if (stats.combo >= 2) { c.hidden = false; c.textContent = '連抓 ×' + stats.combo; c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); } else c.hidden = true;  bannerPad(); }
 /* D285：鯨鯊加倍中，連抓徽章會蓋到上方橫幅開頭的字；橫幅左邊讓出徽章的寬度，字放在剩下的空間置中 */
-function bannerPad() { const c = $('combo'), b = $('banner'); if (!c || !b) return; if (c.hidden || b.hidden) { b.style.paddingLeft = ''; return; }
+function bannerPad() { const c = $('combo'), b = $('banner'); if (!c || !b) return; if (c.hidden || b.hidden || c.classList.contains('low')) { b.style.paddingLeft = ''; return; }
   const pr = c.parentNode.getBoundingClientRect(), br = b.getBoundingClientRect(), right = pr.left + pr.width / 2 + c.offsetWidth / 2; b.style.paddingLeft = Math.max(10, Math.ceil(right - br.left + 6)) + 'px'; }
-function sayClear(text, x, y, color, opt) { opt = opt || {}; /* D299：opt.avoid 另外要避開的框 [左,右,上,下]（倒數、飛魚弧線水花）；opt.pad／opt.padFor 遇到帶 padFor 標記的那筆（幸運魚句 lucky／咚咚句 knk）再多空幾 px；opt.slow 慢浮字 */ /* D287：沉船浮字遇到畫面上其他浮字時往下錯開 24px 為基準（不夠位置就往上），完整字框不重疊、不碰底部提示與鯨鯊鈕 */
+function sayClear(text, x, y, color, opt) { opt = opt || {}; if (typeof swTextBoxes === 'function') { const sb = swTextBoxes(); if (sb.length) opt.avoid = (opt.avoid || []).concat(sb); }      /* r3：避開跳分、連搶字卡、整群收網字卡 */      /* FISH-NEXT：「整群收網」字卡也要避開 */ /* D299：opt.avoid 另外要避開的框 [左,右,上,下]（倒數、飛魚弧線水花）；opt.pad／opt.padFor 遇到帶 padFor 標記的那筆（幸運魚句 lucky／咚咚句 knk）再多空幾 px；opt.slow 慢浮字 */ /* D287：沉船浮字遇到畫面上其他浮字時往下錯開 24px 為基準（不夠位置就往上），完整字框不重疊、不碰底部提示與鯨鯊鈕 */
   ctx.save(); ctx.font = "700 16px 'Noto Sans TC','PingFang TC','Microsoft JhengHei',system-ui,sans-serif"; const hw = ctx.measureText(text).width / 2 + 4; ctx.restore();
   const box = (cx, hh, yy) => { const fx = Math.max(hh + 10, Math.min(W - hh - 10, Math.max(48, Math.min(W - 48, cx)))); return [fx - hh, fx + hh, yy - 12, yy + 12]; };
   const hit = (yy) => { const a = box(x, hw, yy); return floats.some((f) => { const b = box(f.x, f.hw != null ? f.hw : hw, f.y); if (!(a[0] < b[1] && b[0] < a[1])) return false; for (let q = 0; q <= 1.1; q += 0.1) { const fq = Math.max(0, q - (f.hold || 0)); if (f.life - f.rate * fq <= 0) break; const dy = (f.y - f.rise * fq) - (yy - (opt.slow ? 12 : 26) * q); if (Math.abs(dy) < 23.9 + (opt.padFor && f[opt.padFor] ? opt.pad : 0)) return true; } return false; }) || (opt.avoid || []).some((r) => a[0] < r[1] && r[0] < a[1] && yy - 12 < r[3] && r[2] < yy + 12); }; /* 整段浮起過程都檢查（慢浮字升得慢，下面的會追上） */
@@ -992,14 +1039,339 @@ function sayClear(text, x, y, color, opt) { opt = opt || {}; /* D299：opt.avoid
   const st = 24 + (opt.padFor && floats.some((f) => f[opt.padFor]) ? opt.pad : 0), n = 6; /* D299：咚咚句與幸運魚句同時，一步走 24+6 */
   if (opt.avoid && hit(yy)) { for (let i = 1; i <= 12; i++) { const c = [y + 8 * i, y - 8 * i].find((v) => v <= low && v > 20 && !hit(v)); if (c != null) { yy = c; break; } } } /* D299：返回句離小鳶下方 48px 越近越好，上下每 8px 交替找最近的空位 */
   else if (hit(yy)) { let d = y; for (let i = 0; i < n && hit(d); i++) d += st; if (!hit(d) && d <= low) yy = d; else { let u = y; for (let i = 0; i < n && hit(u); i++) u -= st; yy = hit(u) ? Math.min(d, low) : u; } }
-  say(text, x, yy, color, opt.slow); floats[floats.length - 1].hw = hw; }
-function say(text, x, y, color, slow) { floats.push({ age: 0, text, x: Math.max(48, Math.min(W - 48, x)), y, life: 1, color: color || '#fff', rate: slow ? 0.5 : 0.9, rise: slow ? 12 : 26 }); }   // slow：停留久一點（約 2 秒）
-function part(kind, x, y, o) { parts.push(Object.assign({ kind, x, y, vx: 0, vy: 0, life: 1, fade: 1.6, size: 3, rot: rand(0, 6.28) }, o)); }
+  sayRaw(text, x, yy, color, opt.slow); floats[floats.length - 1].hw = hw; }
+/* r3（總監決定 5）：所有浮字（抓到幾分、連抓、沒抓到…）都走 sayClear 錯開：不壓別的浮字、不壓跳分／連搶字卡／整群收網，貼近水面的也不壓剛跳出水的魚群 */
+function say(text, x, y, color, slow) { const av = [];
+  if (y < CONFIG.surfaceY + 20 && typeof schools !== 'undefined') for (const q of schools) { if (q.done) continue; for (const o of q.fish) { if (o.sjp === 'air' || o.sjp === 'flee') av.push([o.x - 16, o.x + 16, o.y - 10, o.y + 10]); else if (o.sjp === 'wait' && q.wt > q.warn - 0.8) av.push([o.sx0 - 16, o.sx0 + 16, CONFIG.surfaceY - 30, CONFIG.surfaceY + 4]); } }      /* 貼近水面的浮字不壓天上的魚、也不壓快要跳出水的魚群 */
+  if (y < 130 && typeof hudBoxes === 'function') for (const h of hudBoxes()) av.push(h.b);      /* 也不進頂端分數列、鯨鯊橫條 */
+  sayClear(text, x, y, color, av.length ? { slow, avoid: av } : { slow }); }
+function sayRaw(text, x, y, color, slow) {      /* r3：位置由 sayClear 決定（已避開整群收網字卡），這裡不再硬移到 216（r2 的做法會讓兩句浮字擠到同一高度） */
+  floats.push({ age: 0, text, x: Math.max(48, Math.min(W - 48, x)), y, life: 1, color: color || '#fff', rate: slow ? 0.5 : 0.9, rise: slow ? 12 : 26 }); }   // slow：停留久一點（約 2 秒）
+/* FISH-NEXT：粒子改空槽池（守燈塔 pslot），同時最多 150 顆；滿了重用最快消失的那顆（F10） */
+function pslot() { for (const q of parts) if (!(q.life > 0)) return q; if (parts.length < CONFIG.school.partMax) { const q = {}; parts.push(q); return q; } let o = parts[0]; for (const q of parts) if (q.life < o.life) o = q; return o; }
+function part(kind, x, y, o) { const q = pslot(); q.kind = kind; q.x = x; q.y = y; q.vx = 0; q.vy = 0; q.life = 1; q.fade = 1.6; q.size = 3; q.rot = rand(0, 6.28); q.g = 0; q.color = null; q.vr = 0; if (o) Object.assign(q, o); }
 function splash(x) { const s = CONFIG.surfaceY; rings.push({ x, y: s, life: 1, flat: true }); for (let i = 0; i < 7; i++) part('drop', x + rand(-8, 8), s, { vx: rand(-70, 70), vy: rand(-170, -70), g: 520, fade: 1.8, size: rand(1.5, 2.8) }); }
 function bubbles(x, y, n) { for (let i = 0; i < n; i++) part('bubble', x + rand(-10, 10), y + rand(-6, 6), { vy: rand(-46, -22), fade: rand(0.9, 1.4), size: rand(1.5, 3.2) }); }
 function stars(x, y, n, spread, color) { for (let i = 0; i < n; i++) { const a = rand(0, 6.28), v = rand(20, spread); part('star', x, y, { vx: Math.cos(a) * v, vy: Math.sin(a) * v, fade: rand(1.3, 2.2), size: rand(3, 6), color: color || '#FFE08A' }); } }
 function ink(x, y) { for (let i = 0; i < 5; i++) part('ink', x + rand(-6, 6), y + rand(-5, 5), { vx: rand(-14, 14), vy: rand(-10, 6), fade: 1.1, size: rand(5, 9) }); }
 function hearts(x, y) { for (let i = 0; i < 3; i++) part('heart', x + rand(-16, 16), y + rand(-6, 6), { vy: rand(-40, -24), fade: 1.0, size: rand(5, 7) }); }
+
+/* ====== FISH-NEXT：躍浪魚群＋一劃掠爪（升級企劃 §1.2 A／B／C）======
+   水裡點（照舊俯衝抓一條）、天上劃（一筆抓整排）。判定（segSeg／hitShape／sweepDist）、停頓上限、刀痕、殘留水紋搬自搶鮮 r2（catch/index.html）；
+   粒子空槽池搬自守燈塔（light/index.html pslot）；教學只在前 40 秒、成功 2 次就收（乘浪 r3 guideOn）。
+   r2 分數：每條照 CONFIG.price 分數表（跟海裡同一種魚同價），鯨鯊 ×2、幸運魚 ×1.5 照常；第幾條都同價（一劃多條靠演出，不靠倍率）。不加連抓、不充鯨鯊能量（點數安全，企劃 §1.4）。 */
+const SC = CONFIG.school, SCHOOL_SP = { keelung: 'dingxiang', s2: 'dingxiang', s3: 'dingxiang', s4: 'dingxiang' };      /* r3：四關天上都是丁香魚（只出現在天上）；第 4 關單隻跳起的飛魚照舊用點的，跟天上的魚群是不同的魚，規則不再「同一種魚兩種手勢」 */
+const SW_LBL = ['', '', '二連搶！', '三連搶！', '四連搶！', '滿網！'];
+let schools = [], schSeq = 0, schNext = 0, schPlan = [], schExtraDone = false, swipe = null, swTrail = [], swLabels = [], swPops = [], swStains = [], swFlies = [], hsLog = [], swFace = 0, swGold = 0, swBig = null, kiteBang = 0;
+let swStainC = null, swStainAcc = 1;
+const FACE_CHEER = Object.assign(new Image(), { src: 'assets/face/kite_face_cheer.webp' });
+const realNow = () => performance.now() / 1000;
+function clog(type, m, src) { if (stats.catchLog) stats.catchLog.push([+t.toFixed(2), type, +(+m).toFixed(2), src]); }      /* r2：每條漁獲記一筆［秒, 魚, 倍率, d 俯衝／s 天上／k 魚王／g 海鷗］，給機器人統計用（不影響玩法） */
+const schOn = () => SC.on && !cr && !OB() && !!SCHOOL_SP[LVL().id];
+const guideOn = () => mode === 'play' && t < SC.guideT && (stats.strokeOk || 0) < SC.guideOk;
+const schGuideBusy = () => schOn() && (schools.some((q) => q.guide && !q.done) || guideOn() && (schPlan.some((p) => !p.whale && p.at - t < 2.8) || schNext - t < 2.8));      /* 單隻飛魚從預警到落水約 2.7 秒：帶提示的魚群在畫面上、或 2.8 秒內要出來時就先不跳 */
+function schReset() {
+  schools = []; swipe = null; swTrail = []; swLabels = []; swPops = []; swStains = []; swFlies = []; hsLog = []; swFace = 0; swGold = 0; swBig = null; kiteBang = 0; swStainAcc = 1; schExtraDone = false;
+  const SA = (SC.stageAt || {})[LVL().id] || SC;
+  schPlan = schOn() ? SA.tutorAt.map((at) => ({ at: at - SC.warn, tutor: true })).concat(SA.earlyAt.map((at) => ({ at: at - SC.warn, early: true }))) : [];      /* 時間＝魚躍出水面的時間，預警提早 1 秒 */
+  schNext = SA.earlyAt[SA.earlyAt.length - 1] + rand(SC.every[0], SC.every[1]) - SC.warn;      /* 前 20 秒密一點（教學兩群＋13.5、19 秒兩群；還沒成功就照樣帶提示＝企劃的「補一群」），之後每 7–9 秒 */
+  Object.assign(stats, { strokes: 0, strokeOk: 0, bestStroke: 0, schoolSpawned: 0, schoolFish: 0, schoolKg: 0, perfect: 0, perfectKg: 0, queueExp: 0, diveCancel: 0, strokeLog: [], schoolLog: [], catchLog: [], fled: 0, pants: 0, deepCut: 0, chain: 0, bestChain: 0 });
+  try { BGM.setRate(1); } catch (e) {}
+}
+/* 停頓：每秒累計上限 200ms（搶鮮 addHitstop）。單位 ms，加到原本的 hitStop（秒） */
+function addHitstop(ms) { if (calm || !(ms > 0)) return 0; const now = realNow(); hsLog = hsLog.filter((e) => now - e[0] < 1); const used = hsLog.reduce((a, e) => a + e[1], 0), a = Math.max(0, Math.min(ms, SC.hsSecCap - used)); if (a > 0) { hitStop = Math.max(0, hitStop) + a / 1000; hsLog.push([now, a]); } return a; }
+/* 頂點附近時間變慢（重力 ×0.4 的效果）：du/dt = (1/dur)·k(u) */
+const slowK = (u, a, b) => (a = a || SC.apexSlow, b = b || SC.apexBand, a + (1 - a) * Math.min(1, Math.abs(u - 0.5) / b));      /* 教學群用 tutorApex：頂點停更久，早一點、晚一點劃都還在一線上 */
+function airTime(dur, uEnd, a, b) { let u = 0, tt = 0; const st = 1 / 240; while (u < uEnd) { u += st / dur * slowK(u, a, b); tt += st; } return tt; }
+function pickForm() { const r = Math.random(), F = SC.forms; return r < F.line ? 'line' : r < F.line + F.diag ? 'diag' : 'arc'; }
+/* 生一群：opt.tutor 教學（固定 3 條一線、置中）；opt.whale 鯨鯊頂浪（5–6 條、拋高、滯空 ×1.2、從鯨鯊上方頂出來） */
+function schSpawn(opt) {
+  const sp = SCHOOL_SP[LVL().id], def = CONFIG.fish[sp], wh = !!opt.whale, WH = SC.whale, S = CONFIG.surfaceY;
+  const n = opt.tutor ? SC.tutorN : wh ? Math.round(rand(WH.n[0], WH.n[1])) : Math.round(rand(...(t >= SC.lateFrom ? SC.nLate : SC.n)));
+  const form = opt.tutor ? 'line' : pickForm(), dir = Math.random() < 0.5 ? 1 : -1, gap = SC.gap, span = gap * (n - 1), maxH = S - SC.topY, M = 26;
+  let h = opt.tutor ? 86 : Math.min(maxH, rand(...(wh ? WH.h : SC.h))), dx = opt.tutor ? 84 : rand(SC.dx[0], SC.dx[1]);
+  const dur = SC.air * (wh ? WH.airMul : 1), id = ++schSeq, fish = [], ssc = (SC.scale || {})[sp] || 0.85, ak = opt.tutor ? SC.tutorApex[0] : SC.apexSlow, ab = opt.tutor ? SC.tutorApex[1] : SC.apexBand;
+  let slope = 0;
+  if (form === 'diag') { slope = rand(0.3, 0.5) * (Math.random() < 0.5 ? -1 : 1); h = Math.max(40 + Math.abs(slope) * span / 2, Math.min(h, maxH - Math.abs(slope) * span / 2)); }
+  let xL;
+  if (form === 'arc') { dx = Math.min(dx + 60, W - 2 * M); const lo = dir > 0 ? M : M + dx, hi = dir > 0 ? W - M - dx : W - M; xL = opt.x != null ? Math.max(lo, Math.min(hi, opt.x - dir * dx * 0.3)) : rand(lo, hi); }
+  else { dx = Math.max(40, Math.min(dx, W - 2 * M - span)); const lo = dir > 0 ? M : M + dx, hi = dir > 0 ? W - M - span - dx : W - M - span; xL = opt.tutor ? (lo + hi) / 2 : opt.x != null ? Math.max(lo, Math.min(hi, opt.x - span / 2 - dir * dx * 0.3)) : rand(lo, Math.max(lo, hi)); }
+  for (let i = 0; i < n; i++) {
+    const hi2 = form === 'diag' ? h + slope * (i - (n - 1) / 2) * gap : h, x0 = form === 'arc' ? xL : xL + i * gap, del = form === 'arc' ? (dir > 0 ? n - 1 - i : i) * SC.arcLag : 0;
+    fish.push({ type: sp, x: x0, y: S + 2, px: x0, py: S + 2, vx: dir * dx / dur, r: def.r, ph: rand(0, 6.28), move: def.move || '', sjp: 'wait', sch: id, su: 0, sx0: x0, sh: Math.min(maxH, hi2), sdx: dx, sdir: dir, sdel: del, sdur: dur, ssc, rot: 0, hl: def.sw * ssc * 0.3, sk: ak, sb: ab, hk: opt.tutor ? SC.tutorHitK / SC.hitK : 1 });
+  }
+  const s = { id, at: t, form, n, fish, warn: wh ? WH.warn : SC.warn, wt: 0, tutor: !!opt.tutor, extra: !!opt.extra, whale: wh, got: 0, landed: 0, done: false, perfect: false, guide: guideOn() || !!opt.tutor && (stats.strokeOk || 0) < SC.guideOk, apexT: airTime(dur, 0.5, ak, ab), lx: xL + (form === 'arc' ? 0 : span / 2), spT: -1, launched: 0 };
+  if (wh && shark) s.bub = { x: Math.max(30, Math.min(W - 30, s.lx)), y0: Math.min(shark.y, S + 90) };      /* r2：鯨鯊浮上來頂，氣泡從牠背上冒（不再從海底 y≈520） */
+  schools.push(s); stats.schoolSpawned++; if (s.guide) stats.tutorShown = (stats.tutorShown || 0) + 1;
+  return s;
+}
+function schUpdate(dt) {
+  if (swFace > 0) swFace -= dt; if (swGold > 0) swGold -= dt; if (kiteBang > 0) kiteBang -= dt;
+  if (!schOn()) return;
+  const S = CONFIG.surfaceY, inEv = EVENT(), lastOk = CONFIG.duration - SC.lastGap - SC.warn;
+  /* 排程：教學兩群、補一群、鯨鯊頂浪；平常每 7–9 秒一群（鯨鯊時段暫停，最後 3 秒不出） */
+  for (let i = schPlan.length - 1; i >= 0; i--) { const p = schPlan[i]; if (t >= p.at) { schPlan.splice(i, 1); if (p.whale ? !inEv : inEv) continue; if (t <= lastOk + (p.whale ? 1 : 0)) schSpawn(p.whale ? { whale: true, x: shark ? shark.x + 50 : W / 2 } : p); } }
+  if (t >= schNext && t <= lastOk && !inEv && !schPlan.some((p) => !p.whale && p.at - t < 3)) { if (schools.some((q) => !q.done && !q.whale)) schNext = t + 1; else { schSpawn({}); schNext = t + rand(SC.every[0], SC.every[1]); } }
+  if (inEv && shark) schNext = Math.max(schNext, shark.until + 2);
+  for (const s of schools) if (s.spT >= 0 && s.spT < 2) s.spT += dt;      /* r2（審查 P1）：水柱計時對所有頂浪群都走（原本群劃完就不走、水柱凍在畫面上 3.6–7.5 秒） */
+  for (const s of schools) {
+    if (s.done) continue; s.wt += dt;
+    if (s.wt < s.warn) {      /* 預警：水面冒水花（鯨鯊頂浪是一串從鯨鯊冒上來的氣泡） */
+      if (Math.random() < dt * 30) { const f = s.fish[Math.floor(Math.random() * s.fish.length)]; part('drop', f.sx0 + rand(-9, 9), S, { vx: rand(-30, 30), vy: rand(-110, -40) * (0.5 + s.wt / s.warn), g: 420, fade: 2.2, size: rand(1.2, 2.4) }); }
+      if (Math.random() < dt * 5) rings.push({ x: s.fish[0].sx0 + (s.form === 'arc' ? 0 : rand(0, s.fish[s.n - 1].sx0 - s.fish[0].sx0)), y: S, life: 0.8, flat: true });
+      if (s.bub && Math.random() < dt * 40) part('bubble', s.bub.x + rand(-8, 8), s.bub.y0 - (s.bub.y0 - S) * Math.random(), { vy: rand(-140, -80), fade: 1.2, size: rand(1.6, 3.4) });
+      continue;
+    }
+    for (const f of s.fish) {
+      if (f.sjp === 'wait' && s.wt >= s.warn + f.sdel) { f.sjp = 'air'; things.push(f); s.launched++;
+        if (s.launched === 1) { splash(f.sx0); beep(880, 0.08, 'triangle', 0.04, 300); if (s.whale) { s.spT = 0; fxAdd('splash', s.lx, S + 6, 170, 0.5); camShake = Math.max(camShake, 6); swSfxWhoosh(); bubbles(s.lx, S + 16, 10); for (let i = 0; i < 16; i++) part('drop', s.lx + rand(-18, 18), S, { vx: rand(-90, 90), vy: rand(-420, -220), g: 620, fade: 1.4, size: rand(2, 3.6) }); rings.push({ x: s.lx, y: S, life: 1, flat: true }, { x: s.lx + rand(-14, 14), y: S, life: 0.85, flat: true }); } }
+        else if (s.form === 'arc' && Math.random() < 0.6) splash(f.sx0); }
+      if (f.sjp === 'flee') {      /* r3：受驚的魚（這群已經被劃過一筆）頭朝下鑽回水裡，約 0.3 秒，劃不到也點不到 */
+        f.px = f.x; f.py = f.y; f.fv += 1500 * dt; f.y += f.fv * dt; f.x += f.vx * 0.4 * dt; f.rot = Math.min(1.25, f.rot + dt * 9);
+        if (f.y >= S + 2) schGone(f, s, true); continue; }
+      if (f.sjp !== 'air') continue;
+      f.px = f.x; f.py = f.y; f.su = Math.min(1, f.su + dt / f.sdur * slowK(f.su, f.sk, f.sb)); const u = f.su;
+      f.x = f.sx0 + f.sdir * f.sdx * u; f.y = S - f.sh * 4 * u * (1 - u); f.rot = Math.atan2(-f.sh * 4 * (1 - 2 * u), f.sdx) * 0.55;
+      if (!calm && Math.random() < dt * 5) part('drop', f.x - f.sdir * 8, f.y + 4, { vx: rand(-20, 20), vy: rand(-10, 30), g: 420, fade: 2, size: rand(1, 1.8) });
+      if (u >= 1) schGone(f, s, Math.random() < 0.5);      /* 漏掉：落回水裡就游走了（r3：不再變成水裡可以點的魚——丁香魚只在天上，海裡跟正式版同一批魚；不扣分、不算失誤） */
+    }
+    if (s.got + s.landed >= s.n) { s.done = true; stats.schoolLog.push({ at: +s.at.toFixed(2), n: s.n, got: s.got, form: s.form, tutor: s.tutor ? 1 : 0, whale: s.whale ? 1 : 0, extra: s.extra ? 1 : 0, perfect: s.perfect ? 1 : 0, guide: s.guide ? 1 : 0, fled: s.fled || 0, strokes: s.hitBy || 0 });
+      if (s.n >= SC.perfectMin && !s.tutor && !s.perfect) stats.chain = 0;      /* r3：連網——夠格整群收網的群沒有一筆收滿，連網就斷 */
+    }
+  }
+  for (const o of things) if (o.sink) { if (o.y < o.y0) o.y = Math.min(o.y0, o.y + 90 * dt); else o.sink = 0; }
+  schools = schools.filter((s) => !s.done || t - s.at < 8);
+  if (swipe && realNow() - swipe.t0 > SC.strokeMax) swEnd();
+}
+function kiteMulNow() { const m = (SC.kiteMulAt || {})[LVL().id]; return m != null ? m : CONFIG.ult.kiteMul || 1; }
+function schGone(f, s, fx) { const i = things.indexOf(f); if (i >= 0) things.splice(i, 1); f.sjp = 'gone'; s.landed++; if (fx) splash(f.x); }
+/* r3（總監決定 4）：一群只吃一筆。這一筆劃到某群（至少一條）、手指放開時，那群還在天上的魚受驚鑽回水裡、還沒跳的就不跳了（教學群也一樣，規則從第一群就一致） */
+function schFlee(sch) {
+  if (!sch || sch.done) return 0; let k = 0;
+  for (const f of sch.fish) { if (f.sjp === 'air') { f.sjp = 'flee'; f.fv = 90; k++; } else if (f.sjp === 'wait') { f.sjp = 'gone'; sch.landed++; } }
+  if (k) { sch.fled = (sch.fled || 0) + k; stats.fled = (stats.fled || 0) + k; beep(420, 0.07, 'sine', 0.025, -160);
+    if (!stats.fleeTold && mode === 'play') { stats.fleeTold = 1; sayClear('一群只能劃一筆，沒劃到的逃走了', W / 2, CONFIG.surfaceY + 44, '#FFE08A', { slow: true, avoid: [[0, W, 60, CONFIG.surfaceY + 6]] }); } }      /* r3：第一次有魚逃走時說一次規則 */
+  return k;
+}
+/* 鯨鯊頂浪：鯨鯊時段每 2.4 秒從鯨鯊上方頂出一群（共 4 群） */
+function schWhaleStart() { if (!schOn()) return; const WH = SC.whale; let wait = 0; for (const q of schools) if (!q.done && !q.whale) wait = Math.max(wait, q.warn - q.wt + q.fish[0].sdur * 1.35 + Math.max(...q.fish.map((f) => f.sdel)) + 0.2);      /* 天上還有平常的魚群就等牠落水，鯨鯊頂浪才開始（不疊成 8–10 條一排） */
+  wait = Math.min(wait, WH.waitMax || 9);      /* r3：5 群×1.8 秒要在鯨鯊 10 秒內出完，最多等 0.9 秒 */
+  for (let i = 0; i < WH.count; i++) schPlan.push({ at: t + Math.max(WH.first, wait) + i * WH.every - WH.warn, whale: true }); try { BGM.setRate(1.05); } catch (e) {} }
+/* ---- 一劃：線段對魚的掃掠膠囊（搶鮮 segSeg／hitShape／sweepDist）---- */
+function segSeg(p1x, p1y, q1x, q1y, p2x, p2y, q2x, q2y) {
+  const cl = (v) => Math.max(0, Math.min(1, v)), d1x = q1x - p1x, d1y = q1y - p1y, d2x = q2x - p2x, d2y = q2y - p2y, rx = p1x - p2x, ry = p1y - p2y, a = d1x * d1x + d1y * d1y, e = d2x * d2x + d2y * d2y, f = d2x * rx + d2y * ry; let s, u;
+  if (a < 1e-9 && e < 1e-9) { s = u = 0; } else if (a < 1e-9) { s = 0; u = cl(f / e); } else { const c = d1x * rx + d1y * ry; if (e < 1e-9) { u = 0; s = cl(-c / a); } else { const b = d1x * d2x + d1y * d2y, den = a * e - b * b; s = den !== 0 ? cl((b * f - c * e) / den) : 0; u = (b * s + f) / e; if (u < 0) { u = 0; s = cl(-c / a); } else if (u > 1) { u = 1; s = cl((b - c) / a); } } }
+  return [Math.hypot(p1x + d1x * s - p2x - d2x * u, p1y + d1y * s - p2y - d2y * u), s];
+}
+function swShape(o, x, y) { const a = o.vx < 0 ? -(o.rot || 0) : (o.rot || 0), c = Math.cos(a) * o.hl * SC.hitK, s = Math.sin(a) * o.hl * SC.hitK; return { ax: x - c, ay: y - s, bx: x + c, by: y + s }; }
+function swSweep(o, a, b) { const h = swShape(o, o.x, o.y), hp = swShape(o, o.px, o.py); let [d, s] = segSeg(a.x, a.y, b.x, b.y, h.ax, h.ay, h.bx, h.by); let q = segSeg(a.x, a.y, b.x, b.y, hp.ax, hp.ay, hp.bx, hp.by); if (q[0] < d) { d = q[0]; s = q[1]; } q = segSeg(a.x, a.y, b.x, b.y, o.px, o.py, o.x, o.y); if (q[0] < d) { d = q[0]; s = q[1]; } return [d, s]; }
+function swBegin(e, x, y, tag) {
+  if (swipe) swEnd(); if (fcut) return;
+  try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+  swipe = { pid: e.pointerId, t0: realNow(), last: { x, y }, pts: [{ x, y }], len: 0, armed: false, n: 0, hs: 0, tag: tag || '', lbl: null, lx: x, ly: y, ang: 0 };
+  rings.push({ x, y, life: 0.45 });      /* F1：按下當幀就有一圈小漣漪 */
+}
+function swUnder(e, x, y) {      /* r2：水面下按下＝照舊當幀俯衝（F1），同時看手指是不是往上撈：120ms 內往上 ≥14px 又穿過水面，就改成一筆（swArm 會取消這次俯衝） */
+  if (swipe || fcut) return; try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+  swipe = { pid: e.pointerId, t0: realNow(), last: { x, y }, pts: [{ x, y }], len: 0, armed: false, n: 0, hs: 0, tag: 'under', y0: y, lbl: null, lx: x, ly: y, ang: 0 };
+}
+let underHintT = -9;
+function swArm() {
+  const s = swipe; if (mode !== 'play') return false;
+  if (kite.pant > 0) { s.pant = 1; return false; }      /* r3：空劃後喘 0.3 秒，這期間劃不出去（也不跳「用劃的」提示，小鳶喘氣的樣子就是回饋） */
+  if (kite.state === 'stun' || kite.stunNext) { if (!kite.stunSaid) { kite.stunSaid = true; sayClear('暈暈的…等一下再劃', kite.x, CONFIG.skyY + 48, '#FFD0C4'); } return false; }
+  if (kite.state === 'dive') { stats.dives = Math.max(0, stats.dives - 1); stats.diveCancel++; }
+  kite.lock = null; kite.gull = null; kite.king = 0; kite.obst = null; kite.queued = null; kite.carry = null; kite.res = ''; kite.state = 'sweep'; kite.wait = 0;
+  s.armed = true; stats.strokes++; const now = realNow(); swTrail = s.pts.map((p) => ({ x: p.x, y: p.y, t: now })); swSfxSwish(); return true;
+}
+function swPoint(x, y) {
+  const s = swipe; if (!s) return; const l = s.last, d = Math.hypot(x - l.x, y - l.y); if (d < 0.5) return;
+  s.len += d; s.pts.push({ x, y }); s.ang = Math.atan2(y - l.y, x - l.x); s.last = { x, y };
+  if (!s.armed && s.tag === 'under') {      /* r2：從水面下往上撈 */
+    if (s.hinted) return; const dtw = realNow() - s.t0, up = s.y0 - y, crossed = y < CONFIG.surfaceY + 12;
+    if (!s.dead && crossed && up >= SC.underUp && dtw <= SC.underWin) { s.tag = 'up'; if (!swArm()) { s.dead = true; return; } const P = s.pts; for (let i = 1; i < P.length && swipe; i++) swCollide(P[i - 1], P[i]); }
+    else if (crossed && (s.dead || dtw > SC.underWin)) { s.dead = true; s.hinted = true; if (t - underHintT > 4 && things.some((o) => o.sjp === 'air')) { underHintT = t; sayClear('劃魚群要從水面上開始劃', x, CONFIG.surfaceY + 30, '#FFE08A'); } }      /* 太慢才往上：照舊是俯衝，但提示一次（r3：按住超過 0.6 秒才往上的那條路徑也提示） */
+    else if (dtw > 0.6) s.dead = true;
+    return; }
+  if (!s.armed) { if (s.dead || s.len < SC.armPx) return; if (!swArm()) { s.dead = true; return; } const P = s.pts; for (let i = 1; i < P.length && swipe; i++) swCollide(P[i - 1], P[i]); }
+  else { swTrail.push({ x, y, t: realNow() }); if (swTrail.length > 60) swTrail.shift(); swCollide(l, { x, y }); }
+  if (swipe && realNow() - s.t0 > SC.strokeMax) swEnd();
+}
+function swCollide(a, b) {
+  const hits = [], R = SC.hitR * SC.hitK;
+  for (const o of things) { if (o.sjp !== 'air') continue; const [d, s] = swSweep(o, a, b); if (d < R * (o.hk || 1)) hits.push({ o, s }); }      /* r2：教學群判定放寬（o.hk） */
+  hits.sort((p, q) => p.s - q.s); for (const h of hits) swCatch(h.o, b.x - a.x, b.y - a.y);
+}
+function swCatch(o, dx, dy) {
+  const s = swipe; if (!s || !things.includes(o)) return;
+  things.splice(things.indexOf(o), 1); o.sjp = 'got'; s.n++; const n = s.n, sch = schools.find((q) => q.id === o.sch);
+  const inEv = EVENT(), lucky = o.type === LK(), mult = (inEv ? CONFIG.ult.mult : 1) * (lucky ? LUCKY_MUL : 1), gain = VAL(o.type) * mult;      /* r2：照分數表，第幾條都同價；鯨鯊 ×2、幸運魚 ×1.5 照常 */
+  kg += gain; clog(o.type, mult, 's'); s.sum = (s.sum || 0) + gain; stats.counts[o.type] = (stats.counts[o.type] || 0) + 1; stats.schoolFish++; stats.schoolKg += gain; if (inEv) stats.kgInEvent += gain;
+  if (sch) { sch.got++; sch.sum = (sch.sum || 0) + gain; if (!(s.schs || {})[sch.id]) sch.hitBy = (sch.hitBy || 0) + 1; } s.schs = s.schs || {}; s.schs[o.sch] = (s.schs[o.sch] || 0) + 1; s.sid = o.sch; firstCatchDone = true; kite.carry = o.type;
+  if (!dex[o.type] && !OB()) { dex[o.type] = true; stats.newDex.push(o.type); try { localStorage.setItem(DEX_KEY, JSON.stringify(dex)); } catch (e) {} }
+  if (window.KiteBoard) KiteBoard.ev('fish_catch', { sp: o.type });
+  /* r3（總監決定 5）：一筆只留一個數字。第 1 條跳「+10」；第 2 條起這個跳分收掉、換成連搶字卡（字卡下面是這一筆累計），不會再有好幾個「+10」或字卡壓跳分。
+     跳分不高過頂端分數列／鯨鯊橫條（skyTop），太高就原地彈一下不往上飄 */
+  if (n === 1) { const top = skyTop(o.x - 30, o.x + 30), y0 = Math.max(top + 12, o.y - 16); s.pop = { x: Math.max(28, Math.min(W - 28, o.x)), y: y0, rise: Math.max(0, Math.min(30, y0 - 12 - top)), txt: '+' + PTS(gain), n, t: 0 }; swPops.push(s.pop); if (swPops.length > 8) swPops.shift(); swClearAround(null, [s.pop.x - 26, s.pop.x + 26, s.pop.y - s.pop.rise - 13, s.pop.y + 13]); }
+  else if (s.pop) { const i = swPops.indexOf(s.pop); if (i >= 0) swPops.splice(i, 1); s.pop = null; }
+  swFlies.push({ type: o.type, x: o.x, y: o.y, rot: o.rot || 0, face: o.vx < 0 ? -1 : 1, ssc: o.ssc, t: 0 }); if (swFlies.length > 12) swFlies.shift();
+  const gold = n >= 3 || inEv; for (let i = 0, k = 7 + Math.min(7, (n - 1) * 2); i < k; i++) { const a = rand(0, 6.28), v = rand(60, 200); part('scale', o.x, o.y, { vx: Math.cos(a) * v - dx * 0.4, vy: Math.sin(a) * v - 70 - dy * 0.3, g: 520, fade: rand(1.7, 2.6), size: rand(2.2, 3.6), vr: rand(-14, 14), color: gold ? (Math.random() < 0.5 ? '#FFE08A' : '#FFF6D0') : (Math.random() < 0.5 ? '#E8F4FA' : '#B9DCEB') }); }
+  for (let i = 0; i < 4; i++) part('drop', o.x + rand(-6, 6), o.y, { vx: rand(-80, 80), vy: rand(-170, -60), g: 520, fade: 1.8, size: rand(1.5, 2.6) });
+  const room = SC.hsStrokeCap - s.hs; if (room > 0) s.hs += addHitstop(Math.min(n >= 3 ? SC.hs3 : SC.hs, room));
+  camShake = Math.max(camShake, n >= 4 ? 5 : 3); swSfxCatch(n); try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) {}
+  swStain(o.x); s.lx = o.x; s.ly = o.y; if (n >= 2) swLabel(n, o.x, o.y, s.sum);
+  const el = $('kg'); el.textContent = PTS(kg) + ' 分'; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+  if (sch && sch.got >= sch.n && !sch.perfect && sch.n >= SC.perfectMin && s.schs[sch.id] >= sch.n) swPerfect(sch);      /* r3（總監決定 5）：「整群收網」只給「這一筆」抓滿全群、而且 ≥5 條 */
+}
+function swLabel(n, x, y, sum) {      /* r2：字卡下面小字是這一筆累計（每條同價，加起來越多越大），不是倍率 */
+  /* r3：字卡放魚的上方；上方放不下（會碰到頂端分數列或鯨鯊橫條）就整筆都放魚的下方；「整群收網」大字卡在畫面上時一律放上方，不疊 */
+  const s = swipe, txt = SW_LBL[Math.min(n, 5)], sub = sum > 0 ? '+' + PTS(sum) : '', lx = Math.max(74, Math.min(W - 74, x)), up = 14 + (20 + 3 * Math.min(n, 6)) * 0.75, top = skyTop(lx - 74, lx + 74);
+  if (s.lbl && s.lbl.gold && swLabels.includes(s.lbl)) return;      /* 已經升級成「整群收網」金字卡的那一筆，不再改回連搶字 */
+  if (s.lblBelow === undefined) s.lblBelow = !swBig && y - 40 - up < top;
+  const ly = s.lblBelow ? Math.min(CONFIG.surfaceY - 36, y + 46) : Math.max(top + up, Math.min(CONFIG.surfaceY - 36, y - 40));
+  if (s.lbl && swLabels.includes(s.lbl)) Object.assign(s.lbl, { x: lx, y: ly, txt, sub, n, t: 0 });
+  else { s.lbl = { x: lx, y: ly, txt, sub, n, t: 0, rot: rand(-0.1, 0.1) }; swLabels.push(s.lbl); if (swLabels.length > 3) swLabels.shift(); }
+  swClearAround(s.lbl, [lx - 78, lx + 78, ly - up, ly + 38]);
+}
+/* r3（總監決定 5）：新的連搶字卡出現時，跟它疊到的舊字卡（上一筆的）直接收掉、別的跳分收掉；疊到的浮字往下（放不下就往上）讓開 */
+function swClearAround(keep, b) {
+  const ov = (q) => q[0] < b[1] && b[0] < q[1] && q[2] < b[3] && b[2] < q[3];
+  swLabels = swLabels.filter((l) => l === keep || !ov([l.x - 78, l.x + 78, l.y - 40, l.y + 38]));
+  swPops = swPops.filter((p) => (swipe && p === swipe.pop) || !ov([p.x - 26, p.x + 26, p.y - (p.rise != null ? p.rise : 36) - 13, p.y + 13]));
+  let dn = b[3] + 16; for (const f of floats) { const hw = f.hw != null ? f.hw : 60; if (ov([f.x - hw, f.x + hw, f.y - 14 - f.rise * 0.6, f.y + 12])) { f.y = dn <= H - 96 ? dn : Math.max(30, b[2] - 16); dn += 26; } }      /* 讓開的浮字一句一句往下排，不擠在同一高度 */
+}
+function swPerfect(sch) {      /* 一群全部劃到：「整群收網！」金框＋和弦；新的取代舊浮字、不疊（乘浪完美浮字做法） */
+  sch.perfect = true; stats.perfect++; if (swipe && swipe.pop) { swPops = swPops.filter((p) => p !== swipe.pop); swipe.pop = null; }
+  stats.chain = (stats.chain || 0) + 1; stats.bestChain = Math.max(stats.bestChain || 0, stats.chain);      /* r3：連網＝連續幾群都一筆收滿（不加分，只是字卡） */
+  const bon = (SC.perfectPts || 0) / 100; if (bon > 0) { kg += bon; stats.perfectKg += bon; clog('perfect', 1, 'p'); const el = $('kg'); el.textContent = PTS(kg) + ' 分'; }      /* r2：要給獎勵就是小額固定加分（預設 0＝只記紀錄），不乘倍率 */
+  const txt = stats.chain >= 2 ? '連網 ×' + stats.chain + '！' : '整群收網！', sub = sch.n + ' 條一筆全收・+' + PTS((sch.sum || 0) + bon);      /* 字卡寫出這群一共幾分（每條同價加起來） */
+  if (EVENT() && swipe && swipe.lbl && swLabels.includes(swipe.lbl)) { const gx = Math.max(106, Math.min(W - 106, swipe.lbl.x)); Object.assign(swipe.lbl, { txt, sub: sch.n + ' 條全收・+' + PTS((sch.sum || 0) + bon), n: 6, t: 0, gold: 1, x: gx, y: Math.min(CONFIG.surfaceY - 30, Math.max(swipe.lbl.y, skyTop(gx - 104, gx + 104) + 34)) }); swLabels = [swipe.lbl]; swClearAround(swipe.lbl, [gx - 106, gx + 106, swipe.lbl.y - 42, swipe.lbl.y + 40]); }      /* r3：鯨鯊時段天上都是頂浪魚，深色大字卡會蓋住下一群往上跳的魚；改成把這一筆的連搶字卡升級成金色「整群收網／連網」，不另開大卡 */
+  else { swLabels = []; if (swipe) swipe.lbl = null; swBig = { txt, sub, t: 0 };
+    swClearAround(null, [W / 2 - 108, W / 2 + 108, 134, 198]); }      /* 字卡出現時，原本在那一帶的浮字一句一句排到字卡下方，不疊字 */
+  swGold = 0.6; flash = Math.max(flash, 0.22);
+  stars(Math.max(60, Math.min(W - 60, sch.lx)), 120, 14, 120, '#FFE08A'); swSfxChord();
+}
+function swEnd() {
+  const s = swipe; if (!s) return; swipe = null;
+  if (!s.armed) { if (s.tag !== 'gull' && s.tag !== 'under' && !s.pant && mode === 'play') swSkyTap(s); return; }
+  const n = s.n; stats.bestStroke = Math.max(stats.bestStroke, n); stats.strokeLog.push({ t: +t.toFixed(2), n, whale: EVENT() ? 1 : 0, len: Math.round(s.len), sid: s.sid || 0, hs: s.hs, ns: s.schs ? Object.keys(s.schs).length : 0 });
+  if (SC.oneStroke && s.schs) { const mx = Math.max(...Object.values(s.schs)); for (const id in s.schs) { const q = schools.find((z) => z.id === +id); if (q && (s.schs[id] === mx || s.schs[id] * 2 >= q.n)) schFlee(q); } }      /* r3：一群只吃一筆（這一筆主要劃的那群；順手擦到旁邊另一群的一條，那群不會跑） */
+  if (!n && mode === 'play') swPant();      /* r3：空劃＝喘一下 */
+  if (n >= 2) stats.strokeOk++;
+  if (n >= 3) swSfxBig(n);
+  if (n >= 4) { swFace = 1.1; camShake = Math.max(camShake, 8); stars(s.lx, s.ly, 10, 110, '#FFE08A'); for (let i = 0; i < 8; i++) part('spark', s.lx, s.ly, { vx: rand(-220, 220), vy: rand(-240, 40), g: 300, fade: 2.2, size: rand(2, 3.4), color: '#FFE066' }); }
+  if (kite.state === 'sweep') { kite.state = 'rise'; kite.res = n ? 'grab' : 'miss'; kite.riseT = clock; if (!n) kite.carry = null; }
+}
+function swPant() { kite.pant = SC.pant; stats.pants = (stats.pants || 0) + 1; beep(260, 0.09, 'sine', 0.03, -70);
+  for (let i = 0; i < 3; i++) part('drop', kite.x + kite.face * 14 + rand(-3, 3), kite.y - 6, { vx: kite.face * rand(20, 50), vy: rand(-36, -12), g: -20, fade: 2.4, size: rand(2.2, 3.4) }); }      /* 嘴邊冒三小團白氣 */
+/* r3：天上文字的上緣——頂端分數列、鯨鯊橫條、連抓籤的下緣（照實際畫面位置量） */
+function hudBoxes() { const out = []; try { const sb = stage.getBoundingClientRect(); if (!sb.width) return out; const kx = W / sb.width, ky = H / sb.height; for (const id of ['banner', 'combo', 'kg']) { const el = $(id); if (!el || el.hidden) continue; const r = el.getBoundingClientRect(); if (!r.width) continue; out.push({ id, b: [(r.left - sb.left) * kx, (r.right - sb.left) * kx, (r.top - sb.top) * ky, (r.bottom - sb.top) * ky] }); } } catch (e) {} return out; }
+function skyTop(xa, xb) { let y = 48; for (const h of hudBoxes()) if (xa == null || (h.b[0] < xb && xa < h.b[1])) y = Math.max(y, h.b[3] + 6);
+  if (xa == null || xa < 104) { const k = hudBoxes().find((h) => h.id === 'kg'); if (k) y = Math.max(y, k.b[3] + (EVENT() ? 70 : 30)); }      /* 連抓籤還沒出現也先讓出它的位置（分數下方；鯨鯊時段在橫條下方），不然籤一跳出來就壓到字 */
+  return y; }      /* xa–xb：文字的左右範圍，只看上面有擋到的那幾個 */
+function swTextBoxes() { const out = []; for (const p of swPops) out.push([p.x - 26, p.x + 26, p.y - (p.rise != null ? p.rise : 36) - 13, p.y + 13]); for (const l of swLabels) { const hw = l.gold ? 104 : 74; out.push([l.x - hw, l.x + hw, l.y - 40, l.y + 38]); } if (swBig) out.push([W / 2 - 108, W / 2 + 108, 134, 198]); return out; }
+function swSkyTap(s) {      /* 天上點一下（沒劃開）：不俯衝；有魚群就提醒「用劃的」 */
+  stats.skyTaps++; const p = s.pts[0], air = things.some((o) => o.sjp === 'air'), soon = schools.some((q) => !q.done);
+  say(air || soon ? '用劃的！手指劃過魚群' : RULE() === 'jump' ? '等飛魚跳起來再點' : '點水裡的魚；魚群跳起來再劃', p.x, CONFIG.surfaceY + 30, air || soon ? '#FFE08A' : '#fff');
+}
+function swKite(dt) {      /* 小鳶沿著手指軌跡掠爪（不進水） */
+  const s = swipe; if (!s) { kite.state = 'rise'; return; }
+  const p = s.last, k = 1 - Math.exp(-dt * 30), ty = Math.min(CONFIG.surfaceY - 10, p.y);
+  kite.x += (p.x - kite.x) * k; kite.y += (ty - kite.y) * k; kite.tx = kite.x + Math.cos(s.ang) * 40; kite.ty = kite.y + Math.sin(s.ang) * 40; kite.face = Math.cos(s.ang) < 0 ? -1 : 1;
+}
+function swStain(x) { swStains.push({ x: x + rand(-8, 8), t0: t, s: rand(0.85, 1.25) }); if (swStains.length > SC.stainMax) swStains.shift(); swStainAcc = 1; }
+function queueExpired(q) { stats.queueExp++; kiteBang = 0.6; rings.push({ x: q.x, y: q.y, life: 0.7 }); beep(330, 0.06, 'sine', 0.025, -80); }      /* D1：佇列過期不再默默吃掉：小鳶頭上「！」、點的位置一圈漣漪 */
+/* ---- 音效（WebAudio 合成；瞬態＋主體＋尾音）---- */
+function sfxAC() { if (!soundOn) return null; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); return ac; } catch (e) { return null; } }
+function tn(c, f, t0, d, type, v, f2) { const o = c.createOscillator(), g = c.createGain(); o.type = type || 'sine'; o.frequency.setValueAtTime(f, t0); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + d); g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(v, t0 + 0.004); g.gain.exponentialRampToValueAtTime(0.0008, t0 + d); o.connect(g); g.connect(c.destination); o.start(t0); o.stop(t0 + d + 0.02); }
+let swNB = null; function nz(c, t0, d, v, type, f0, f1, q) { if (!swNB || swNB.sampleRate !== c.sampleRate) { swNB = c.createBuffer(1, c.sampleRate * 0.4, c.sampleRate); const x = swNB.getChannelData(0); for (let i = 0; i < x.length; i++) x[i] = Math.random() * 2 - 1; } const s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain(); s.buffer = swNB; fl.type = type || 'bandpass'; fl.frequency.setValueAtTime(f0, t0); if (f1) fl.frequency.exponentialRampToValueAtTime(f1, t0 + d); fl.Q.value = q || 1; g.gain.setValueAtTime(v, t0); g.gain.exponentialRampToValueAtTime(0.0008, t0 + d); s.connect(fl); fl.connect(g); g.connect(c.destination); s.start(t0); s.stop(t0 + d + 0.02); }
+function swSfxSwish() { const c = sfxAC(); if (!c) return; nz(c, c.currentTime, 0.14, 0.12, 'bandpass', 600, 2600, 1.4); }
+function swSfxCatch(n) { const c = sfxAC(); if (!c) return; const t0 = c.currentTime, f = 587.33 * Math.pow(2, Math.min(n - 1, 12) / 12); nz(c, t0, 0.025, 0.22, 'highpass', 3500, 0, 0.7); tn(c, f, t0, 0.2, 'triangle', 0.16); tn(c, f / 2, t0, 0.12, 'square', 0.025); tn(c, f * 2, t0 + 0.015, 0.16, 'sine', 0.04); }
+function swSfxBig(n) { const c = sfxAC(); if (!c) return; const t0 = c.currentTime + 0.04, f = 392 * Math.pow(2, Math.min(n, 12) / 12); [1, 1.26, 1.5, 2].forEach((m, i) => tn(c, f * m, t0 + i * 0.045, 0.4, 'triangle', 0.07)); nz(c, t0, 0.3, 0.06, 'highpass', 5000, 9000, 0.5); }
+function swSfxChord() { const c = sfxAC(); if (!c) return; const t0 = c.currentTime + 0.05; [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => tn(c, f, t0 + i * 0.04, 0.6, 'triangle', 0.07)); }
+function swSfxWhoosh() { const c = sfxAC(); if (!c) return; const t0 = c.currentTime; tn(c, 130, t0, 0.4, 'sine', 0.22, 55); nz(c, t0, 0.45, 0.14, 'lowpass', 1800, 300, 0.8); nz(c, t0 + 0.05, 0.3, 0.08, 'highpass', 3000, 6000, 0.5); }
+/* ---- 繪圖 ---- */
+const swWhiteC = {};
+function swWhite(key) { if (swWhiteC[key]) return swWhiteC[key]; const im = img[key]; if (!im || !(im.naturalWidth || im.width)) return null; try { const c = document.createElement('canvas'); c.width = im.naturalWidth || im.width; c.height = im.naturalHeight || im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); return (swWhiteC[key] = c); } catch (e) { return null; } }
+function drawSchoolFish(o) {
+  ctx.save(); ctx.translate(o.x, o.y); if (o.vx < 0) ctx.scale(-1, 1); ctx.rotate(o.rot || 0); ctx.scale(o.ssc, o.ssc);
+  const d = CONFIG.fish[o.type]; ctx.globalAlpha = 0.16; ell(0, 0, d.sw * 0.66, d.sh * 0.8, '#FFF6D8'); ctx.globalAlpha = 1;      /* 天空裡淡淡一圈亮邊，跟背景分開 */
+  drawFish(o.type, o.ph, true); ctx.restore();
+}
+function drawStainLayer() {      /* F12：水面金色水紋畫在離屏層，每 0.1 秒重畫一次 */
+  if (!swStains.length) return; const S = CONFIG.surfaceY, BH = 40;
+  if (!swStainC) { swStainC = document.createElement('canvas'); swStainC.width = W * 2; swStainC.height = BH * 2; }
+  swStainAcc += 1 / 60;
+  if (swStainAcc >= 0.1) { swStainAcc = 0; const g = swStainC.getContext('2d'); g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, W, BH); swStains = swStains.filter((q) => t - q.t0 < SC.stainLife);
+    for (const q of swStains) { const age = t - q.t0, a = 1 - age / SC.stainLife; for (let i = 0; i < 2; i++) { const r = Math.max(0.5, (10 + age * 16 + i * 8) * q.s); g.strokeStyle = 'rgba(255,214,110,' + (a * (i ? 0.35 : 0.7)) + ')'; g.lineWidth = i ? 1.2 : 2; g.beginPath(); g.ellipse(q.x, BH / 2, r, r * 0.22, 0, 0, 6.2832); g.stroke(); } g.fillStyle = 'rgba(255,236,170,' + a * 0.25 + ')'; g.beginPath(); g.ellipse(q.x, BH / 2, 9 * q.s, 2.2, 0, 0, 6.2832); g.fill(); } }
+  ctx.drawImage(swStainC, 0, S - BH / 2 + 2, W, BH);
+}
+function drawSchGuide() {      /* 教學：魚群出現前 0.6 秒畫虛線；示範手指等魚離頂點 ≤0.35 秒才開始劃 */
+  for (const s of schools) {
+    if (!s.guide || s.done || s.wt < s.warn - 0.6 || s.got >= 1) continue;      /* r3：劃到第 1 條就收起教學字（不然「+10」會壓在教學字上） */
+    const S = CONFIG.surfaceY, ap = s.fish.map((f) => [f.sx0 + f.sdir * f.sdx * 0.5, S - f.sh]); let P;
+    if (s.form === 'arc') { const f = s.fish[0]; P = []; for (let i = 0; i <= 10; i++) { const u = 0.15 + i * 0.07; P.push([f.sx0 + f.sdir * f.sdx * u, S - f.sh * 4 * u * (1 - u)]); } }
+    else { ap.sort((a, b) => a[0] - b[0]); const a0 = ap[0], a1 = ap[ap.length - 1], L = Math.hypot(a1[0] - a0[0], a1[1] - a0[1]) || 1, ux = (a1[0] - a0[0]) / L, uy = (a1[1] - a0[1]) / L; P = [[a0[0] - ux * 36, a0[1] - uy * 36], [a1[0] + ux * 36, a1[1] + uy * 36]]; }
+    const air = s.wt - s.warn, fade = Math.min(1, (s.wt - (s.warn - 0.6)) / 0.25);
+    ctx.save(); ctx.globalAlpha = 0.85 * fade; ctx.setLineDash([7, 6]); ctx.lineDashOffset = -clock * 30; ctx.strokeStyle = 'rgba(255,236,150,.95)'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath(); P.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.stroke(); ctx.setLineDash([]);
+    const top = Math.min(...P.map((p) => p[1])), cx = Math.max(110, Math.min(W - 110, (P[0][0] + P[P.length - 1][0]) / 2));
+    ctx.font = "900 17px 'Noto Sans TC','PingFang TC','Microsoft JhengHei',system-ui,sans-serif"; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = '#10293D'; ctx.fillStyle = '#FFE08A'; const ty = Math.max(skyTop(cx - 110, cx + 110) + 12, top - 26); ctx.strokeText('手指劃過去，一次抓整排！', cx, ty); ctx.fillText('手指劃過去，一次抓整排！', cx, ty); tbAdd('guide', '手指劃過去', cx, ty, ctx.measureText('手指劃過去，一次抓整排！').width, 17);
+    /* 示範手指：等到離頂點 ≤0.35 秒才劃，之後每 0.8 秒再示範一次 */
+    const go = air - (s.apexT - 0.35); let k = -1; if (go >= 0) { const c = go % 0.8; if (c < 0.36) k = c / 0.36; }
+    const pos = (q) => { const L = P.length - 1, f = q * L, i = Math.min(L - 1, Math.floor(f)), r = f - i; return [P[i][0] + (P[i + 1][0] - P[i][0]) * r, P[i][1] + (P[i + 1][1] - P[i][1]) * r]; };
+    const fp = k >= 0 ? pos(k) : pos(0); ctx.globalAlpha = fade * (k >= 0 ? 1 : 0.75 + 0.25 * Math.sin(clock * 8));
+    if (k > 0.05) { const q0 = pos(Math.max(0, k - 0.3)); ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(q0[0], q0[1]); ctx.lineTo(fp[0], fp[1]); ctx.stroke(); }
+    drawFinger(fp[0], fp[1] + 6, k >= 0); ctx.restore();
+  }
+}
+function drawFinger(x, y, press) {
+  ctx.save(); ctx.translate(x, y); const sc = press ? 0.94 : 1; ctx.scale(sc, sc);
+  if (press) { ctx.strokeStyle = 'rgba(255,224,138,.95)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(0, 0, 11 + Math.sin(clock * 20) * 1.5, 0, 6.2832); ctx.stroke(); }
+  ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.arc(0, 0, 4.5, 0, 6.2832); ctx.fill();
+  ctx.rotate(-0.25); ctx.font = "34px 'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif"; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText('👆', 4, -3);
+  ctx.restore();
+}
+function drawSwTrail() {      /* 刀痕拖尾（搶鮮 drawTrail；鯨鯊時段變金色） */
+  const now = realNow(), life = SC.trailLife, gold = EVENT(); if (swTrail.length < 2) return; swTrail = swTrail.filter((p) => now - p.t < life + 0.05);
+  ctx.save(); ctx.lineCap = 'round';
+  for (let pass = 0; pass < 2; pass++) for (let i = 1; i < swTrail.length; i++) { const a = swTrail[i - 1], b = swTrail[i], age = now - b.t; if (age > life) continue; const k = 1 - age / life; ctx.strokeStyle = pass ? 'rgba(255,255,255,' + (0.6 + 0.4 * k) + ')' : gold ? 'rgba(255,190,60,' + (0.5 * k + 0.1) + ')' : 'rgba(140,210,255,' + (0.45 * k + 0.08) + ')'; ctx.lineWidth = (pass ? 4 : 12) * k + 1; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+  ctx.restore();
+}
+function drawSwFront(rdt) {      /* 跳分、連搶字、飛回分數的漁獲、整群收網、歡呼臉、鯨鯊金框 */
+  const font = (px) => "900 " + Math.round(px) + "px 'Noto Sans TC','PingFang TC','Microsoft JhengHei',system-ui,sans-serif";
+  ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  for (const f of swFlies) { f.t += rdt; const u = Math.min(1, f.t / 0.42), e = u * u, x = f.x + (52 - f.x) * e, y = f.y + (26 - f.y) * e - Math.sin(u * Math.PI) * 50, sc = (1 - 0.7 * e) * f.ssc, sq = u < 0.25 ? Math.sin(u / 0.25 * Math.PI) : 0, d = CONFIG.fish[f.type];
+    ctx.save(); ctx.translate(x, y); ctx.scale(f.face, 1); ctx.rotate(f.rot * (1 - u)); ctx.scale(sc * (1 + 0.3 * sq), sc * (1 - 0.25 * sq)); const wh = f.t < 0.05 ? swWhite(d.sprite) : null; if (wh) ctx.drawImage(wh, -d.sw / 2, -d.sh / 2, d.sw, d.sh); else drawFish(f.type, 0, true); ctx.restore(); }
+  swFlies = swFlies.filter((f) => f.t < 0.42);
+  for (const p of swPops) { p.t += rdt; const k = p.t, sc = k < 0.08 ? 1.4 - 0.4 * (k / 0.08) : 1, y = p.y - (p.rise != null ? p.rise : 36) * Math.min(1, k / 0.6), a = k < 0.5 ? 1 : 1 - (k - 0.5) / 0.25, sz = 17;      /* r3：一筆只有第 1 條跳分（第 2 條起換字卡），字固定 17px；飄的高度不超過頂端（p.rise） */
+    ctx.globalAlpha = Math.max(0, a); ctx.font = font(sz * sc); ctx.lineWidth = 4.5; ctx.strokeStyle = '#2A1406'; ctx.fillStyle = EVENT() ? '#FFE066' : '#EAF4FA'; ctx.strokeText(p.txt, p.x, y); ctx.fillText(p.txt, p.x, y); tbAdd('pop', p.txt, p.x, y, ctx.measureText(p.txt).width, sz * sc); }
+  swPops = swPops.filter((p) => p.t < 0.75); ctx.globalAlpha = 1;
+  for (const l of swLabels) { l.t += rdt; const k = l.t, sc = k < 0.1 ? (l.gold ? 1.25 - 0.25 * (k / 0.1) : 1.5 - 0.5 * (k / 0.1)) : 1, a = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.3; ctx.save(); ctx.globalAlpha = Math.max(0, a); ctx.translate(l.x, l.y - 14 * Math.min(1, k)); ctx.rotate(l.rot); ctx.scale(sc, sc);
+    const lf = l.gold ? 30 : 20 + 3 * Math.min(l.n, 6); ctx.font = font(lf); ctx.lineWidth = 6; ctx.strokeStyle = '#3A1606'; ctx.fillStyle = l.gold ? '#FFE066' : l.n >= 4 ? '#FFB03A' : l.n >= 3 ? '#FFE066' : '#FFF3C4'; ctx.strokeText(l.txt, 0, 0); ctx.fillText(l.txt, 0, 0); if (TB) { const yy = l.y - 14 * Math.min(1, k); tbAdd('label', l.txt, l.x, yy, ctx.measureText(l.txt).width * sc, lf * sc); } if (l.sub) { ctx.font = font(13 + Math.min(l.n, 6)); ctx.lineWidth = 4; ctx.fillStyle = '#FFF6DC'; ctx.strokeText(l.sub, 0, 19 + Math.min(l.n, 6)); ctx.fillText(l.sub, 0, 19 + Math.min(l.n, 6)); if (TB) tbAdd('label', l.sub, l.x, l.y - 14 * Math.min(1, k) + (19 + Math.min(l.n, 6)) * sc, ctx.measureText(l.sub).width * sc, (13 + Math.min(l.n, 6)) * sc); } ctx.restore(); }
+  swLabels = swLabels.filter((l) => l.t < 0.9);
+  if (swBig) { const b = swBig; b.t += rdt; const k = b.t, sc = k < 0.12 ? 1.6 - 0.6 * (k / 0.12) : 1, a = k < 0.9 ? 1 : 1 - (k - 0.9) / 0.3, y = 166;
+    ctx.save(); ctx.globalAlpha = Math.max(0, a); ctx.translate(W / 2, y); ctx.scale(sc, sc); ctx.fillStyle = 'rgba(16,41,61,.82)'; ctx.strokeStyle = '#FFD54A'; ctx.lineWidth = 4; const bw = 204, bh = 58; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(-bw / 2, -bh / 2, bw, bh, 16); else ctx.rect(-bw / 2, -bh / 2, bw, bh); ctx.fill(); ctx.stroke();
+      ctx.font = font(27); ctx.lineWidth = 6; ctx.strokeStyle = '#3A1606'; ctx.fillStyle = '#FFE066'; ctx.strokeText(b.txt, 6, -7); ctx.fillText(b.txt, 6, -7); ctx.font = font(13); ctx.lineWidth = 4; ctx.fillStyle = '#FFF6DC'; ctx.strokeText(b.sub, 6, 17); ctx.fillText(b.sub, 6, 17); ctx.restore(); tbAdd('big', b.txt, W / 2, y, bw * sc, bh * sc);
+    if (k > 1.2) swBig = null; }
+  if (swFace > 0 && FACE_CHEER.complete && FACE_CHEER.naturalWidth) { const k = 1.1 - swFace, sc = k < 0.15 ? 0.3 + 0.7 * (k / 0.15) * 1.15 : 1, x = swBig ? W / 2 - 100 : Math.max(40, Math.min(W - 40, kite.x)), y = swBig ? 166 - 30 : Math.max(96, kite.y - 58); ctx.save(); ctx.globalAlpha = Math.min(1, swFace * 3); ctx.translate(x, y); ctx.scale(sc, sc); ell(0, 0, 27, 27, '#FFF8EA', '#10293D'); ctx.drawImage(FACE_CHEER, -24, -24, 48, 48); ctx.restore(); }
+  if (kiteBang > 0 && mode === 'play') { const x = kite.x + 16, y = kite.y - 36; ctx.globalAlpha = Math.min(1, kiteBang * 4); ell(x, y, 10, 11, '#FFF8EA', '#10293D'); ctx.font = font(15); ctx.fillStyle = '#C9473A'; ctx.fillText('！', x, y + 1); ctx.globalAlpha = 1; }
+  const ev = EVENT(); if (ev || swGold > 0) {      /* 鯨鯊時段金色邊框（整群收網時亮一下） */
+    const a = Math.min(1, (ev ? 0.5 + 0.22 * Math.sin(clock * 6) : 0) + Math.max(0, swGold) * 1.2);
+    for (let i = 0; i < 3; i++) { ctx.strokeStyle = 'rgba(255,206,80,' + a * [0.9, 0.45, 0.2][i] + ')'; ctx.lineWidth = [5, 5, 6][i]; ctx.strokeRect(2.5 + i * 5, 2.5 + i * 5, W - 5 - i * 10, H - 5 - i * 10); } }
+  for (const s of schools) {      /* r2（審查 P1）：鯨鯊頂浪——預警後半背鰭先破水（白色水花圈），躍出時噴一道亮白、有層次的水柱（外層淡藍、白芯、頂端水花冠），0.7 秒 */
+    if (!s.whale) continue; const S = CONFIG.surfaceY, x = s.lx;
+    if (s.spT < 0 && !s.launched && s.wt > s.warn * 0.35) { const u = Math.min(1, (s.wt - s.warn * 0.35) / (s.warn * 0.65)), fh = 18 * u, fx = x - 14 * u;
+      ctx.fillStyle = '#4F7B9C'; ctx.strokeStyle = '#1C3448'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(fx - 12, S + 2); ctx.quadraticCurveTo(fx - 2, S - fh * 0.6, fx + 4, S - fh); ctx.quadraticCurveTo(fx + 6, S - fh * 0.4, fx + 12, S + 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,' + (0.5 + 0.4 * u) + ')'; ctx.lineWidth = 2.5; for (let i = 0; i < 2; i++) { ctx.beginPath(); ctx.ellipse(fx, S + 2, Math.max(0.5, 14 + i * 9 + u * 8), Math.max(0.5, 3 + i * 1.5), 0, 0, 6.2832); ctx.stroke(); } continue; }
+    if (!(s.spT >= 0 && s.spT < 0.7)) continue;
+    const k = s.spT / 0.7, rise = Math.sin(Math.min(1, k * 2.4) * Math.PI / 2), h = 160 * rise * (1 - k * 0.35), a = 1 - k * k, wob = (yy) => Math.sin(yy * 0.09 + clock * 18) * 3 * (1 - k);
+    const g = ctx.createLinearGradient(0, S - h, 0, S + 6); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.15, 'rgba(235,250,255,' + 0.85 * a + ')'); g.addColorStop(1, 'rgba(150,215,245,' + 0.8 * a + ')'); ctx.fillStyle = g;
+    ctx.beginPath(); ctx.moveTo(x - 36, S + 6); for (let i = 1; i <= 8; i++) { const yy = S + 6 - (h + 6) * i / 8; ctx.lineTo(x - 36 + 26 * i / 8 + wob(yy), yy); } for (let i = 8; i >= 1; i--) { const yy = S + 6 - (h + 6) * i / 8; ctx.lineTo(x + 36 - 26 * i / 8 - wob(yy + 9), yy); } ctx.lineTo(x + 36, S + 6); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,' + 0.95 * a + ')'; ctx.beginPath(); ctx.moveTo(x - 13, S + 4); ctx.quadraticCurveTo(x - 6, S - h * 0.55, x - 3, S - h * 0.92); ctx.quadraticCurveTo(x, S - h - 4, x + 3, S - h * 0.92); ctx.quadraticCurveTo(x + 6, S - h * 0.55, x + 13, S + 4); ctx.closePath(); ctx.fill();
+    for (let i = 0; i < 9; i++) { const an = -Math.PI / 2 + (i - 4) * 0.36, rr = (6 + 26 * k) * (0.6 + 0.4 * ((i * 37) % 5) / 4), bx = x + Math.cos(an) * rr, by = S - h + Math.sin(an) * rr * 0.6 + 40 * k * k; ctx.fillStyle = 'rgba(255,255,255,' + 0.9 * a + ')'; ctx.beginPath(); ctx.arc(bx, by, Math.max(0.5, (5 - (i % 3)) * (1 - 0.5 * k)), 0, 6.2832); ctx.fill(); }
+    ctx.strokeStyle = 'rgba(255,255,255,' + 0.8 * a + ')'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(x, S + 4, Math.max(0.5, 34 + 30 * k), Math.max(0.5, 5 + 3 * k), 0, 0, 6.2832); ctx.stroke(); }
+  ctx.restore();
+}
 
 /* ====== 俯衝結果 ====== */
 function resolveDive() {
@@ -1007,7 +1379,7 @@ function resolveDive() {
   if (kite.king) { kite.king = 0; if (king && !king.caught && Math.abs(king.x - kite.x) < 90 && Math.abs(king.y - kite.y) < 55) { kingHit(); kite.res = 'grab'; kite.riseT = clock; kite.state = 'rise'; return; } }
   if (kite.gull) { const g = kite.gull; kite.gull = null; if (gulls.includes(g) && g.st !== 'hit' && Math.hypot(g.x - kite.x, g.y - kite.y) < 50) { gullCaught(g); kite.res = 'grab'; kite.riseT = clock; kite.state = 'rise'; return; } }
   const { tx, ty } = kite; let best = null, bd = 1e9;
-  for (const o of things) { if (o.hid || o.seen || o.jp === 'hint') continue; const d = Math.hypot(o.x - tx, o.y - ty); if (d < o.r + CONFIG.kite.hitPad && d < bd) { best = o; bd = d; } }
+  for (const o of things) { if (o.hid || o.seen || o.jp === 'hint' || o.sjp) continue; const d = Math.hypot(o.x - tx, o.y - ty); if (d < o.r + CONFIG.kite.hitPad && d < bd) { best = o; bd = d; } }
   rings.push({ x: tx, y: ty, life: 1 });
   if (best && best.type === 'trash') {
     things.splice(things.indexOf(best), 1); stats.trash++; stats.combo = 0; comboBadge(); kite.stunNext = true; kite.stunSaid = false; kite.carry = 'trash';
@@ -1015,11 +1387,11 @@ function resolveDive() {
   } else if (best) {
     const watch = false;      // D120（Dari 10/19「第三關一樣抓，抓了上面有個相機也奇怪」）：取消 D119 的觀察模式，第 3 關跟其他關一樣抓走
     if (watch) { best.seen = true; best.seenT = t; best.vx *= LVL().leave; } else things.splice(things.indexOf(best), 1);
-    const def = CONFIG.fish[best.type], inEvent = EVENT(), mult = inEvent ? CONFIG.ult.mult : 1, lucky = best.type === LK(), gain = def.kg * mult * (lucky ? LUCKY_MUL : 1);
-    kg += gain; stats.hits++; stats.counts[best.type]++; if (best.rp) stats.ripGot = (stats.ripGot || 0) + 1; if (cr) { const gs = cr.got[best.sg || 0]; gs[best.type] = (gs[best.type] || 0) + 1; if (mode === 'play' && (best.sg || 0) === cr.seg && crPool(cr.seg).includes(best.type)) crGoalHit('catch', best.x, Math.max(96, best.y - 70)); } if (inEvent) stats.kgInEvent += gain; else { energy = Math.min(CONFIG.ult.need, energy + (def.rare ? 3 : def.kg >= 1.5 ? 2 : 1)); ultUI(); } kite.carry = watch ? null : best.type; firstCatchDone = true; if (watch) { stars(best.x, best.y, 8, 55, '#FFFFFF'); flash = Math.max(flash, 0.18); } if (best.jp === 'air') { stats.jumps = (stats.jumps || 0) + 1; } /* D296：空中抓到的浮字放高 40px（下限 84），小鳶抓完往上飛時不會蓋住字 */
+    const def = CONFIG.fish[best.type], inEvent = EVENT(), mult = inEvent ? CONFIG.ult.mult : 1, lucky = best.type === LK(), gain = VAL(best.type) * mult * (lucky ? LUCKY_MUL : 1);
+    kg += gain; clog(best.type, mult * (lucky ? LUCKY_MUL : 1), 'd'); stats.hits++; stats.counts[best.type]++; if (best.rp) stats.ripGot = (stats.ripGot || 0) + 1; if (cr) { const gs = cr.got[best.sg || 0]; gs[best.type] = (gs[best.type] || 0) + 1; if (mode === 'play' && (best.sg || 0) === cr.seg && crPool(cr.seg).includes(best.type)) crGoalHit('catch', best.x, Math.max(96, best.y - 70)); } if (inEvent) stats.kgInEvent += gain; else { energy = Math.min(CONFIG.ult.need, energy + (def.rare ? 3 : def.kg >= 1.5 ? 2 : 1)); ultUI(); } kite.carry = watch ? null : best.type; firstCatchDone = true; if (watch) { stars(best.x, best.y, 8, 55, '#FFFFFF'); flash = Math.max(flash, 0.18); } if (best.jp === 'air') { stats.jumps = (stats.jumps || 0) + 1; } /* D296：空中抓到的浮字放高 40px（下限 84），小鳶抓完往上飛時不會蓋住字 */
     stats.combo++; stats.bestCombo = Math.max(stats.bestCombo, stats.combo); stats.missRun = 0;
     if (window.KiteBoard) KiteBoard.ev('fish_catch', { sp: best.type });      /* D175：告示板委託 */
-    if (!dex[best.type] && !OB()) { dex[best.type] = true; stats.newDex.push(best.type); try { localStorage.setItem('kiteFishingDex2', JSON.stringify(dex)); } catch (e) {} }
+    if (!dex[best.type] && !OB()) { dex[best.type] = true; stats.newDex.push(best.type); try { localStorage.setItem(DEX_KEY, JSON.stringify(dex)); } catch (e) {} }
     const lk1 = lucky && !stats.luckyGot; if (lucky) stats.luckyGot = 1;      /* D194（GPT C）：每局第一次抓到幸運魚，得分浮字改「🍀 幸運魚 +實得分」；之後用一般浮字 */
     say(lk1 ? '🍀 幸運魚 +' + PTS(gain) + (mult > 1 ? '（×' + mult + '×' + LUCKY_MUL + '）' : '') : (watch ? '記錄 ' : best.jp === 'air' ? '空中抓到 ' : '') + def.name + ' +' + PTS(gain) + (mult > 1 ? ' ×' + mult : ''), tx, best.jp === 'air' ? Math.max(84, ty - 40) : ty - 18, mult > 1 || def.rare || lucky ? '#FFE08A' : '#fff'); if (lucky) stars(tx, ty, 6, 60, '#FFE08A');
     if (stats.combo >= CONFIG.combo.from) { kg += CONFIG.combo.bonus; stats.comboBonus += CONFIG.combo.bonus; if (stats.combo === CONFIG.combo.from || stats.combo % 5 === 0) say('連抓 ' + stats.combo + '！', tx, ty - 48, '#BFF0D0'); stars(tx, ty, 5, 50, '#9FF0C8'); }      /* C-94：連抓只在第 3、5、10…條跳字，其他用徽章；薄荷綠小水花（ChatGPT C-88 建議） */
@@ -1079,7 +1451,7 @@ function drawCovers(front) {      // D123：基隆嶼海底：後面畫沙紋、
       for (let i = 0; i < 4; i++) { const cx = -c.rx * 0.6 + i * c.rx * 0.4, cy = -c.ry * 0.75 + (i % 2) * 8; ctx.strokeStyle = i % 2 ? '#F28C7A' : '#F2B35A'; ctx.lineWidth = 3; for (let b = -1; b <= 1; b++) { ctx.beginPath(); ctx.moveTo(cx, cy + 6); ctx.lineTo(cx + b * 6 + Math.sin(clock * 2 + i) * 1.5, cy - 8); ctx.stroke(); } }
       ell(c.rx * 0.3, c.ry * 0.2, 6, 5, '#C25A8A', 'rgba(16,41,61,.7)'); }
     ctx.restore(); }
-  const k = LVL().covers.find((q) => q.knock); if (k && !stats.knocks && t > 6 && t < 30) { const hy = k.y - k.ry - 34, ov = floats.some((f) => Math.abs(f.y - hy) < 26 && Math.abs(f.x - k.x) < (f.hw != null ? f.hw : 60) + 56); stats.hintA = Math.max(0, Math.min(1, (stats.hintA == null ? 1 : stats.hintA) + (ov ? -6 : 3) * (1 / 60))); /* D396：提示同高度有浮字（如「鋸尾鯛 +100」）時先淡出讓位，浮字飄走再淡回來 */ ctx.globalAlpha = (0.65 + 0.35 * Math.sin(clock * 5)) * stats.hintA; ctx.font = "700 14px 'Noto Sans TC',system-ui,sans-serif"; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = '#10293D'; ctx.strokeText('點沉船敲一下！', k.x, k.y - k.ry - 34); ctx.fillStyle = '#FFE08A'; ctx.fillText('點沉船敲一下！', k.x, k.y - k.ry - 34); ctx.globalAlpha = 1; }
+  const k = LVL().covers.find((q) => q.knock); if (k && !stats.knocks && t > 6 && t < 30) { const hy = k.y - k.ry - 34, ov = floats.some((f) => Math.abs(f.y - hy) < 26 && Math.abs(f.x - k.x) < (f.hw != null ? f.hw : 60) + 56) || (typeof schools !== 'undefined' && schools.some((q) => q.guide && !q.done));      /* r3（審查 r2 P2-3）：教學魚群（劃）在畫面上時，「點沉船敲一下！」（點）先淡出，同一時間只有一句手勢指令 */ stats.hintA = Math.max(0, Math.min(1, (stats.hintA == null ? 1 : stats.hintA) + (ov ? -6 : 3) * (1 / 60))); /* D396：提示同高度有浮字（如「鋸尾鯛 +100」）時先淡出讓位，浮字飄走再淡回來 */ ctx.globalAlpha = (0.65 + 0.35 * Math.sin(clock * 5)) * stats.hintA; ctx.font = "700 14px 'Noto Sans TC',system-ui,sans-serif"; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = '#10293D'; ctx.strokeText('點沉船敲一下！', k.x, k.y - k.ry - 34); ctx.fillStyle = '#FFE08A'; ctx.fillText('點沉船敲一下！', k.x, k.y - k.ry - 34); ctx.globalAlpha = 1; }
 }
 
 /* ====== D119：第 2～4 關的特殊規則 ====== */
@@ -1096,7 +1468,7 @@ function stageUpdate(dt) {
   const R0 = RULE();
   for (const o of things) o.lit = false;
   if (R0 === 'lamp' && lamp) { lamp.x += lamp.vx * dt; if (lamp.x > W - 70) { lamp.x = W - 70; lamp.vx = -Math.abs(lamp.vx); } if (lamp.x < 70) { lamp.x = 70; lamp.vx = Math.abs(lamp.vx); } }
-  if (R0 === 'reef') { reefHintT += dt; for (const o of things) { if (o.type === 'trash') continue; const h = inReef(o); if (o.hid && !h) { o.out = 1; } o.hid = h; if (o.out) o.out = Math.max(0, o.out - dt * 2); if (h && reefHintT > 0.25) part('bubble', o.x + rand(-4, 4), o.y - 6, { vy: rand(-30, -18), fade: 1.1, size: rand(1.4, 2.4) }); } if (reefHintT > 0.25) reefHintT = 0;
+  if (R0 === 'reef') { reefHintT += dt; for (const o of things) { if (o.type === 'trash' || o.sjp) continue; const h = inReef(o); if (o.hid && !h) { o.out = 1; } o.hid = h; if (o.out) o.out = Math.max(0, o.out - dt * 2); if (h && reefHintT > 0.25) part('bubble', o.x + rand(-4, 4), o.y - 6, { vy: rand(-30, -18), fade: 1.1, size: rand(1.4, 2.4) }); } if (reefHintT > 0.25) reefHintT = 0;
     things = things.filter((o) => !o.seen || t - o.seenT < 6); }
   if (LVL().covers) {      // D123（Dari 10/19 14:42）：基隆嶼海底的沉船與礁石，魚會躲進去；敲沉船嚇出來
     for (const c of LVL().covers) { if (c.shake > 0) c.shake -= dt; if (c.cool > 0) c.cool -= dt; }
@@ -1104,10 +1476,11 @@ function stageUpdate(dt) {
       o.panic -= dt; o.pt -= dt; if (o.pt <= 0) { o.pt = rand(0.25, 0.5); if (Math.random() < 0.4) o.vx = -o.vx; o.pvy = rand(-110, 110); }
       const def = CONFIG.fish[o.type]; o.y0 = Math.max(CONFIG.surfaceY + 40, Math.min(600, o.y0 + o.pvy * dt)); o.y = o.y0; o.x += o.vx * 0.35 * dt;
       if (o.x < 16) o.vx = Math.abs(o.vx); if (o.x > W - 16) o.vx = -Math.abs(o.vx); if (o.panic <= 0) o.vx = Math.sign(o.vx) * rand(def.speed[0], def.speed[1]); }
-    for (const o of things) { if (o.type === 'trash' || o.jp === 'air' || o.jp === 'hint') { o.hid = false; continue; } if (o.scareT > 0) o.scareT -= dt; o.hid = inReef(o) && !(o.scareT > 0); if (o.hid && Math.random() < dt * 2.2) part('bubble', o.x + rand(-4, 4), o.y - 8, { vy: rand(-34, -18), fade: 1.1, size: rand(1.4, 2.6) }); }
+    for (const o of things) { if (o.type === 'trash' || o.jp === 'air' || o.jp === 'hint' || o.sjp) { o.hid = false; continue; } if (o.scareT > 0) o.scareT -= dt; o.hid = inReef(o) && !(o.scareT > 0); if (o.hid && Math.random() < dt * 2.2) part('bubble', o.x + rand(-4, 4), o.y - 8, { vy: rand(-34, -18), fade: 1.1, size: rand(1.4, 2.6) }); }
   }
   if (R0 === 'jump') {
     const J = LVL().jump, S = CONFIG.surfaceY;
+    if (t >= jumpAt && typeof schGuideBusy === 'function' && schGuideBusy()) jumpAt = t + 0.4;      /* r2（審查 P1）：教學魚群（劃）在畫面上時，單隻飛魚（點）晚一點再跳 */
     if (t >= jumpAt && t < CONFIG.duration - 2.5) { jumpAt = t + rand(J.every[0], J.every[1]);
       const x0 = rand(70, W - 70), dir = x0 < W / 2 ? 1 : -1, def = CONFIG.fish.flying;
       things.push({ type: 'flying', x: x0, y: S + 6, y0: S + 40, vx: dir * rand(def.speed[0], def.speed[1]), r: def.r, ph: rand(0, 6.28), move: '', jp: 'hint', jt: 0, x0, dir, jh: rand(J.h[0], J.h[1]), jdx: rand(J.dx[0], J.dx[1]) });
@@ -1129,20 +1502,20 @@ function update(dt) {
   while (spawnAcc >= p.every) { spawnAcc -= p.every; spawn(p); }
   if (cr) { const r = CRUISE.segs[cr.seg].routes[cr.pick[cr.seg] || 0]; if (r.rare && !cr.rareDone[cr.seg] && t >= cr.seg * CRUISE.segLen + r.rare.at) { cr.rareDone[cr.seg] = true; spawn(p, r.rare.type); } if (!cr.ripDone[cr.seg] && t >= cr.seg * CRUISE.segLen + RIP.at) { cr.ripDone[cr.seg] = 1; ripStart(); } ripUpdate(dt); }
   else { const rr = LVL().rare || CONFIG.rare; if (rareIdx < rr.at.length && t >= rr.at[rareIdx]) { rareIdx++; spawn(p, rr.type); } }
-  stageUpdate(dt); gullUpdate(dt); kingUpdate(dt); obsUpdate(dt);
+  stageUpdate(dt); gullUpdate(dt); kingUpdate(dt); obsUpdate(dt); schUpdate(dt);
   /* D118：天色輪替。換段時舊底圖淡出、換配樂、跳一句提示 */
   { const ni = (todStart + Math.floor(t / CONFIG.todLen)) % CONFIG.sessions.length;
     if (ni !== todIdx) { prevBg = SES().bg; todIdx = ni; session = SES().id; todFade = 1; stage.classList.toggle('dark', !!SES().light);
-      say({ noon: '天亮了！早上', dusk: '太陽要下山了，傍晚', night: '天黑了，夜晚' }[session] || SES().name, W / 2, 250, '#FFE08A', true); floats[floats.length - 1].hold = 1.2; /* D291：換天色那句先停 1.2 秒再淡出（原本全亮只有 0.75 秒，邊玩邊看不太到） */ beep(660, 0.15, 'triangle', 0.05, 200); if (soundOn) BGM.play('fish_' + session); } }
+      sayClear({ noon: '天亮了！早上', dusk: '太陽要下山了，傍晚', night: '天黑了，夜晚' }[session] || SES().name, W / 2, 250, '#FFE08A', { slow: true }); floats[floats.length - 1].hold = 1.2; /* D2：天色字走 sayClear 避讓得分浮字 */ /* D291：換天色那句先停 1.2 秒再淡出（原本全亮只有 0.75 秒，邊玩邊看不太到） */ beep(660, 0.15, 'triangle', 0.05, 200); if (soundOn) BGM.play('fish_' + session); } }
   if (todFade > 0) todFade = Math.max(0, todFade - dt * 0.9);
   const inEvent = EVENT();
   if (shark) shark.x += shark.vx * dt;
   if (shark && shark.bye && shark.x > W + 160) shark = null;
   if (shark && !inEvent && !shark.bye) { shark.vx = Math.max(shark.vx, 260);           // 鯨鯊道別：加倍結束時說再見
-    shark.bye = true; say('鯨鯊游走了，下次見', W - 90, shark.y - 44, '#FFE08A', true); hearts(W - 60, shark.y - 20); bubbles(W - 40, shark.y, 8); jingle([784, 659, 523], 110);
+    shark.bye = true; try { BGM.setRate(1); } catch (e) {} say('鯨鯊游走了，下次見', W - 90, shark.y - 44, '#FFE08A', true); hearts(W - 60, shark.y - 20); bubbles(W - 40, shark.y, 8); jingle([784, 659, 523], 110);
   }
   for (const o of things) {
-    if (o.jp === 'hint' || o.jp === 'air') continue;      // 跳躍中的飛魚由 stageUpdate 移動
+    if (o.jp === 'hint' || o.jp === 'air' || o.sjp) continue;      // 跳躍中的飛魚由 stageUpdate 移動；FISH-NEXT：空中魚群由 schUpdate 移動
     if (o.hold > 0) { o.hold -= dt; continue; }      /* D435：水紋顯出的魚先停一下 */
     const sl = lampSlow(o); if (sl !== 1) { o.x += o.vx * (sl - 1) * dt * (o.move === 'jet' ? 0.9 : 1); }
     if (o.move === 'jet') o.x += o.vx * (0.35 + 1.3 * Math.max(0, Math.sin(clock * 5 + o.ph))) * dt;
@@ -1159,11 +1532,11 @@ function update(dt) {
   }
   for (const f of floats) { f.age += dt; if (f.hold > 0) { f.hold -= dt; continue; } f.y -= f.rise * dt; f.life -= dt * f.rate; } floats = floats.filter((f) => f.life > 0);
   for (const r of rings) r.life -= dt * 2.2; rings = rings.filter((r) => r.life > 0);
-  for (const q of parts) { q.x += q.vx * dt; q.y += q.vy * dt; if (q.g) q.vy += q.g * dt; if (q.kind === 'ink') q.size += 16 * dt; if (q.kind === 'bubble' && q.y < CONFIG.surfaceY + 4) q.life = 0; q.life -= dt * q.fade; }
-  parts = parts.filter((q) => q.life > 0);
+  for (const q of parts) { if (!(q.life > 0)) continue; q.x += q.vx * dt; q.y += q.vy * dt; if (q.g) q.vy += q.g * dt; if (q.vr) q.rot += q.vr * dt; if (q.kind === 'ink') q.size += 16 * dt; if (q.kind === 'bubble' && q.y < CONFIG.surfaceY + 4) q.life = 0; q.life -= dt * q.fade; }
   if (flash > 0) flash = Math.max(0, flash - dt * 2.4);
 
   const K = CONFIG.kite;
+  if (kite.pant > 0) kite.pant -= dt;      /* r3：空劃喘氣倒數 */
   if (ob && obUpdate(dt)) {}      /* D448：觀察點模式，停在站上／換位中 */
   else if (kite.state === 'glide') {
     if (kite.wait > 0) kite.wait -= dt;
@@ -1175,12 +1548,13 @@ function update(dt) {
     if (kite.king && !kite.obst) { if (king && !king.caught) { kite.tx = king.x; kite.ty = Math.min(H - 30, king.y); } else kite.king = 0; }
     if (kite.gull && !kite.obst) { if (gulls.includes(kite.gull) && kite.gull.st !== 'hit') { kite.tx = kite.gull.x; kite.ty = Math.max(CONFIG.skyY + 8, Math.min(H - 30, kite.gull.y)); } else kite.gull = null; }
     if (kite.lock) { if (things.includes(kite.lock)) { kite.tx = kite.lock.x; kite.ty = Math.min(H - 30, kite.lock.y); } else kite.lock = null; }      // 瞄準小幫手：追著鎖定的魚
-    const dx = kite.tx - kite.x, dy = kite.ty - kite.y, d = Math.hypot(dx, dy), step = K.diveSpeed * dt;
+    const dx = kite.tx - kite.x, dy = kite.ty - kite.y, d = Math.hypot(dx, dy), step = K.diveSpeed * dt * (inEvent && schOn() ? kiteMulNow() : 1);
     if (d <= step) { kite.x = kite.tx; kite.y = kite.ty; resolveDive(); } else { kite.x += dx / d * step; kite.y += dy / d * step; }
   } else if (kite.state === 'rise') {
-    const hx = ob ? obX(ob.st) : Math.max(44, Math.min(W - 44, kite.x)), dx = hx - kite.x, dy = CONFIG.skyY - kite.y, d = Math.hypot(dx, dy), step = K.riseSpeed * dt;
+    const hx = ob ? obX(ob.st) : Math.max(44, Math.min(W - 44, kite.x)), dx = hx - kite.x, dy = CONFIG.skyY - kite.y, d = Math.hypot(dx, dy), step = K.riseSpeed * dt * (inEvent && schOn() ? kiteMulNow() : 1);
     if (d <= step) { kite.x = hx; kite.y = CONFIG.skyY; kite.carry = null; if (kite.knockTrip) { if (kite.stunNext) floats = floats.filter((f) => !f.busy); else busyBack(); } /* D298：回到空中，同一筆「等我回來，再點喔」改成「可以再點喔」停 0.6 秒再淡（D297 原本直接收掉），其他浮字不動 */ if (kite.stunNext) { kite.stunNext = false; kite.state = 'stun'; kite.wait = K.stun; } else { kite.state = 'glide'; kite.wait = K.cooldown; } }
     else { kite.x += dx / d * step; kite.y += dy / d * step; }
+  } else if (kite.state === 'sweep') { swKite(dt);      /* FISH-NEXT：掠爪中，跟著手指 */
   } else if (kite.state === 'stun') { kite.wait -= dt; if (kite.wait <= 0) { kite.state = 'glide'; kite.wait = 0; } }
   const s = CONFIG.surfaceY; if ((prevKiteY < s) !== (kite.y < s)) { splash(kite.x); fxAdd('splash', kite.x, s + 6, kite.y > s ? 80 : 64, 0.42); beep(300, 0.08, 'sine', 0.03, 200); } prevKiteY = kite.y;
 
@@ -1188,8 +1562,8 @@ function update(dt) {
   $('timeText').textContent = '剩 ' + left + ' 秒';
   { const hv = mode === 'play' && left <= 10; $('timeText').classList.toggle('harvest', hv); if (hv && !stats.harvestTold) { stats.harvestTold = 1; sayClear('🌟 豐收時刻！最後 10 秒', W / 2, CONFIG.surfaceY + 46, '#FFE08A', { slow: true }); jingle([660, 880, 990], 110); } }      /* D385：最後 10 秒豐收時刻（只有外觀與一句提示，魚量、公斤、分數都不變） */
   const bar = $('timeBar'); bar.style.transform = 'scaleX(' + (1 - t / CONFIG.duration) + ')'; bar.classList.toggle('low', left <= 5);
-  if ($('banner').hidden !== !inEvent) { $('banner').hidden = !inEvent; bannerPad(); } $('kg').classList.toggle('x2', inEvent); ultUI();
-  $('hint').hidden = firstCatchDone || t > 12;
+  if ($('banner').hidden !== !inEvent) { $('banner').hidden = !inEvent; $('combo').classList.toggle('low', inEvent); bannerPad(); } $('kg').classList.toggle('x2', inEvent); ultUI();
+  $('hint').hidden = firstCatchDone || t > 12 || schools.some((q) => q.guide && !q.done);      /* r2（審查 P1）：教學魚群在畫面上時先收起底部提示，同一時間只有一句指令 */
 }
 
 /* ====== 繪圖（佔位圖；有正式素材時改畫圖片） ====== */
@@ -1508,8 +1882,14 @@ function drawTrash(r) {
   ctx.beginPath(); ctx.rect(-r * 0.26, -r * 1.15, r * 0.52, r * 0.24); ctx.fillStyle = '#E8674A'; ctx.fill(); ctx.stroke();
   ctx.fillStyle = '#FFF8EA'; ctx.fillRect(-r * 0.45, -r * 0.05, r * 0.9, r * 0.45); ctx.restore();
 }
+function whaleLift() {      /* r2（審查 P1）：鯨鯊頂浪時，鯨鯊在預警的 0.5 秒內衝到魚群底下、抬頭往上頂；魚躍出後 0.25 秒開始、約 1.1 秒沉回原來的路線 */
+  if (typeof schools === 'undefined') return null; let best = null, bk = 0;
+  for (const s of schools) { if (!s.whale) continue; const k = s.spT < 0 ? (s.launched ? 0 : Math.min(1, s.wt / s.warn)) : s.spT < 0.25 ? 1 : Math.max(0, 1 - (s.spT - 0.25) / 1.1); if (k > bk) { bk = k; best = s; } }
+  return best ? { k: bk * bk * (3 - 2 * bk), x: best.lx, s: best } : null;
+}
 function drawShark() {
-  ctx.save(); ctx.translate(shark.x, shark.y + Math.sin(clock * 1.4) * 4);
+  const L = whaleLift(), k = L ? L.k : 0, S = CONFIG.surfaceY, sx = shark.x + (L ? (L.x - 36 - shark.x) * k : 0), sy = shark.y + Math.sin(clock * 1.4) * 4 * (1 - k) + (S + 60 - shark.y) * k;
+  ctx.save(); ctx.translate(sx, sy); if (k > 0) { ctx.rotate(-0.34 * k); ctx.scale(1 + 0.1 * k, 1 + 0.1 * k); }
   if (!sprite('whaleshark', 180, 72)) {
     ctx.lineWidth = 2;
     poly([-70, 0, -104, -26, -92, 0, -104, 24], '#5E86A6', PAL.line);
@@ -1524,9 +1904,9 @@ function drawShark() {
 function kfSheet(key, i, sz) { const im = img[key], fh = im.naturalHeight, n = Math.round(im.naturalWidth / fh), f = Math.max(0, Math.min(n - 1, i)), sc = sz / fh; ctx.drawImage(im, f * fh, 0, fh, fh, -fh / 2 * sc, -fh * 213 / 384 * sc, sz, sz); }      // D533：方格序列，軀幹基準（192,213）/384
 const KF_SZ = 84, KF_DIVE_ANG = [0, 0.17, 0.5, 0.9];      // 每格畫 84px（鳥身約 55px，跟舊圖一樣大）；俯衝四格本身畫好的下衝角（弧度）
 function drawKiteV3(k) {
-  const diving = k.state === 'dive', e = clock - (k.riseT || 0);
+  const diving = k.state === 'dive' || k.state === 'sweep', e = clock - (k.riseT || 0);
   if (diving) {
-    const dx = k.tx - k.x, dy = k.ty - k.y, p = 1 - Math.hypot(dx, dy) / (k.d0 || 1), fi = p < 0.15 ? 0 : p < 0.35 ? 1 : p < 0.6 ? 2 : 3, sx = dx < 0 ? -1 : 1;
+    const dx = k.tx - k.x, dy = k.ty - k.y, p = 1 - Math.hypot(dx, dy) / (k.d0 || 1), fi = k.state === 'sweep' ? 3 : p < 0.15 ? 0 : p < 0.35 ? 1 : p < 0.6 ? 2 : 3, sx = dx < 0 ? -1 : 1;
     ctx.scale(sx, 1); ctx.rotate(Math.atan2(dy, Math.abs(dx)) - KF_DIVE_ANG[fi]);      // Codex：不限幅，近垂直俯衝也對準目標
     kfSheet('kf_dive', fi, KF_SZ); return;
   }
@@ -1542,7 +1922,7 @@ function drawKite() {
   const k = kite; ctx.save(); ctx.translate(k.x, k.y); ctx.lineWidth = 1.5;
   const v3 = img.kf_glide && img.kf_dive && img.kf_grab && img.kf_carry && img.kf_miss;
   if (v3) drawKiteV3(k); else {
-  const diving = k.state === 'dive';
+  const diving = k.state === 'dive' || k.state === 'sweep';
   if (diving) { const a = Math.atan2(k.ty - k.y, k.tx - k.x); ctx.rotate(a); if (Math.cos(a) < 0) ctx.scale(1, -1); }
   else { if (k.state === 'stun') ctx.rotate(Math.sin(clock * 30) * 0.16); ctx.scale(k.state === 'rise' ? (k.x < W / 2 ? 1 : -1) : k.face, 1); }
   const key = diving ? 'kite_dive' : 'kite_glide';
@@ -1570,6 +1950,9 @@ function drawKite() {
     else { const d = CONFIG.fish[k.carry], s = Math.min(0.75, 30 / d.sw); ctx.rotate(Math.sin(clock * 22) * 0.22); ctx.scale(s, s); drawFish(k.carry, 0); }
   }
   ctx.restore();
+  if (k.pant > 0 && mode === 'play') {      /* r3：空劃喘氣——頭旁一滴汗（配合落空的閉眼抖羽格） */
+    const a = Math.min(1, k.pant / 0.1), x = k.x - k.face * 14, y = k.y - 30 + (0.3 - k.pant) * 20; ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = '#9FD6F2'; ctx.strokeStyle = '#10293D'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(x, y - 8); ctx.quadraticCurveTo(x + 6, y + 1, x, y + 4); ctx.quadraticCurveTo(x - 6, y + 1, x, y - 8); ctx.fill(); ctx.stroke(); ctx.restore(); }
   if (k.state === 'stun') { /* D288：暈的時候頭上三顆小星星繞圈（原本只有沒圖時才畫金色小弧，有拍翅圖時看不出在暈） */
     ctx.save(); ctx.translate(k.x, k.y - 30); ctx.fillStyle = 'rgba(43,58,64,.25)'; ctx.beginPath(); ctx.ellipse(0, 0, 17, 5, 0, 0, 6.2832); ctx.fill();
     for (let i = 0; i < 3; i++) { const a = clock * 5 + i * 2.094, sx = Math.cos(a) * 16, sy = Math.sin(a) * 5, s = 4.5 + Math.sin(a) * 1.2; ctx.save(); ctx.translate(sx, sy); ctx.fillStyle = '#FFE08A'; ctx.strokeStyle = '#7A5A12'; ctx.lineWidth = 1;
@@ -1578,8 +1961,10 @@ function drawKite() {
 }
 function drawParts(front) {
   for (const q of parts) {
-    const isFront = q.kind === 'star' || q.kind === 'heart' || q.kind === 'drop'; if (isFront !== front) continue;
+    if (!(q.life > 0)) continue; const isFront = q.kind === 'star' || q.kind === 'heart' || q.kind === 'drop' || q.kind === 'scale' || q.kind === 'spark'; if (isFront !== front) continue;
     const a = Math.max(0, Math.min(1, q.life * 1.5));
+    if (q.kind === 'scale') { ctx.save(); ctx.globalAlpha = a; ctx.translate(q.x, q.y); ctx.rotate(q.rot); ctx.scale(1, 0.35 + 0.65 * Math.abs(Math.cos(q.rot * 1.7))); ctx.fillStyle = q.color || '#E8F4FA'; ctx.beginPath(); ctx.ellipse(0, 0, q.size, q.size * 0.62, 0, 0, 6.2832); ctx.fill(); ctx.restore(); continue; }      /* FISH-NEXT：鱗片 */
+    if (q.kind === 'spark') { ctx.globalAlpha = a; ctx.fillStyle = q.color || '#FFE066'; ctx.fillRect(q.x - q.size / 2, q.y - q.size / 2, q.size, q.size); ctx.globalAlpha = 1; continue; }
     if (q.kind === 'drop') { ctx.fillStyle = 'rgba(240,250,255,' + a + ')'; ctx.beginPath(); ctx.arc(q.x, q.y, q.size, 0, 6.2832); ctx.fill(); }
     else if (q.kind === 'bubble') { ctx.strokeStyle = 'rgba(232,246,251,' + a * 0.8 + ')'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(q.x + Math.sin(clock * 6 + q.rot) * 2, q.y, q.size, 0, 6.2832); ctx.stroke(); }
     else if (q.kind === 'ink') { ctx.fillStyle = 'rgba(40,30,48,' + a * 0.55 + ')'; ctx.beginPath(); ctx.arc(q.x, q.y, q.size, 0, 6.2832); ctx.fill(); }
@@ -1600,9 +1985,10 @@ function draw() {
   if (a > 0) drawEventLight(a);
   if (shark) drawShark();
   drawStage(false); drawCovers(false);
-  drawParts(false); drawObZones(); drawRip();
+  drawStainLayer(); drawParts(false); drawObZones(); drawRip();
   for (const o of things) {
     if (o.jp === 'hint') continue;
+    if (o.sjp === 'air' || o.sjp === 'flee') { drawSchoolFish(o); continue; }      /* FISH-NEXT；r3：受驚鑽回水裡的魚也照畫 */
     ctx.save(); ctx.translate(o.x, o.y + (o.move === 'wave' || o.jp === 'air' ? 0 : Math.sin(clock * 2.4 + o.ph) * 3));
     if (o.jp === 'air') { if (o.vx < 0) ctx.scale(-1, 1); ctx.rotate(o.rot || 0); drawFish(o.type, o.ph, true); ctx.restore(); continue; }
     if (o.type === 'trash') { ctx.rotate(Math.sin(clock + o.ph) * 0.3); drawTrash(o.r); }
@@ -1623,17 +2009,18 @@ function draw() {
     if (o.hid && !o.seen) { ctx.save(); ctx.globalAlpha = SES().id === 'night' ? 0.45 : 0.3; /* D293：夜晚礁石後的魚影 0.45（白天／傍晚維持 0.3） */ ctx.translate(o.x, o.y); if (o.vx < 0) ctx.scale(-1, 1); drawFish(o.type, o.ph); ctx.restore(); }
     if (o.seen) drawMark(o);
   }
-  for (const r of rings) {
-    if (r.big) { const k = Math.min(1, r.life); ctx.strokeStyle = 'rgba(255,224,138,' + k + ')'; ctx.lineWidth = 2 + k * 3; ctx.beginPath(); ctx.arc(r.x, r.y, 10 + k * 40, 0, 6.2832); ctx.stroke(); continue; }
-    ctx.strokeStyle = 'rgba(255,255,255,' + r.life + ')'; ctx.lineWidth = 2; ctx.beginPath();
-    if (r.flat) ctx.ellipse(r.x, r.y, 8 + (1 - r.life) * 30, 2 + (1 - r.life) * 5, 0, 0, 6.2832); else ctx.arc(r.x, r.y, 8 + (1 - r.life) * 22, 0, 6.2832);
+  for (const r of rings) {      /* r2（審查 P0）：life 可能 >1（頂浪 1.3、大魚 1.3），生命比例一律夾在 0–1、半徑一律有下限，90／120 Hz 第一幀不會變負數 */
+    const k = Math.max(0, Math.min(1, r.life));
+    if (r.big) { ctx.strokeStyle = 'rgba(255,224,138,' + k + ')'; ctx.lineWidth = 2 + k * 3; ctx.beginPath(); ctx.arc(r.x, r.y, Math.max(0.5, 10 + k * 40), 0, 6.2832); ctx.stroke(); continue; }
+    ctx.strokeStyle = 'rgba(255,255,255,' + k + ')'; ctx.lineWidth = 2; ctx.beginPath();
+    if (r.flat) ctx.ellipse(r.x, r.y, Math.max(0.5, 8 + (1 - k) * 30), Math.max(0.5, 2 + (1 - k) * 5), 0, 0, 6.2832); else ctx.arc(r.x, r.y, Math.max(0.5, 8 + (1 - k) * 22), 0, 6.2832);
     ctx.stroke();
   }
   if (kite.state === 'dive') { ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.arc(kite.tx, kite.ty, 14, 0, 6.2832); ctx.stroke(); ctx.setLineDash([]); }
   drawObDecks(); drawObsts(); drawKing(); drawGulls(); drawFxs('splash');
   if (kite.state === 'dive' && !calm && SPEEDI.complete && SPEEDI.naturalWidth && kite.d0) { const dx = kite.tx - kite.x, dy = kite.ty - kite.y, L = Math.min(110, kite.d0 - Math.hypot(dx, dy)); if (L > 16) { ctx.save(); ctx.translate(kite.x, kite.y); ctx.rotate(Math.atan2(dy, dx)); ctx.globalAlpha = 0.75; ctx.drawImage(SPEEDI, -(L + 20), -16, L + 26, 32); ctx.restore(); ctx.globalAlpha = 1; } }      /* D542：俯衝速度線 */
-  drawKite(); drawFxs('impact'); drawKingBanner();
-  drawParts(true);
+  drawSchGuide(); drawSwTrail(); drawKite(); drawFxs('impact'); drawKingBanner();
+  drawParts(true); drawSwFront(frameDt);
   const lkPut = [];      /* D290（GPT 1130 B②）：兩條幸運魚靠近時小圓會疊；照固定順序，後面那顆往上移到剛好分開（圓徑 22＋間距 6），不移魚、不改加成 */
   for (const o of luckyAt) { let by = o.y - o.r - 12; for (let i = 0; i < 4; i++) { const c = lkPut.find((p) => Math.abs(p.x - o.x) < 28 && Math.abs(p.y - by) < 28); if (!c) break; by = c.y - 28; } by = Math.max(64, by); lkPut.push({ x: o.x, y: by }); o.lkY = by; }
   for (const o of luckyAt) {      /* D194：米白小圓底＋幸運草，輕輕上下晃；第一次出現時提醒一句 */
@@ -1645,21 +2032,30 @@ function draw() {
   }
   if (flash > 0) { ctx.fillStyle = 'rgba(255,248,220,' + flash * (calm ? Math.min(0.2, CONFIG.flash) : CONFIG.flash) + ')'; ctx.fillRect(0, 0, W, H); }
   ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.font = "700 16px 'Noto Sans TC','PingFang TC','Microsoft JhengHei',system-ui,sans-serif";
-  for (const f of floats) { const k = calm ? 1 : 1 + Math.max(0, 0.15 - f.age) / 0.15 * 0.45; if (f.hw == null) { f.hw = ctx.measureText(f.text).width / 2 + 4; const q = f.text.indexOf('（'); if (f.hw * 2 + 20 > W && q > 0) { f.lines = [f.text.slice(0, q), f.text.slice(q)]; f.hw = Math.max(...f.lines.map((l) => ctx.measureText(l).width)) / 2 + 4; } }      /* D290：放不下就在倍率括號前換行，括號整組不拆 */ const fx = Math.max(f.hw * k + 10, Math.min(W - f.hw * k - 10, f.x)); /* D232：浮字依實際字寬夾在畫面內（原本固定留 48，長句在右邊會被切掉）；D289：邊距 4→10，鯨鯊加倍中抓幸運魚「×2」不再貼齊畫面邊 */ ctx.save(); ctx.translate(fx, f.y); ctx.scale(k, k); ctx.globalAlpha = Math.min(1, f.life * 1.6); ctx.lineWidth = f.y < CONFIG.surfaceY ? 5.5 : 4; /* D295：GPT 1630 B③ 天空區浮字深描邊 4→5.5，水下不變 */ ctx.strokeStyle = '#10293D'; ctx.fillStyle = f.color; if (f.lines) f.lines.forEach((l, i) => { const ly = (i - 0.5) * 19; ctx.strokeText(l, 0, ly); ctx.fillText(l, 0, ly); }); else { ctx.strokeText(f.text, 0, 0); ctx.fillText(f.text, 0, 0); } ctx.restore(); }      // C-94：字跳出來時先放大一點再縮回
+  for (const f of floats) { const k = calm ? 1 : 1 + Math.max(0, 0.15 - f.age) / 0.15 * 0.45; if (f.hw == null) { f.hw = ctx.measureText(f.text).width / 2 + 4; const q = f.text.indexOf('（'); if (f.hw * 2 + 20 > W && q > 0) { f.lines = [f.text.slice(0, q), f.text.slice(q)]; f.hw = Math.max(...f.lines.map((l) => ctx.measureText(l).width)) / 2 + 4; } }      /* D290：放不下就在倍率括號前換行，括號整組不拆 */ const fx = Math.max(f.hw * k + 10, Math.min(W - f.hw * k - 10, f.x)); /* D232：浮字依實際字寬夾在畫面內（原本固定留 48，長句在右邊會被切掉）；D289：邊距 4→10，鯨鯊加倍中抓幸運魚「×2」不再貼齊畫面邊 */ ctx.save(); ctx.translate(fx, f.y); ctx.scale(k, k); ctx.globalAlpha = Math.min(1, f.life * 1.6); ctx.lineWidth = f.y < CONFIG.surfaceY ? 5.5 : 4; /* D295：GPT 1630 B③ 天空區浮字深描邊 4→5.5，水下不變 */ ctx.strokeStyle = '#10293D'; ctx.fillStyle = f.color; if (f.lines) f.lines.forEach((l, i) => { const ly = (i - 0.5) * 19; ctx.strokeText(l, 0, ly); ctx.fillText(l, 0, ly); }); else { ctx.strokeText(f.text, 0, 0); ctx.fillText(f.text, 0, 0); } ctx.restore(); if (TB && f.life * 1.6 > 0.25) tbAdd('float', f.text, fx, f.y, (f.hw - 4) * 2 * k, (f.lines ? 38 : 19) * k); }      // C-94：字跳出來時先放大一點再縮回
   ctx.globalAlpha = 1;
 }
 
+let frameDt = 0;
+let frameErr = 0;
+let TB = null;      /* r3（測試用，只有 ?debug=1 的檢查腳本會打開 window.__tbOn）：這一幀畫了哪些字、框在哪，給疊字檢查；平常是 null，不花時間 */
+function tbAdd(k, txt, cx, cy, w, h) { if (TB) TB.push([k, String(txt).slice(0, 18), +(cx - w / 2).toFixed(1), +(cx + w / 2).toFixed(1), +(cy - h / 2).toFixed(1), +(cy + h / 2).toFixed(1)]); }
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; clock += dt;
+  requestAnimationFrame(frame);      /* r2（審查 P0）：第一行就排下一幀；就算這一幀丟例外，遊戲也不會永久停住 */
+  try { frameBody(now); } catch (e) { if (!frameErr++) { try { console.error('[小鳶捕魚] 畫面更新出錯（已略過這一幀）', e); } catch (_) {} } for (let i = 0; i < 12; i++) ctx.restore(); ctx.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0); ctx.globalAlpha = 1; ctx.setLineDash([]); }
+}
+function frameBody(now) {
+  const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; clock += dt; frameDt = dt;
   let gdt = dt; if (hitStop > 0) { hitStop -= dt; gdt = 0; }      // 命中停頓：遊戲時間停一下，畫面照畫
   if (mode === 'play') { if (fcut) updateFcut(dt); else update(gdt); } else if (mode === 'home') updateHome(dt);
   for (let i = fxs.length - 1; i >= 0; i--) { fxs[i].t += dt; if (fxs[i].t >= fxs[i].dur) fxs.splice(i, 1); }
   ctx.save(); if (camShake > 0 && !calm) { ctx.translate((Math.random() - 0.5) * camShake, (Math.random() - 0.5) * camShake); camShake = Math.max(0, camShake - dt * 40); } else camShake = 0;
-  draw(); ctx.restore(); if (fcut && mode !== 'start') drawFcut(); requestAnimationFrame(frame);
+  TB = window.__tbOn && mode === 'play' ? [] : null; draw(); ctx.restore(); if (TB && window.__tbHook) { try { window.__tbHook(TB); } catch (e) {} } TB = null; if (fcut && mode !== 'start') drawFcut();
 }
 
 /* ====== 流程與操作 ====== */
 function hintOf(k) {      // 還沒抓過的魚：哪個時段比較多
+  if (CONFIG.fish[k].schoolOnly) return '天上跳起的魚群，用手指劃';      /* FISH-NEXT */
   if (CONFIG.fish[k].rare) return '大物，每一局都會出現兩次';
   if (CONFIG.fish[k].st) return CONFIG.fish[k].jump ? '看到水花就會跳出來' : '這一關都有';
   const more = CONFIG.sessions.filter((s) => (s.boost || {})[k] > 1).map((s) => s.name);
@@ -1728,7 +2124,7 @@ function fmFrame(now) {
   if (fmKite && fmKite.complete && fmKite.naturalWidth) { const fw = fmKite.naturalWidth / 4, fr = Math.floor(mt * 8) % 4, fa = Math.min(1, p * 12, (1 - p) * 12), sw = 66, shh = sw * fmKite.naturalHeight / fw; g.save(); g.globalAlpha = fa; g.translate(x, y); if (B[0] < A[0]) g.scale(-1, 1); g.drawImage(fmKite, fr * fw, 0, fw, fmKite.naturalHeight, -sw / 2, -shh / 2, sw, shh); g.restore(); }
 }
 function start() { reset(); mode = 'play'; if (window.KiteBoard) KiteBoard.start('fish'); $('hint').textContent = LVL().tip || '點水裡的魚，小鳶會俯衝去抓'; if (soundOn) BGM.play('fish_' + session); show(null); $('hud').hidden = false; $('hint').hidden = false; ultUI(); stage.classList.toggle('dark', !!SES().light); const bt = LVL().name + '・' + SES().name, bn = $('banner'); bn.textContent = bt; bn.hidden = false; setTimeout(() => { if (bn.textContent === bt) { bn.hidden = true; bn.textContent = '鯨鯊來了！分數加倍'; } }, 1600); beep(523, 0.12, 'triangle', 0.06, 260); if (cr) { bn.hidden = true; openRoute(0); } }
-function pause() { if (mode !== 'play') return; mode = 'pause'; BGM.stop(); show('pausePanel'); ultUI(); }
+function pause() { if (mode !== 'play') return; if (swipe) swEnd(); mode = 'pause'; BGM.stop(); show('pausePanel'); ultUI(); }
 /* D118：鯨鯊絕招鍵 */
 function ultUI() { const b = $('ultBtn'); if (!b) return; const ready = energy >= CONFIG.ult.need && !EVENT(); b.hidden = mode !== 'play'; b.disabled = !ready; b.classList.toggle('ready', ready);
   b.querySelector('.ring').style.setProperty('--fill', (EVENT() ? 100 * (shark.until - t) / CONFIG.ult.dur : 100 * energy / CONFIG.ult.need) + '%'); $('ultTag').textContent = EVENT() ? '加倍中' : ready ? '按我！' : '鯨鯊'; b.setAttribute('aria-label', ready ? '呼叫鯨鯊，分數加倍' : '鯨鯊能量 ' + energy + ' / ' + CONFIG.ult.need); }
@@ -1738,7 +2134,8 @@ function callWhale() {
   /* D152（Dari 10/21）：跟飛行一樣有大絕招開場——畫面停住變淡、斜條帶「鯨鯊出游／分數兩倍送」，結束後鯨鯊才游出來開始加倍 */
   fcut = { t: 0, dur: calm ? 0.6 : 1.3, b1: false, b2: false }; beep(1200, 0.08, 'square', 0.04, -600);
 }
-function sharkGo() { shark = { x: -110, y: 520, vx: (W + 220) / CONFIG.ult.dur, t0: t, until: t + CONFIG.ult.dur };
+function sharkGo() { shark = { x: -110, y: 520, vx: (W + 220) / CONFIG.ult.dur, t0: t, until: t + CONFIG.ult.dur }; schWhaleStart();      /* FISH-NEXT：鯨鯊頂浪 */
+  if (schOn() && SC.whale.deepFlee) for (const o of things) { const d = CONFIG.fish[o.type]; if (d && !d.rare && d.depth[0] >= 280 && !o.sjp && !o.hid) { o.vx = Math.sign(o.vx || 1) * Math.max(Math.abs(o.vx) * 2.6, 300); bubbles(o.x, o.y, 4); } }      /* r3：鯨鯊來了，畫面上的深水魚受驚快速游走（配合深水魚少生） */
   flash = 1; jingle([392, 523, 659, 784, 1047], 85); stars(40, 520, calm ? 6 : 18, 150); $('banner').textContent = '鯨鯊出游！分數兩倍送'; ultUI(); }
 let fcut = null;
 function updateFcut(dt) { const c = fcut; c.t += dt;
@@ -1782,12 +2179,12 @@ function updateHome(dt) { cr.home += dt;
   for (const o of things) o.x += (o.vx > 0 ? 1 : -1) * 260 * dt; things = things.filter((o) => o.x > -180 && o.x < W + 180);
   if (!calm && Math.random() < 0.3) bubbles(shark.x - 60, shark.y, 2);
   for (const f of floats) { f.age += dt; if (f.hold > 0) { f.hold -= dt; continue; } f.y -= f.rise * dt; f.life -= dt * f.rate; } floats = floats.filter((f) => f.life > 0);
-  for (const q of parts) { q.x += q.vx * dt; q.y += q.vy * dt; if (q.g) q.vy += q.g * dt; if (q.kind === 'bubble' && q.y < CONFIG.surfaceY + 4) q.life = 0; q.life -= dt * q.fade; } parts = parts.filter((q) => q.life > 0);
+  for (const q of parts) { if (!(q.life > 0)) continue; q.x += q.vx * dt; q.y += q.vy * dt; if (q.g) q.vy += q.g * dt; if (q.kind === 'bubble' && q.y < CONFIG.surfaceY + 4) q.life = 0; q.life -= dt * q.fade; }
   if (cr.home >= 2.6) { shark = null; if (ca) { ca.classList.remove('on'); ca.hidden = true; } finish(); } }
-function finish() { BGM.stop(); if (window.KiteBoard) KiteBoard.ev('run_end', { game: 'fish' });
+function finish() { if (swipe) swEnd(); BGM.stop(); try { BGM.setRate(1); } catch (e) {} if (window.KiteBoard) KiteBoard.ev('run_end', { game: 'fish' });
   mode = 'result'; ultUI(); $('hud').hidden = true; $('crGoal').hidden = true; $('banner').hidden = true; $('hint').hidden = true; jingle([523, 659, 784], 110);
   $('totalKg').textContent = '0'; $('rank').textContent = rankOf(kg);
-  { const ri = CONFIG.ranks.reduce((a, r, i) => (kg >= r[0] ? i : a), 0), f = !stats.hits ? 'hungry' : ['cheer', 'happy', 'laugh', 'ok'][Math.min(3, ri)], im = $('kface');      /* D555（定稿表情包上場）：結算時小鳶依稱號換表情；沒抓到魚就是肚子餓 */
+  { const ri = CONFIG.ranks.reduce((a, r, i) => (kg >= r[0] ? i : a), 0), f = !(stats.hits + stats.schoolFish) ? 'hungry' : ['cheer', 'happy', 'laugh', 'ok'][Math.min(3, ri)], im = $('kface');      /* D555（定稿表情包上場）：結算時小鳶依稱號換表情；沒抓到魚就是肚子餓 */
     if (im) { im.hidden = false; im.src = 'assets/face/kite_face_' + f + '.webp'; im.style.animation = 'none'; void im.offsetWidth; im.style.animation = ''; } }
   { const tgt = PTS(kg), el = $('totalKg'), t0 = performance.now(), dur = Math.min(1100, 350 + tgt / 4); let lastTick = 0;      // 玩家角度：結算分數從 0 往上跳（跟飛行、合成港一致），最後彈一下
     const step = (now) => { if (mode !== 'result') { el.textContent = tgt; return; } const k = Math.min(1, (now - t0) / dur), v = Math.round(tgt * (1 - Math.pow(1 - k, 3))); el.textContent = v;
@@ -1797,15 +2194,16 @@ function finish() { BGM.stop(); if (window.KiteBoard) KiteBoard.ev('run_end', { 
   const acc = stats.dives ? Math.round(stats.hits / stats.dives * 100) : 0, rows = $('rows'); rows.textContent = '';
   let xr = false; const add = (a, b, isNew) => { const l = document.createElement('span'); if (String(a).includes('・')) String(a).split('・').forEach((t, i, A) => { const g = document.createElement('span'); g.className = 'segK'; g.textContent = t + (i < A.length - 1 ? '・' : ''); l.appendChild(g); }); else l.textContent = a; if (xr) l.classList.add('xr'); if (isNew) { const n = document.createElement('span'); n.className = 'new'; n.textContent = '新圖鑑'; l.appendChild(n); } const r = document.createElement('span'); r.textContent = b; if (xr) r.classList.add('xr'); if (String(b).length > 16) { r.style.gridColumn = '1 / -1'; r.style.textAlign = 'left'; r.style.fontWeight = '600'; } else r.style.whiteSpace = 'nowrap'; /* D394：短數值不在字中間斷行（SE 上原本「每條／60 分」「分數／×1.5」拆兩行），讓左邊名稱照「・」換行 */      /* QA：長的說明（官方 LINE 點數）自己一整行，不把左邊擠成直排 */ rows.append(l, r); };
   const VB = LVL().verb || '抓', UN = (k) => (k === 'squid' || k === 'lobster' ? ' 隻' : ' 條');
-  for (const k of SP()) if (stats.counts[k]) add(CONFIG.fish[k].name, (VB === '抓' ? '' : VB + ' ') + stats.counts[k] + UN(k) + '・每' + UN(k).trim() + ' ' + PTS(CONFIG.fish[k].kg) + ' 分');      /* D194：手機上不再斷成兩行；D233（GPT 0925 A②）：列表不再重複「新圖鑑」紅字，只留下方圖鑑卡的新魚標示 */
-  if (!stats.hits) add('這局沒有' + VB + '到魚', '0 條');
+  for (const k of SP()) if (stats.counts[k]) add(CONFIG.fish[k].name, (VB === '抓' ? '' : VB + ' ') + stats.counts[k] + UN(k) + '・每' + UN(k).trim() + ' ' + PTS(VAL(k)) + ' 分');
+  if (stats.schoolSpawned) add('🐟 一劃最多', stats.bestStroke + ' 條' + (stats.perfect ? '・整群收網 ' + stats.perfect + ' 次' : ''));      /* D5：本局最佳一劃 */      /* D194：手機上不再斷成兩行；D233（GPT 0925 A②）：列表不再重複「新圖鑑」紅字，只留下方圖鑑卡的新魚標示 */
+  if (!(stats.hits + stats.schoolFish)) add('這局沒有' + VB + '到魚', '0 條');
   if (stats.jumps) add('空中抓到飛魚', stats.jumps + ' 次');
   /* v0.25（C-169）：結算多一行「今日幸運魚」——抓到幾條、分數乘幾倍；這局沒抓到就提醒下一局找找看（文字是建議） */
   if (cr) { const st = document.createElement('div'); st.className = 'crPosts'; CRUISE.segs.forEach((g, i) => { const r = g.routes[cr.pick[i] || 0]; if (!r.art) return; const f = document.createElement('figure'), im2 = document.createElement('img'), fc = document.createElement('figcaption'); im2.src = 'assets/' + r.art; im2.alt = ''; fc.textContent = r.name; const pm = document.createElement('img'); pm.className = 'crPm'; pm.alt = ''; pm.src = 'assets/cruise/pm' + (i + 1) + '.webp'; pm.style.animationDelay = (0.5 + i * 0.35) + 's'; f.append(im2, fc, pm); st.appendChild(f); });      /* D421：GPT 三段郵戳（港邊／礁岩／外海）依序蓋上 */ const old2 = rows.parentNode.querySelector('.crPosts'); if (old2) old2.remove(); rows.parentNode.insertBefore(st, rows); } else { const old2 = rows.parentNode.querySelector('.crPosts'); if (old2) old2.remove(); }      /* D419：結算排出這趟三張航線明信片 */
   if (cr) CRUISE.segs.forEach((g, i) => { const r = g.routes[cr.pick[i] || 0], sn = Object.keys(cr.seen[i]).filter((k) => k !== 'trash'), gt = Object.keys(cr.got[i]); add('🧭 ' + g.name + '・' + r.name, '遇見 ' + sn.length + ' 種・抓到 ' + gt.length + ' 種'); const gg = cr.goals[i] || {}, n = CR_GOALS.filter((q) => gg[q.k]).length, gl = document.createElement('span'); gl.className = 'crGoalRow' + (n < 3 ? ' miss' : ''); gl.style.gridColumn = '1 / -1'; CR_GOALS.forEach((q) => gl.appendChild(crIco(q, gg[q.k], 'gi'))); gl.append(' 航次清單 ' + n + '／3' + (n < 3 ? '・未完成：' + CR_GOALS.filter((q) => !gg[q.k]).map((q) => q.t).join('、') : '・全完成')); if (n === 3) { const sp = document.createElement('img'); sp.className = 'st'; sp.src = 'assets/cruise/segment_all_stamp.png'; sp.alt = '這段 3／3'; sp.style.animationDelay = (0.9 + i * 0.3) + 's'; gl.appendChild(sp); }      /* D441：單段 3／3 蓋 GPT 印章（只代表這一段） */ const gp = document.createElement('span'); gp.style.display = 'none'; rows.append(gl, gp); });      /* 多一個隱藏 span 讓左右欄的單雙數不亂 */      /* D418：巡航回顧，三段各走哪條、遇見／抓到幾種 */
   if (cr) add('🔍 水紋尋魚', stats.ripOpen ? '探查 ' + stats.ripOpen + ' 處・抓到 ' + (stats.ripGot || 0) + ' 條' : '這趟沒探查水紋');      /* D435 */
   { const LU = LK(), ln = CONFIG.fish[LU].name, lc = stats.counts[LU] || 0; add('🍀 幸運魚・' + ln, lc ? lc + UN(LU) + '・分數 ×' + LUCKY_MUL : '這次沒' + VB + '到'); }
-  const sid = lvl, old = OB() ? undefined : prog.best[sid]; if (!OB()) { prog.played[sid] = (prog.played[sid] || 0) + 1; if (old === undefined || kg > old) prog.best[sid] = +kg.toFixed(1); saveProg(); }      /* D448：觀察點試玩不記最佳、不算局數 */
+  const sid = lvl, old = OB() ? undefined : prog.best[sid]; if (!OB()) { prog.played[sid] = (prog.played[sid] || 0) + 1; if (old === undefined || kg > old) prog.best[sid] = +kg.toFixed(2); saveProg(); }      /* r2（審查 P2）：存到 0.01 公斤＝1 分，「最佳」跟頭條分數不再差 5 分（幸運魚 ×1.5 會出現個位數） */      /* D448：觀察點試玩不記最佳、不算局數 */
   $('unlockNote').hidden = true;
   /* v0.20（C-133）：破紀錄有大字慶祝；差一點（差 2 成以內）就提醒「差幾分破紀錄」，再玩一局的按鈕也跟著換字 */
   { const rn = $('recNote'), ab = $('againBtn'), win = old !== undefined && kg > old, gap = old !== undefined ? old - kg : 0;
@@ -1825,8 +2223,10 @@ function finish() { BGM.stop(); if (window.KiteBoard) KiteBoard.ev('run_end', { 
   if (window.__ptDetail) { add('點數怎麼算', window.__ptDetail); rows.lastChild.classList.add('ptLines'); }      /* D215：原本的整串點數計算；D221（GPT 1355 B）標籤同步四款用字 */
   /* v0.24（C-162）：結算多一行「今天」——這支手機今天玩了幾局、一共抓了幾條（只記在這支手機；過了午夜重新算） */
   { const d = new Date(), day = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(), td = prog.today && prog.today.d === day ? prog.today : { d: day, g: 0, n: 0 };
-    if (!OB()) { td.g++; td.n += stats.hits || 0; prog.today = td; saveProg(); }
+    if (!OB()) { td.g++; td.n += (stats.hits || 0) + (stats.schoolFish || 0); prog.today = td; saveProg(); }
     if (!OB()) add('今天', '第 ' + td.g + ' 局・一共抓了 ' + td.n + ' 條' + (td.g >= 3 ? ' 🎣' : '')); }
+  if (stats.schoolSpawned) add('躍浪魚群', '+' + PTS(stats.schoolKg) + ' 分（' + stats.schoolFish + ' 條，每條照分數表）');
+  if (stats.perfectKg) add('整群收網加分', '+' + PTS(stats.perfectKg) + ' 分');
   add('鯨鯊加倍時段', PTS(stats.kgInEvent) + ' 分'); add('連抓加成（最多連 ' + stats.bestCombo + '）', '+' + PTS(stats.comboBonus) + ' 分'); add('命中率', acc + '%（' + stats.hits + '/' + stats.dives + '）'); add('抓到垃圾', stats.trash + ' 次');
   { rows.classList.remove('open'); let mb = $('moreRows'); if (!mb) { mb = document.createElement('button'); mb.type = 'button'; mb.id = 'moreRows'; mb.className = 'moreRows'; rows.after(mb); } mb.textContent = '更多紀錄 ▾'; mb.onclick = () => { const o = rows.classList.toggle('open'); mb.textContent = o ? '收起 ▴' : '更多紀錄 ▾'; if (o) try { mb.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {} };      /* D284（GPT 2130 待確認 1）：展開後把「收起」捲到固定「再玩一局」上方，最後一列不被蓋住 */ }
   // 港邊圖鑑冊：六種漁獲的小卡，抓過的可以點開看小知識；這局新抓到的標成金色
@@ -1843,7 +2243,7 @@ function finish() { BGM.stop(); if (window.KiteBoard) KiteBoard.ev('run_end', { 
   }
   const nk = stats.newDex[stats.newDex.length - 1];
   if (nk) tell(nk, box.children[SPL.indexOf(nk)]); else if (cr) fact.textContent = '這趟巡航遇見 ' + SPL.length + ' 種魚，抓過的有 ' + got + ' 種。點上面的魚看小知識。'; else fact.textContent = LVL().name + '圖鑑 ' + got + ' / ' + SPL.length + '。點上面的' + (VB === '抓' ? '漁獲' : '魚') + '看小知識。';
-  $('seal').hidden = !!cr || got < SPL.length; $('seal').textContent = lvl === 'keelung' ? '六種漁獲收藏章' : LVL().name + '圖鑑收藏章';
+  $('seal').hidden = !!cr || got < SPL.length; $('seal').textContent = lvl === 'keelung' ? '七種漁獲收藏章' : LVL().name + '圖鑑收藏章';
   const bg = giveBento(), bx = $('bentoGot'); bx.hidden = !bg.length; bx.textContent = '';
   if (bg.length) {
     for (const g of bg) { const im = document.createElement('img'); im.src = 'assets/' + g[2] + '.png'; im.alt = ''; bx.appendChild(im); }
@@ -1862,27 +2262,30 @@ cv.addEventListener('pointerdown', (e) => {
   if (mode !== 'play') return; e.preventDefault();
   const b = cv.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * W, y = (e.clientY - b.top) / b.height * H;
   stats.taps++;
-  { const g = gullHitTest(x, y); if (g) { if (kite.state !== 'glide' || kite.wait > 0) { kite.queued = { x, y, t: performance.now(), g }; return; } diveTo(g.x, g.y); kite.gull = g; kite.lock = null; return; } }      /* D543：點海鷗＝小鳶去攔 */
-  if (kingHitTest(x, y)) { if (kite.state !== 'glide' || kite.wait > 0) { kite.queued = { x, y, t: performance.now(), king: 1 }; return; } diveTo(king.x, king.y); kite.king = 1; kite.lock = null; return; }      /* D544：點魚王＝追著撞 */
-  { const o = y > CONFIG.surfaceY && obsHitTest(x, y); if (o) { if (kite.state !== 'glide' || kite.wait > 0) { kite.queued = { x, y, t: performance.now(), o }; return; } diveTo(o.x, o.y); kite.obst = o; kite.lock = null; return; } }      /* D545：直接點障礙 */
+  { const g = gullHitTest(x, y); if (g) { if (y < CONFIG.surfaceY + 12 && schOn()) swBegin(e, x, y, 'gull'); if (kite.state !== 'glide' || kite.wait > 0 || kite.pant > 0) { kite.queued = { x, y, t: performance.now(), g }; return; } diveTo(g.x, g.y); kite.gull = g; kite.lock = null; return; } }      /* D543：點海鷗＝小鳶去攔 */
+  if (kingHitTest(x, y)) { if (kite.state !== 'glide' || kite.wait > 0 || kite.pant > 0) { kite.queued = { x, y, t: performance.now(), king: 1 }; return; } diveTo(king.x, king.y); kite.king = 1; kite.lock = null; return; }      /* D544：點魚王＝追著撞 */
+  { const o = y > CONFIG.surfaceY && obsHitTest(x, y); if (o) { if (kite.state !== 'glide' || kite.wait > 0 || kite.pant > 0) { kite.queued = { x, y, t: performance.now(), o }; return; } diveTo(o.x, o.y); kite.obst = o; kite.lock = null; return; } }      /* D545：直接點障礙 */
   const airFish = RULE() === 'jump' && things.some((o) => o.jp === 'air' && Math.hypot(o.x - x, o.y - y) < o.r + CONFIG.kite.hitPad + 6);      // D119 第 4 關：跳起來的飛魚可以在水面上點
   if (ob && obSky(y) && (y < CONFIG.surfaceY + 12 || !things.some((o) => Math.hypot(o.x - x, o.y - y) < o.r + CONFIG.kite.hitPad))) { const j = obCol(x); if (j !== ob.st) { ob.pv = j; beep(660, 0.06, 'sine', 0.03); } else if (kite.state === 'glide') say('小鳶就在' + OBN[j] + '，點這一區的魚', x, CONFIG.surfaceY + 44, '#fff'); return; }      /* D448：點上面的觀察點＝按住預覽、放開換站 */
-  if (y < CONFIG.surfaceY + 12 && !airFish) { stats.skyTaps++; say(RULE() === 'jump' ? '等飛魚跳起來再點' : '點水面下的魚', x, CONFIG.surfaceY + 30, '#fff'); return; }
+  if (y < CONFIG.surfaceY + 12 && !airFish) { if (schOn()) { swBegin(e, x, y); return; } stats.skyTaps++; say(RULE() === 'jump' ? '等飛魚跳起來再點' : '點水面下的魚', x, CONFIG.surfaceY + 30, '#fff'); return; }      /* FISH-NEXT：水裡點、天上劃——天上按下去開始一筆，不俯衝 */
   if (mode === 'play' && ripTap(x, y)) return;      /* D435：點水紋＝探查，不俯衝 */
   if (RULE() === 'reef' && things.some((o) => o.hid && Math.hypot(o.x - x, o.y - y) < o.r + CONFIG.kite.hitPad) && !things.some((o) => !o.hid && !o.seen && Math.hypot(o.x - x, o.y - y) < o.r + CONFIG.kite.hitPad)) { stats.reefTaps = (stats.reefTaps || 0) + 1; sayClear('等牠游出石頭旁，再點！', x, y - 20, '#FFE08A'); return; } /* D119 第 3 關：躲在礁石後的魚不能點，也不算失誤；D292：改走 sayClear，跟「幸運魚游過來了」等浮字整段錯開 */
   if (ob && obCol(x) !== (ob.to >= 0 ? ob.to : ob.st)) { obOut(x); return; }      /* D448：區外點魚不發動、不算抓空，說往哪邊換站 */
+  if (schOn() && y < CONFIG.surfaceY + SC.underBand && (things.some((o) => o.sjp === 'air') || schools.some((q) => !q.done && q.wt < q.warn))) swUnder(e, x, y);      /* r2（審查 P1）：從水面下往上撈魚群 */
   if ((kite.state === 'stun' || kite.stunNext) && !kite.stunSaid) { kite.stunSaid = true; sayClear('暈暈的…等一下再點', kite.x, CONFIG.skyY + 48, '#FFD0C4'); } /* D288：暈的時候點畫面，提示一次（每次暈只說一次） */
-  if (kite.state !== 'glide' || kite.wait > 0) { stats.blocked++; kite.queued = { x, y, t: performance.now() }; return; }      // QA 10/21：小鳶還在飛時點的位置先記住，回到空中就照那裡衝（原本六成的點擊被直接忽略）
+  if (kite.state !== 'glide' || kite.wait > 0 || kite.pant > 0) { stats.blocked++; kite.queued = { x, y, t: performance.now() }; return; }      /* r3：喘氣中點的也排隊 */      // QA 10/21：小鳶還在飛時點的位置先記住，回到空中就照那裡衝（原本六成的點擊被直接忽略）
   diveTo(x, y);
 });
+cv.addEventListener('pointermove', (e) => { if (!swipe || e.pointerId !== swipe.pid) return; e.preventDefault(); const b = cv.getBoundingClientRect(), list = e.getCoalescedEvents ? e.getCoalescedEvents() : []; for (const ce of (list.length ? list : [e])) { swPoint((ce.clientX - b.left) / b.width * W, (ce.clientY - b.top) / b.height * H); if (!swipe) break; } }, { passive: false });
+{ const swUp = (e) => { if (swipe && e.pointerId === swipe.pid) swEnd(); }; cv.addEventListener('pointerup', swUp); cv.addEventListener('pointercancel', swUp); }
 function diveTo(x, y) {
   stats.dives++; kite.gull = null; kite.king = 0; kite.obst = null; kite.tx = x; kite.ty = Math.max(CONFIG.skyY + 8, Math.min(H - 30, y)); kite.state = 'dive'; kite.res = ''; kite.d0 = Math.max(1, Math.hypot(kite.tx - kite.x, kite.ty - kite.y)); kite.lock = null; kite.knockTrip = false; kite.knockSaid = false; floats = floats.filter((f) => !f.busy); /* D298：新的一趟受理（或又去敲沉船）只收這句 */
-  { let bd = 1e9; for (const o of things) { if (!CONFIG.fish[o.type] || o.hid || o.seen || o.jp === 'hint') continue; const d = Math.hypot(o.x - x, o.y - y); if (d < o.r + 4 && d < bd) { bd = d; kite.lock = o; } } }      /* D173：直接點在魚身上就追那條魚（深水魚游得快，原本小鳶飛到時魚早就走了，白帶魚、赤鯮幾乎抓不到）；瞄準小幫手的「附近也算」仍照 ?assist=1 */
+  { let bd = 1e9; for (const o of things) { if (!CONFIG.fish[o.type] || o.hid || o.seen || o.jp === 'hint' || o.sjp) continue; const d = Math.hypot(o.x - x, o.y - y); if (d < o.r + 4 && d < bd) { bd = d; kite.lock = o; } } }      /* D173：直接點在魚身上就追那條魚（深水魚游得快，原本小鳶飛到時魚早就走了，白帶魚、赤鯮幾乎抓不到）；瞄準小幫手的「附近也算」仍照 ?assist=1 */
   { const o = obsOnPath(kite.x, kite.y, x, kite.ty); if (o) { kite.tx = o.x; kite.ty = o.y; kite.d0 = Math.max(1, Math.hypot(kite.tx - kite.x, kite.ty - kite.y)); kite.obst = o; kite.lock = null; } }      /* D545：路線穿過障礙＝先撞障礙 */
-  if (CONFIG.assist.on && !kite.lock && !kite.obst) { let bd = CONFIG.assist.radius; for (const o of things) { if (!CONFIG.fish[o.type] || o.hid || o.seen || o.jp === 'hint') continue; const d = Math.hypot(o.x - x, o.y - y); if (d < bd) { bd = d; kite.lock = o; } } } beep(700, 0.18, 'sawtooth', 0.03, -420);
+  if (CONFIG.assist.on && !kite.lock && !kite.obst) { let bd = CONFIG.assist.radius; for (const o of things) { if (!CONFIG.fish[o.type] || o.hid || o.seen || o.jp === 'hint' || o.sjp) continue; const d = Math.hypot(o.x - x, o.y - y); if (d < bd) { bd = d; kite.lock = o; } } } beep(700, 0.18, 'sawtooth', 0.03, -420);
 }
-setInterval(() => { if (mode !== 'play' || !kite.queued) return; const q = kite.queued, ready = kite.state === 'glide' && !(kite.wait > 0), old = performance.now() - q.t >= 500;
-  if (old) { kite.queued = null; busyMiss(); return; } if (!ready) return; kite.queued = null; if (q.g && gulls.includes(q.g) && q.g.st !== 'hit') { diveTo(q.g.x, q.g.y); kite.gull = q.g; kite.lock = null; } else if (q.king && king && !king.caught) { diveTo(king.x, king.y); kite.king = 1; kite.lock = null; } else if (q.o && obsts.includes(q.o)) { diveTo(q.o.x, q.o.y); kite.obst = q.o; kite.lock = null; } else diveTo(q.x, q.y); }, 40);      /* D543：排隊中的點海鷗，回到空中照樣去攔 */
+setInterval(() => { if (mode !== 'play' || !kite.queued) return; const q = kite.queued, ready = kite.state === 'glide' && !(kite.wait > 0) && !(kite.pant > 0), old = performance.now() - q.t >= 500;
+  if (old) { kite.queued = null; queueExpired(q); busyMiss(); return; } if (!ready) return; kite.queued = null; if (q.g && gulls.includes(q.g) && q.g.st !== 'hit') { diveTo(q.g.x, q.g.y); kite.gull = q.g; kite.lock = null; } else if (q.king && king && !king.caught) { diveTo(king.x, king.y); kite.king = 1; kite.lock = null; } else if (q.o && obsts.includes(q.o)) { diveTo(q.o.x, q.o.y); kite.obst = q.o; kite.lock = null; } else diveTo(q.x, q.y); }, 40);      /* D543：排隊中的點海鷗，回到空中照樣去攔 */
 /* D298：GPT 1930 A②——回到可受理的空中，同一筆提示改「可以再點喔」，先停 0.6 秒再淡（hold 也算進 sayClear） */
 function busyBack() { kite.backAt = performance.now(); const f = floats.find((g) => g.busy); if (!f) return; floats = floats.filter((g) => g !== f); sayBack(); }
 /* D299：GPT 2030 A②——「可以再點喔」移到小鳶下方 48px 為基準（原本留在水下原位，離小鳶約 100px），整框避開倒數、飛魚弧線與水花、其他浮字 */
@@ -1904,7 +2307,9 @@ $('copyBtn').onclick = () => {
   const fallback = () => { log.value = text; log.hidden = false; log.focus(); log.select(); $('copyBtn').textContent = '請長按上方文字複製'; };
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
 };
-window.__kiteGame = { ob: () => ob, obGo: (j) => obGo(j), setOb: (v) => { obOn = !!v; }, kite: () => kite, rip: () => rip, ripTap: (x, y) => ripTap(x, y), cruise: () => cr, pickRoute: (j) => pickRoute(j), CRUISE, CONFIG, say, backAvoid: () => backAvoid(), rawThings: () => things, floats: () => floats, lucky: () => LK(), stageState: () => ({ lvl, rule: RULE(), lamp, jumpAt }), setSession: (s) => { lvl = s; renderStart(); show('startPanel'); }, callWhale, fillEnergy: () => { energy = CONFIG.ult.need; ultUI(); }, tod: () => ({ start: todStart, idx: todIdx, id: session, fade: todFade }), energy: () => energy, prog: () => prog, state: () => ({ mode, session, t, kg, kite, things: things.map((o) => ({ type: o.type, x: o.x, y: o.y, vx: o.vx, move: o.move })), stats, shark: !!shark, flash }), skip: (s) => { t = s; }, testEnd: (k, h, lc) => { kg = k; if (h) stats.hits = h; if (lc) stats.counts[LK()] = lc; finish(); } };      // v0.20：testEnd 只給自動測試用（指定分數直接結算）
+window.__kiteGame = { ob: () => ob, obGo: (j) => obGo(j), setOb: (v) => { obOn = !!v; }, kite: () => kite, rip: () => rip, ripTap: (x, y) => ripTap(x, y), cruise: () => cr, pickRoute: (j) => pickRoute(j), CRUISE, CONFIG, say, backAvoid: () => backAvoid(), rawThings: () => things, floats: () => floats, lucky: () => LK(), stageState: () => ({ lvl, rule: RULE(), lamp, jumpAt }), setSession: (s) => { lvl = s; renderStart(); show('startPanel'); }, callWhale, tod: () => ({ start: todStart, idx: todIdx, id: session, fade: todFade }), energy: () => energy, prog: () => prog, state: () => ({ mode, session, t, kg, kite, things: things.map((o) => ({ type: o.type, x: o.x, y: o.y, vx: o.vx, move: o.move })), stats, shark: !!shark, flash }), schools: () => schools, swipe: () => swipe, parts: () => parts, hitStop: () => hitStop, hud: () => hudBoxes() };
+/* D3（點數防護 §3.2）：testEnd／skip／fillEnergy 只在網址帶 ?debug=1 時掛上 */
+if (navigator.webdriver === true && /[?&]debug=1/.test(location.search)) Object.assign(window.__kiteGame, { fillEnergy: () => { energy = CONFIG.ult.need; ultUI(); }, skip: (s) => { t = s; }, testEnd: (k, h, lc) => { kg = k; if (h) stats.hits = h; if (lc) stats.counts[LK()] = lc; finish(); } });
 /* D558：測試掛勾（可直接指定分數結算）只在自動測試（navigator.webdriver）時保留；一般玩家只留 CONFIG。點數上限仍由後台把關。 */
 if (!(navigator.webdriver)) window.__kiteGame = { CONFIG: window.__kiteGame.CONFIG };
 /* C-81／C-82（Dari 10/13 01:03）：音樂開關、暫停鈕改圖示；選單畫面也有音樂，每個場景不同曲子 */
